@@ -1,144 +1,204 @@
-"""Optional end-to-end regression. Uses an isolated local server, never calls paid APIs."""
-from pathlib import Path
-from functools import partial
-import sys
+"""실제 브라우저로 화면을 눌러 본다. 바깥 서비스에는 접속하지 않고 요금이 드는 API도 부르지 않는다.
+
+준비: pip install playwright  (크롬이 깔려 있으면 그것을 쓴다. 없으면 playwright install chromium)
+실행: python tests/browser.py [--shots 폴더]    화면 그림과 보고서 PDF까지 남기려면 --shots
+"""
+
+import argparse
 import os
+import shutil
+import sys
 import threading
-from unittest.mock import patch
-from playwright.sync_api import sync_playwright, expect
+from pathlib import Path
+from unittest import mock
+
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import server
-from scripts.demo import demo_data
+import server  # noqa: E402
+from scripts import config  # noqa: E402
+from tests import fake_upstream as fake  # noqa: E402
 
-shots = os.environ.get("SHOT_DIR")
-
-
-def shot(page, name):
-    if shots:
-        page.screenshot(path=str(Path(shots) / (name + ".png")))
+WAIT = 60_000
 
 
-def run(url):
+def chrome():
+    found = os.environ.get("CHROME_PATH") or next(filter(None, map(shutil.which, ("google-chrome", "chromium", "chrome"))), None)
+    return {"executable_path": found} if found else {}
+
+
+def ready(page):
+    page.wait_for_function("document.querySelectorAll('#ic-cases .item').length > 0", timeout=WAIT)
+
+
+def demo(browser, url, shot, errors):
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.on("pageerror", lambda e: errors.append(f"시연: {e}"))
+    page.goto(url)
+    expect(page.locator("#status-text")).to_contain_text("가상 건물 35동")
+    page.mouse.click(720, 450)
+    expect(page.locator("#ic-name")).to_have_text("시연역")
+    ready(page)
+    expect(page.locator("#ic-cases")).to_contain_text("역사,터미널")
+    shot(page, "1_건물")
+    before = int(page.inner_text("#ic-score"))
+    page.click("#btn-toggle-env")
+    page.locator(".preset").last.click()
+    assert int(page.inner_text("#ic-score")) > before, "겨울 심야·건조·강풍인데 점수가 오르지 않음"
+    expect(page.locator("#weather-text")).to_contain_text("직접 정한 조건")
+    ready(page)
+    shot(page, "2_조건 바꾸기")
+    page.click("#btn-toggle-env")
+    for mode, name in (("cas", "인명피해"), ("burn", "확산")):
+        page.click(f"[data-mode={mode}]")
+        expect(page.locator("#ic-grade")).to_contain_text(name)
+        expect(page.locator("#map-legend h2")).to_contain_text(name)
+        ready(page)
+    page.select_option("#scope", "quick")
+    ready(page)
+    expect(page.locator("#ic-cases .item").first).to_contain_text("인명피해 없음")
+    page.check("#exact")
+    page.wait_for_function("document.getElementById('ic-cases').textContent.includes('전수:')", timeout=WAIT)
+    page.click("#btn-ai")
+    expect(page.locator("#ic-ai")).to_contain_text("기본 점검표")
+    assert page.locator("#ic-ai .check").count() >= 1
+    page.locator("#btn-ai").scroll_into_view_if_needed()
+    shot(page, "3_점검표")
+    if shot.folder:
+        page.pdf(path=str(shot.folder / "건물 보고서.pdf"), format="A4", print_background=True)
+    page.keyboard.press("Escape")
+    expect(page.locator("#info-card")).to_be_hidden()
+
+    page.click("[data-mode=prop]")
+    with page.expect_download() as got:
+        page.click("#btn-csv")
+    table = Path(got.value.path()).read_text(encoding="utf-8-sig").splitlines()
+    assert len(table) == 36 and "재산피해 점수" in table[0], table[0]
+    for level, name in (("emd", "3_읍면동"), ("sgg", "4_시군구"), ("sido", "5_시도")):
+        page.click(f"[data-level={level}]")
+        page.wait_for_timeout(500)
+        shot(page, name)
+    page.mouse.click(810, 365)
+    expect(page.locator("#region-card")).to_be_visible()
+    expect(page.locator("#rg-table")).to_contain_text("95% 구간")
+    page.click("#rg-zoom")
+    page.wait_for_timeout(700)
+    assert page.locator("[data-level=sido].on").count() == 0
+    page.fill("#search-input", "조치원읍")
+    page.press("#search-input", "Enter")
+    page.locator(".result").first.click()
+    expect(page.locator("#rg-name")).to_have_text("세종특별자치시 조치원읍")
+    page.fill("#search-input", "공장")
+    page.click("#btn-search")
+    page.locator(".result", has_text="시연 공장").first.click()
+    expect(page.locator("#ic-name")).to_contain_text("시연 공장")
+    page.fill("#search-input", "없는장소")
+    page.click("#btn-search")
+    expect(page.locator("#search-results")).to_contain_text("찾지 못했습니다")
+    page.close()
+
+
+def report(browser, url, shot, errors):
+    page = browser.new_page(viewport={"width": 1200, "height": 900})
+    page.on("pageerror", lambda e: errors.append(f"보고서: {e}"))
+    page.goto(url + "report_lsh.html")
+    page.wait_for_selector("body[data-ready=yes]", timeout=WAIT)
+    for word in ("undefined", "NaN", "null"):
+        assert word not in page.inner_text("main"), f"보고서에 {word}"
+    page.fill("#query", "철골조 심야")
+    expect(page.locator("#rules tbody tr")).to_have_count(1)
+    page.select_option("#passed", "all")
+    with page.expect_download() as got:
+        page.click("#save")
+    assert "철골조" in Path(got.value.path()).read_text(encoding="utf-8-sig")
+    page.fill("#query", "")
+    page.select_option("#passed", "yes")
+    if shot.folder:
+        page.screenshot(path=str(shot.folder / "6_보고서.png"), full_page=True)
+        page.pdf(path=str(shot.folder / "보고서.pdf"), format="A4", print_background=True, prefer_css_page_size=True)
+    page.close()
+
+
+def small_screen_and_missing_files(browser, url, shot, errors):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.on("pageerror", lambda e: errors.append(f"좁은 화면: {e}"))
+    page.goto(url)
+    expect(page.locator("#status-text")).to_contain_text("가상 건물")
+    page.mouse.click(195, 422)
+    expect(page.locator("#info-card")).to_be_visible()
+    ready(page)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "가로로 넘침"
+    assert page.locator("#info-card").evaluate("e => e.scrollWidth <= e.clientWidth"), "카드가 가로로 넘침"
+    shot(page, "7_휴대전화")
+    page.route("**/score_model.json", lambda r: r.fulfill(json={}))
+    page.route("**/regions.json", lambda r: r.abort())
+    page.reload()
+    expect(page.locator("#warning")).to_contain_text("점수 자료를 읽지 못했습니다")
+    page.mouse.click(195, 422)
+    expect(page.locator("#ic-score")).to_have_text("—")
+    expect(page.locator("#ic-summary")).to_contain_text("계산하지 않았습니다")
+    page.close()
+
+
+def live(browser, url, shot, errors):
+    """키가 있을 때의 화면. 브이월드 응답은 tests/fake_upstream.py가 흉내 낸다."""
+    page = browser.new_page(viewport={"width": 1280, "height": 850})
+    page.on("pageerror", lambda e: errors.append(f"키 있음: {e}"))
+    page.route("**/api/vworld/wmts/**", lambda r: r.fulfill(content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg"/>'))
+    page.goto(url)
+    expect(page.locator("#weather-text")).to_contain_text("-3.4℃")
+    expect(page.locator("#weather-text")).to_contain_text("심야 · 겨울")
+    page.fill("#search-input", "시험역")
+    page.press("#search-input", "Enter")
+    page.locator(".result", has_text="시험역").click()
+    expect(page.locator("#status-text")).to_contain_text("4동")
+    page.wait_for_timeout(600)
+    page.mouse.click(640, 420)
+    expect(page.locator("#info-card")).to_be_visible()
+    ready(page)
+    shot(page, "8_키가 있을 때")
+    page.route("**/api/vworld/buildings?*", lambda r: r.fulfill(status=502, json={"error": "브이월드 오류: 시험"}))
+    page.keyboard.press("Escape")
+    page.mouse.move(640, 600)
+    page.mouse.down()
+    page.mouse.move(400, 300, steps=5)
+    page.mouse.up()
+    expect(page.locator("#status-text")).to_have_text("브이월드 오류: 시험")
+    page.close()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--shots", type=Path)
+    args = ap.parse_args()
+    if args.shots:
+        args.shots.mkdir(parents=True, exist_ok=True)
+
+    def shot(page, name):
+        if args.shots:
+            page.screenshot(path=str(args.shots / f"{name}.png"))
+
+    shot.folder = args.shots
+    web = server.make_server("127.0.0.1", 0)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    url, errors = f"http://127.0.0.1:{web.server_address[1]}/", []
+    sandbox = ["--no-sandbox"] if hasattr(os, "geteuid") and os.geteuid() == 0 else []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.environ.get("CHROME_PATH"), args=["--disable-gpu"])
-        errors = []
-        page = browser.new_page(viewport={"width":1440,"height":900})
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(url)
-        expect(page.locator("#status-text")).to_contain_text("가상 건물")
-        page.mouse.click(720,450)
-        expect(page.locator("#ic-name")).to_have_text("시연 역사")
-        expect(page.locator("#ic-lsh-box")).to_contain_text("전국 유사 사례",timeout=60000)
-        before = page.inner_text("#ic-score")
-        shot(page, "base")
-        page.click("#btn-toggle-env")
-        page.locator(".preset-btn").last.click()
-        expect(page.locator("#ic-lsh-box")).to_contain_text("전국 유사 사례")
-        after = page.inner_text("#ic-score")
-        assert int(after)>int(before)
-        print("가상 역사 평시",before,"건조·강풍",after)
-        expect(page.locator("#ic-summary")).to_contain_text("5.00배")
-        page.click("#btn-toggle-score-detail")
-        shot(page, "simulation")
-        page.click("#btn-toggle-risk-mode")
-        expect(page.locator("#ic-casualty-section")).to_be_visible()
-        expect(page.locator("#ic-lsh-box")).to_contain_text("전국 유사 사례")
-        shot(page, "casualty")
-        page.click("#compare-station")
-        expect(page.locator("#exact")).to_be_checked()
-        expect(page.locator("#ic-lsh-box")).to_contain_text("전국 유사 사례 · 전수")
-        expect(page.locator("#compare-station")).to_have_count(0)
-        page.uncheck("#exact")
-        page.click("#btn-toggle-env")
-        page.fill("#search-input","공동주택")
-        page.press("#search-input","Enter")
-        page.locator("button.sr-item").first.click()
-        expect(page.locator("#ic-name")).to_contain_text("공동주택")
-        page.select_option("#scope","quick")
-        page.check("#exact")
-        expect(page.locator("#ic-lsh-box")).to_contain_text("전국 유사 사례 · 전수")
-        expect(page.locator(".lsh-case-card").first).to_contain_text("인명피해 없음")
-        page.locator("#ic-lsh-box").evaluate("el=>el.scrollIntoView({block:'center'})")
-        shot(page, "quick")
-        if shots:
-            page.pdf(path=str(Path(shots)/"card.pdf"),format="A4",print_background=True)
-        page.click("#btn-close-info")
-        expect(page.locator("#info-card")).to_be_hidden()
-        with page.expect_popup() as opened:
-            page.click("#btn-open-pcy-modal")
-        report=opened.value
-        report.on("pageerror",lambda e: errors.append(str(e)))
-        expect(report.locator("#count")).to_contain_text("125개")
-        shot(report,"report")
-        report.select_option("#target","cas")
-        report.fill("#query","심야 공동주택")
-        expect(report.locator("#count")).to_contain_text("1개")
-        expect(report.locator("#rules")).to_contain_text("2.08")
-        report.select_option("#target","prop")
-        report.select_option("#passed","no")
-        expect(report.locator("#rules")).to_contain_text("0.58")
-        with report.expect_download() as out:
-            report.click("#save")
-        assert "0.58" in Path(out.value.path()).read_text(encoding="utf-8-sig")
-        report.close()
-        page.set_viewport_size({"width":390,"height":844})
-        page.reload()
-        expect(page.locator("#status-text")).to_contain_text("가상 건물")
-        page.mouse.click(195,422)
-        expect(page.locator("#ic-name")).to_have_text("시연 역사")
-        expect(page.locator("#info-card")).to_be_visible()
-        assert page.locator("#info-card").evaluate("e=>e.scrollWidth<=e.clientWidth")
-        shot(page,"mobile")
-        page.set_viewport_size({"width":1440,"height":900})
-        page.route("**/casualty_tree.json",lambda r:r.fulfill(json={}))
-        page.route("**/jochiwon_pcy_bonferroni_rules.json",lambda r:r.fulfill(json={}))
-        page.reload()
-        expect(page.locator("#warning")).to_contain_text("트리 사용 불가")
-        page.mouse.click(720,450)
-        expect(page.locator("#ic-score")).to_have_text("—")
-        page.click("#btn-toggle-risk-mode")
-        expect(page.locator("#ic-score")).to_have_text("—")
-        page.close()
-        # Browser-side test of live shape/units. No authentic key or real upstream requests.
-        page=browser.new_page(viewport={"width":1280,"height":850})
-        page.on("pageerror",lambda e:errors.append(str(e)))
-        page.route("**/api/vworld/status",lambda r:r.fulfill(json=dict(configured=True,hub=False,solar=False)))
-        page.route("**/api/vworld/wmts/**",lambda r:r.fulfill(content_type="image/svg+xml",body='<svg xmlns="http://www.w3.org/2000/svg"/>'))
-        page.route("**/api/weather?*",lambda r:r.fulfill(json=dict(temperature_c=-2.3,wind_ms=7.2,humidity=36,
-            observed_at="2026-12-25T10:00",time_item="시간대:주간(06-18)",season_item="계절:겨울")))
-        page.route("**/api/vworld/search?*",lambda r:r.fulfill(json={"items":[dict(title="새 지역",address="다른 주소",lat=36.6,lon=127.3)]}))
-        view=demo_data()
-        view["meta"]={"ledger_matched":0}
-        page.route("**/api/vworld/buildings?*",lambda r:r.fulfill(json=view))
-        page.goto(url)
-        expect(page.locator("#weather-text")).to_contain_text("-2.3°C")
-        expect(page.locator("#weather-text")).to_contain_text("7.2 m/s")
-        page.fill("#search-input","다른 주소")
-        page.click("#btn-search")
-        page.locator(".sr-item").first.click()
-        expect(page.locator("#status-text")).to_contain_text("35동")
-        page.wait_for_timeout(550)
-        page.mouse.click(640,425)
-        expect(page.locator("#info-card")).to_be_visible()
-        page.route("**/api/vworld/buildings?*",lambda r:r.fulfill(status=502,json={"error":"불러오기 실패"}))
-        page.route("**/api/vworld/search?*",lambda r:r.fulfill(json={"items":[dict(title="조회 실패 시험",lat=35.1,lon=129)]}))
-        page.fill("#search-input","오류")
-        page.click("#btn-search")
-        page.locator(".sr-item").first.click()
-        expect(page.locator("#info-card")).to_be_hidden()
-        expect(page.locator("#status-text")).to_have_text("불러오기 실패")
-        assert not errors,errors
-        print("Desktop, mobile, print controls, model loss, CSV, weather and failed navigation passed.")
+        browser = pw.chromium.launch(args=["--disable-gpu", *sandbox], **chrome())
+        with mock.patch.object(config, "api_key", lambda name: ""):
+            for part in (demo, report, small_screen_and_missing_files):
+                part(browser, url, shot, errors)
+                print(f"  {part.__name__} 통과")
+        with fake.installed():
+            live(browser, url, shot, errors)
+            print("  live 통과")
         browser.close()
+    web.shutdown()
+    if errors:
+        sys.exit("화면 오류:\n" + "\n".join(errors))
+    print("브라우저 확인 완료")
 
 
-if __name__=="__main__":
-    handler=partial(server.JochiwonRequestHandler,directory=str(ROOT))
-    with patch.object(server.vworld_service,"read_external_env",return_value=({},None)), patch.dict(os.environ,{"VWORLD_API_KEY":"","UPSTAGE_API_KEY":"","BLDG_HUB_API_KEY":""}), server.ThreadingHTTPServer(("127.0.0.1",0),handler) as http:
-        threading.Thread(target=http.serve_forever,daemon=True).start()
-        try:
-            run(f"http://127.0.0.1:{http.server_port}/")
-        finally:
-            http.shutdown()
+if __name__ == "__main__":
+    main()
