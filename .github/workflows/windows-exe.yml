@@ -1,0 +1,60 @@
+# chat-gpt/의 실행파일을 Windows에서 만들고 시험한다. 만든 FireRiskMap.exe는 실행 기록의 Artifacts에서 받을 수 있다.
+name: Windows 실행파일
+on:
+  push:
+    paths: ["chat-gpt/**", ".github/workflows/windows-exe.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-exe
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: chat-gpt
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 테스트
+        run: python -m unittest discover -s tests -t . -v
+      - name: 화면 점수 테스트
+        run: node tests/test_scores.js
+      - name: 실행파일 만들기와 시험 (파이썬 없는 환경, 한글·공백 폴더, 쓰이는 포트, .env, 종료 뒤 정리)
+        run: |
+          python -m pip install --quiet pyinstaller==6.16.0
+          python build_app.py
+      - name: 브라우저가 저절로 열리나
+        run: |
+          $before = @(Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue).Count
+          $app = Start-Process dist/FireRiskMap.exe -ArgumentList "--port", "8123" -PassThru
+          $opened = $false
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            if (@(Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue).Count -gt $before) { $opened = $true; break }
+          }
+          $page = Invoke-WebRequest "http://localhost:8123/" -UseBasicParsing
+          taskkill /PID $app.Id /T /F | Out-Null
+          if ($page.StatusCode -ne 200) { throw "화면이 열리지 않음" }
+          if (-not $opened) { throw "브라우저가 열리지 않음" }
+          Write-Output "실행하면 브라우저가 열림"
+      - name: 실제 브라우저로 화면 눌러 보기
+        run: |
+          python -m pip install --quiet playwright
+          python tests/browser.py --shots shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FireRiskMap
+          path: |
+            chat-gpt/dist/FireRiskMap.exe
+            chat-gpt/shots
+          if-no-files-found: ignore
