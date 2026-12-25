@@ -1,6 +1,6 @@
 """실제 브라우저로 화면을 눌러 본다. 바깥 서비스에는 접속하지 않고 요금이 드는 API도 부르지 않는다.
 
-준비: pip install playwright  (크롬이 깔려 있으면 그것을 쓴다. 없으면 playwright install chromium)
+준비: pip install playwright  (크롬이나 엣지가 깔려 있으면 그것을 쓴다. 없으면 playwright install chromium)
 실행: python tests/browser.py [--shots 폴더]    화면 그림과 보고서 PDF까지 남기려면 --shots
 """
 
@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 from unittest import mock
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -23,9 +23,17 @@ from tests import fake_upstream as fake  # noqa: E402
 WAIT = 60_000
 
 
-def chrome():
+def launch(pw):
+    """깔려 있는 크롬이나 엣지를 쓴다. 없으면 playwright가 내려받은 것을 쓴다."""
+    args = ["--disable-gpu", *(["--no-sandbox"] if hasattr(os, "geteuid") and os.geteuid() == 0 else [])]
     found = os.environ.get("CHROME_PATH") or next(filter(None, map(shutil.which, ("google-chrome", "chromium", "chrome"))), None)
-    return {"executable_path": found} if found else {}
+    choices = [{"executable_path": found}] if found else [{"channel": "chrome"}, {"channel": "msedge"}, {}]
+    for choice in choices[:-1]:
+        try:
+            return pw.chromium.launch(args=args, **choice)
+        except Error:
+            continue
+    return pw.chromium.launch(args=args, **choices[-1])
 
 
 def ready(page):
@@ -183,9 +191,8 @@ def main():
     web = server.make_server("127.0.0.1", 0)
     threading.Thread(target=web.serve_forever, daemon=True).start()
     url, errors = f"http://127.0.0.1:{web.server_address[1]}/", []
-    sandbox = ["--no-sandbox"] if hasattr(os, "geteuid") and os.geteuid() == 0 else []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(args=["--disable-gpu", *sandbox], **chrome())
+        browser = launch(pw)
         with mock.patch.object(config, "api_key", lambda name: ""):
             for part in (demo, report, small_screen_and_missing_files):
                 part(browser, url, shot, errors)
