@@ -2,8 +2,8 @@
 
 교재(Mining of Massive Datasets) 1장(본페로니 원리) · 3장(MinHash & LSH) · 6장(PCY) 결합 파이프라인:
 1) PCY(k=2) + 본페로니 다중검정 보정을 통과한 타깃별 규칙을 특징(Shingle/Token)으로 확장
-2) 소방청 6개년(2020-2025) 건축물 화재 중 출동도착 제외 후 3개 이상 품목이 있는 사건를 40-해시 MinHash 서명으로 압축하고
-   10개 밴드 × 4행(b=10, r=4, 임계치 ≈ 0.56) LSH 버킷에 인덱싱
+2) 소방청 6개년(2020-2025) 건축물 화재 중 출동도착 제외 후 3개 이상 품목이 있는 사건을 40-해시 MinHash 서명으로 압축하고
+   20개 밴드 × 2행(b=20, r=2) LSH 버킷에 인덱싱
 3) 브이월드 건물 클릭 시:
    - 도로명주소(시도·시군구·읍면동/관할센터) 기반 해당 지역의 실제 유사 화재 이력 조회
    - LSH 후보군 고속 추출 후 자카드 유사도(Jaccard) 및 MinHash 추정 유사도 기반 전국 유사 대형 화재 Top 3 반환
@@ -30,8 +30,8 @@ BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", ROOT_DIR)).resolve()
 
 MERSENNE_PRIME = (1 << 31) - 1  # 2,147,483,647
 NUM_HASHES = 40
-NUM_BANDS = 10
-ROWS_PER_BAND = NUM_HASHES // NUM_BANDS  # 4 (s-curve threshold ≈ (1/10)**(1/4) ≈ 0.562)
+NUM_BANDS = 20
+ROWS_PER_BAND = NUM_HASHES // NUM_BANDS
 
 SKIP_VALUES = {
     "",
@@ -682,7 +682,7 @@ class SimilarFireLSHIndex:
             cname, ccnt = region_causes.most_common(1)[0]
             top_region_cause = f"{cname} ({round(ccnt / region_purpose_total * 100)}%)"
 
-        # 2) 전국 MinHash + LSH (b=10, r=4) 후보 버킷 조회 -> 유사 대형 화재 사례 Top K 추출
+        # 2) 전국 MinHash + LSH (b=20, r=2) 후보 버킷 조회 -> 유사 대형 화재 사례 Top K 추출
         candidate_pids: set[int] = set()
         for b_idx in range(NUM_BANDS):
             start = b_idx * ROWS_PER_BAND

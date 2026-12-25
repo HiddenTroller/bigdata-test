@@ -129,6 +129,23 @@ class ModelTests(unittest.TestCase):
             if q["fallback"]:
                 self.assertEqual(q["reduction"],0)
 
+    def test_lsh_replay(self):
+        idx = get_lsh_index()
+        bench = read("lsh_benchmark.json")
+        recalls = []
+        for i, row in enumerate(bench["queries"], 1):
+            with self.subTest(query=i):
+                for exact, key in [(False, "approx"), (True, "exact")]:
+                    result = idx.query(**row["query"], exact=exact)
+                    ids = sorted(c["case_id"] for c in result["lsh_similar_cases"])
+                    self.assertEqual(ids, row[key])
+                    if not exact:
+                        self.assertEqual(result["lsh_stats"]["used_fallback"], row["fallback"])
+                gold = set(row["exact"])
+                if gold:
+                    recalls.append(len(gold.intersection(row["approx"])) / len(gold))
+        self.assertAlmostEqual(sum(recalls) / len(recalls), bench["recall"], places=4)
+
     def test_solar_evidence(self):
         rule=next(r for r in read("candidates.json") if set(r["items"])=={"시간대:심야(00-06)","장소중:공동주택"})
         payload=dict(target="prop",score=50,building=dict(usage="역사·터미널",address="가상주소",name="가상건물"),matched_rules=[rule])

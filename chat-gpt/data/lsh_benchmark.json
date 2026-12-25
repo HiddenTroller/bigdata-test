@@ -1,14 +1,14 @@
 {
   "n": 148337,
   "patterns": 10531,
-  "build_sec": 8.889,
-  "first_query_ms": 20.34,
-  "median_ms": 4.871,
-  "exact_median_ms": 19.973,
-  "reduction": 59.9,
-  "recall": 0.6933,
-  "returned_mae": 0.0458,
-  "fallbacks": 10,
+  "build_sec": 9.944,
+  "first_query_ms": 9.29,
+  "median_ms": 6.719,
+  "exact_median_ms": 21.928,
+  "reduction": 73.94,
+  "recall": 0.9067,
+  "returned_mae": 0.04613,
+  "fallbacks": 4,
   "queries": [
     {
       "query": {
@@ -28,8 +28,8 @@
         "prefer_casualty": false
       },
       "approx": [
-        55999,
-        99290,
+        122076,
+        146130,
         147888
       ],
       "exact": [
@@ -37,11 +37,11 @@
         146130,
         147888
       ],
-      "recall": 0.3333333333333333,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 17.713,
-      "exact_ms": 22.838
+      "recall": 1.0,
+      "reduction": 78.74,
+      "fallback": false,
+      "ms": 6.719,
+      "exact_ms": 25.341
     },
     {
       "query": {
@@ -61,8 +61,8 @@
         "prefer_casualty": true
       },
       "approx": [
-        55999,
-        99290,
+        79510,
+        123112,
         146266
       ],
       "exact": [
@@ -70,11 +70,11 @@
         123112,
         146266
       ],
-      "recall": 0.3333333333333333,
-      "reduction": 99.97,
+      "recall": 1.0,
+      "reduction": 78.74,
       "fallback": false,
-      "ms": 1.499,
-      "exact_ms": 19.973
+      "ms": 5.845,
+      "exact_ms": 20.658
     },
     {
       "query": {
@@ -94,20 +94,20 @@
         "prefer_casualty": false
       },
       "approx": [
-        4927,
         27343,
-        146266
+        51760,
+        94124
       ],
       "exact": [
         27343,
         51760,
         94124
       ],
-      "recall": 0.3333333333333333,
-      "reduction": 99.97,
+      "recall": 1.0,
+      "reduction": 78.74,
       "fallback": false,
-      "ms": 2.026,
-      "exact_ms": 19.709
+      "ms": 6.771,
+      "exact_ms": 21.025
     },
     {
       "query": {
@@ -137,10 +137,10 @@
         76054
       ],
       "recall": 1.0,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 18.763,
-      "exact_ms": 21.753
+      "reduction": 78.74,
+      "fallback": false,
+      "ms": 6.637,
+      "exact_ms": 20.19
     },
     {
       "query": {
@@ -160,8 +160,8 @@
         "prefer_casualty": false
       },
       "approx": [
-        77025,
-        98604,
+        47161,
+        77456,
         126292
       ],
       "exact": [
@@ -169,11 +169,11 @@
         77456,
         126292
       ],
-      "recall": 0.3333333333333333,
-      "reduction": 99.88,
+      "recall": 1.0,
+      "reduction": 91.6,
       "fallback": false,
-      "ms": 4.871,
-      "exact_ms": 22.317
+      "ms": 8.131,
+      "exact_ms": 23.133
     },
     {
       "query": {
@@ -193,20 +193,20 @@
         "prefer_casualty": true
       },
       "approx": [
-        27894,
-        76431,
-        122840
+        53111,
+        77456,
+        130903
       ],
       "exact": [
         53111,
         77456,
         130903
       ],
-      "recall": 0.0,
-      "reduction": 99.88,
+      "recall": 1.0,
+      "reduction": 91.6,
       "fallback": false,
-      "ms": 4.02,
-      "exact_ms": 21.346
+      "ms": 8.968,
+      "exact_ms": 23.611
     },
     {
       "query": {
@@ -226,8 +226,8 @@
         "prefer_casualty": false
       },
       "approx": [
+        47161,
         52376,
-        77025,
         126292
       ],
       "exact": [
@@ -235,11 +235,11 @@
         52376,
         126292
       ],
-      "recall": 0.6666666666666666,
-      "reduction": 99.88,
+      "recall": 1.0,
+      "reduction": 91.6,
       "fallback": false,
-      "ms": 5.363,
-      "exact_ms": 23.198
+      "ms": 10.492,
+      "exact_ms": 29.065
     },
     {
       "query": {
@@ -259,20 +259,20 @@
         "prefer_casualty": false
       },
       "approx": [
-        3631,
-        26523,
-        147982
+        27995,
+        46576,
+        94548
       ],
       "exact": [
         27995,
         46576,
         94548
       ],
-      "recall": 0.0,
-      "reduction": 99.88,
+      "recall": 1.0,
+      "reduction": 91.6,
       "fallback": false,
-      "ms": 4.904,
-      "exact_ms": 23.282
+      "ms": 8.812,
+      "exact_ms": 24.814
     },
     {
       "query": {
@@ -303,8 +303,8 @@
       "recall": 1.0,
       "reduction": 0.0,
       "fallback": true,
-      "ms": 46.397,
-      "exact_ms": 49.503
+      "ms": 52.015,
+      "exact_ms": 52.759
     },
     {
       "query": {
@@ -335,8 +335,8 @@
       "recall": 1.0,
       "reduction": 0.0,
       "fallback": true,
-      "ms": 100.7,
-      "exact_ms": 102.085
+      "ms": 116.426,
+      "exact_ms": 118.397
     },
     {
       "query": {
@@ -355,20 +355,20 @@
         "prefer_casualty": false
       },
       "approx": [
-        2644,
         5717,
-        25413
+        69353,
+        73407
       ],
       "exact": [
         2644,
         5717,
         25413
       ],
-      "recall": 1.0,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 16.337,
-      "exact_ms": 19.712
+      "recall": 0.3333333333333333,
+      "reduction": 91.87,
+      "fallback": false,
+      "ms": 6.493,
+      "exact_ms": 21.928
     },
     {
       "query": {
@@ -389,18 +389,18 @@
       "approx": [
         25413,
         30729,
-        48744
+        54029
       ],
       "exact": [
         25413,
         30729,
         48744
       ],
-      "recall": 1.0,
+      "recall": 0.6666666666666666,
       "reduction": 0.0,
       "fallback": true,
-      "ms": 24.323,
-      "exact_ms": 25.507
+      "ms": 27.491,
+      "exact_ms": 30.9
     },
     {
       "query": {
@@ -421,19 +421,19 @@
       },
       "approx": [
         18399,
-        85899,
-        123835
+        51865,
+        85899
       ],
       "exact": [
         18399,
         51865,
         85899
       ],
-      "recall": 0.6666666666666666,
-      "reduction": 99.76,
+      "recall": 1.0,
+      "reduction": 87.99,
       "fallback": false,
-      "ms": 0.508,
-      "exact_ms": 17.322
+      "ms": 5.426,
+      "exact_ms": 19.234
     },
     {
       "query": {
@@ -455,18 +455,18 @@
       "approx": [
         18399,
         24346,
-        123835
+        51865
       ],
       "exact": [
         18399,
         24346,
         51865
       ],
-      "recall": 0.6666666666666666,
-      "reduction": 99.76,
+      "recall": 1.0,
+      "reduction": 87.99,
       "fallback": false,
-      "ms": 0.516,
-      "exact_ms": 16.698
+      "ms": 4.917,
+      "exact_ms": 18.816
     },
     {
       "query": {
@@ -496,10 +496,10 @@
         25768
       ],
       "recall": 1.0,
-      "reduction": 99.76,
+      "reduction": 87.99,
       "fallback": false,
-      "ms": 0.661,
-      "exact_ms": 18.529
+      "ms": 4.991,
+      "exact_ms": 19.298
     },
     {
       "query": {
@@ -529,10 +529,10 @@
         100506
       ],
       "recall": 1.0,
-      "reduction": 99.76,
+      "reduction": 87.99,
       "fallback": false,
-      "ms": 0.634,
-      "exact_ms": 18.084
+      "ms": 6.211,
+      "exact_ms": 21.577
     },
     {
       "query": {
@@ -553,8 +553,8 @@
       },
       "approx": [
         16485,
-        46571,
-        94946
+        142516,
+        147672
       ],
       "exact": [
         16485,
@@ -562,10 +562,10 @@
         147672
       ],
       "recall": 0.6666666666666666,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 16.767,
-      "exact_ms": 19.725
+      "reduction": 89.2,
+      "fallback": false,
+      "ms": 7.699,
+      "exact_ms": 20.546
     },
     {
       "query": {
@@ -585,8 +585,8 @@
         "prefer_casualty": true
       },
       "approx": [
-        16645,
-        51377,
+        84127,
+        101668,
         147672
       ],
       "exact": [
@@ -594,11 +594,11 @@
         51377,
         147672
       ],
-      "recall": 1.0,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 19.49,
-      "exact_ms": 21.041
+      "recall": 0.3333333333333333,
+      "reduction": 89.2,
+      "fallback": false,
+      "ms": 12.981,
+      "exact_ms": 23.778
     },
     {
       "query": {
@@ -619,8 +619,8 @@
       },
       "approx": [
         16485,
-        103283,
-        122086
+        86669,
+        103283
       ],
       "exact": [
         16485,
@@ -628,10 +628,10 @@
         103283
       ],
       "recall": 0.6666666666666666,
-      "reduction": 99.78,
+      "reduction": 89.2,
       "fallback": false,
-      "ms": 1.004,
-      "exact_ms": 19.007
+      "ms": 5.591,
+      "exact_ms": 19.733
     },
     {
       "query": {
@@ -661,10 +661,10 @@
         103283
       ],
       "recall": 1.0,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 18.202,
-      "exact_ms": 20.427
+      "reduction": 89.2,
+      "fallback": false,
+      "ms": 6.816,
+      "exact_ms": 22.884
     },
     {
       "query": {
@@ -694,10 +694,10 @@
         127431
       ],
       "recall": 1.0,
-      "reduction": 99.78,
+      "reduction": 91.63,
       "fallback": false,
-      "ms": 0.937,
-      "exact_ms": 19.47
+      "ms": 4.955,
+      "exact_ms": 20.704
     },
     {
       "query": {
@@ -717,20 +717,20 @@
         "prefer_casualty": true
       },
       "approx": [
-        38823,
-        65098,
-        102885
+        67142,
+        72507,
+        122478
       ],
       "exact": [
         67142,
         72507,
         122478
       ],
-      "recall": 0.0,
-      "reduction": 99.78,
+      "recall": 1.0,
+      "reduction": 91.63,
       "fallback": false,
-      "ms": 1.053,
-      "exact_ms": 24.234
+      "ms": 5.436,
+      "exact_ms": 21.704
     },
     {
       "query": {
@@ -760,10 +760,10 @@
         127431
       ],
       "recall": 1.0,
-      "reduction": 99.78,
+      "reduction": 91.63,
       "fallback": false,
-      "ms": 0.864,
-      "exact_ms": 18.563
+      "ms": 5.162,
+      "exact_ms": 22.569
     },
     {
       "query": {
@@ -783,8 +783,8 @@
         "prefer_casualty": false
       },
       "approx": [
-        45269,
         99813,
+        103485,
         125989
       ],
       "exact": [
@@ -792,11 +792,11 @@
         103485,
         125989
       ],
-      "recall": 0.6666666666666666,
-      "reduction": 99.78,
+      "recall": 1.0,
+      "reduction": 91.63,
       "fallback": false,
-      "ms": 0.845,
-      "exact_ms": 19.33
+      "ms": 4.815,
+      "exact_ms": 23.541
     },
     {
       "query": {
@@ -816,8 +816,8 @@
       "recall": 1.0,
       "reduction": 0.0,
       "fallback": true,
-      "ms": 11.934,
-      "exact_ms": 11.314
+      "ms": 18.208,
+      "exact_ms": 17.172
     }
   ]
 }
