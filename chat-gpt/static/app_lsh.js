@@ -206,9 +206,13 @@
       $("ic-lsh-box").innerHTML = `<div class="lsh-region-banner">2020–2025 · ${esc(d.purpose_label)} · ${esc(r.region_label)}<br>
         ${p.demo ? "가상 주소로 전국 사례만 표시" : "지역 내 전 규모 " + fmt(r.total_fires_6yr) + "건 · 대형 재산 또는 사상 " + fmt(r.heavy_or_casualty_fires) + "건"}<br>
         선택 건물 자체의 화재 기록으로 볼 수 없습니다. ${note}</div>
+        ${!exact && d.purpose_label==="역사·터미널" ? '<p class="lsh-region-banner">역사·터미널은 근사 검색에서 더 유사한 사례를 놓칠 수 있습니다. 인용 전 전수 대조를 권장합니다. <button type="button" id="compare-station">전수 대조로 다시 검색</button></p>' : ""}
         <div class="lsh-case-list">${r.cases.length ? "<b>지역 사례</b>"+r.cases.map(renderCase).join("") : ""}
         <b>전국 유사 사례 · ${searchType}</b>${d.lsh_similar_cases.map((c,i)=>renderCase(c,i+r.cases.length)).join("") || "해당 사례 없음"}</div>
         <p class="muted-note">전국 후보 ${fmt(stats.lsh_candidate_fires)} / ${fmt(stats.total_indexed_fires)}건 · ${stats.candidate_reduction_pct}% 절감 · ${stats.query_ms}ms</p>`;
+      $("compare-station")?.addEventListener("click", () => {
+        if (!$("exact").checked) $("exact").click();
+      });
       aiStatus();
     },err=>{text("ic-lsh-box",err);text("ic-ai-result","사례 조회 실패로 생성 보류");});
   }

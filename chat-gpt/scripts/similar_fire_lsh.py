@@ -566,6 +566,7 @@ class SimilarFireLSHIndex:
         prefer_casualty: bool = False,
         scope: str = "major",
         exact: bool = False,
+        *, allow_fallback: bool = True,
     ) -> dict[str, Any]:
         if scope not in {"major", "all", "small", "quick"} or not 1 <= top_k <= 10:
             raise ValueError("사례 범위 또는 개수 오류")
@@ -693,7 +694,7 @@ class SimilarFireLSHIndex:
 
         used_fallback = False
         initial_count = len(candidate_pids)
-        if exact or not candidate_pids:
+        if exact or (allow_fallback and not candidate_pids):
             # LSH 버킷 충돌이 전혀 없는 희귀 조합일 경우에만 전체 패턴 폴백
             candidate_pids = set(range(len(self.pattern_sets)))
             used_fallback = not exact
@@ -766,18 +767,19 @@ class SimilarFireLSHIndex:
                 remaining_sorted.sort(key=lambda x: (-x[0], x[1]))
             return remaining_sorted
 
+        can_expand = allow_fallback and not exact and not used_fallback
         if prefer_casualty and scope not in ("small", "quick"):
             # 인명피해 있는 사례를 먼저 (LSH 후보 → 전체), 그래도 부족하면 일반 대형 사례로 보충
             _collect_lsh_cases(scored_patterns, require_casualty=True)
-            if len(lsh_top_cases) < top_k and not used_fallback:
+            if len(lsh_top_cases) < top_k and can_expand:
                 _collect_lsh_cases(_remaining(), require_casualty=True)
             if len(lsh_top_cases) < top_k:
                 _collect_lsh_cases(scored_patterns)
-            if len(lsh_top_cases) < top_k and not used_fallback:
+            if len(lsh_top_cases) < top_k and can_expand:
                 _collect_lsh_cases(_remaining())
         else:
             _collect_lsh_cases(scored_patterns)
-            if len(lsh_top_cases) < top_k and not used_fallback:
+            if len(lsh_top_cases) < top_k and can_expand:
                 _collect_lsh_cases(_remaining())
 
         if remaining_sorted is not None:

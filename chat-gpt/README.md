@@ -54,3 +54,5 @@ node tests/test_scores.js
 Windows에서 `python -m pip install pyinstaller==6.16.0` 후 `python build_app.py`를 실행한다. 빌드한 `dist/FireRiskMap.exe`를 자동 실행해 지도, 모델, 보고서, 유사 사례 API를 점검하고 종료한다. 실인증 설정 파일은 실행 파일 옆에 따로 둔다. Linux에서는 같은 스크립트로 Linux 바이너리 빌드와 실행을 확인했다. Windows에서의 검증은 남아 있다. 이전 제출 EXE는 옛 점수식을 포함해 이 폴더에 넣지 않았다.
 
 기준 소스는 [팀 저장소 main 339dd850의 final](https://github.com/minkipper/apriori-solar-fire-mining/tree/339dd8506e3b79610dbc18d044ca71686f0e3599/final)이다. 이 폴더는 독립 실행할 수 있다. 외부 폴더의 소스나 설정을 복사할 필요가 없다. [Leaflet 고지](static/leaflet/LICENSE.txt)를 포함한다.
+
+추가 검증은 `python scripts/check_lsh.py`로 실행한다. [합성 질의 120건](data/lsh_check.json)에서 전수 보충 전후의 결과를 비교했다. 역사·터미널 사례를 인용할 때는 ‘전수 대조로 다시 검색’을 사용한다.
