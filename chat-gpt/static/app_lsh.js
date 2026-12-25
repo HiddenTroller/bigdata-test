@@ -7,6 +7,7 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const fmt = v => Number(v).toLocaleString("ko-KR");
   const pct = (v, digits = 1) => (100 * v).toFixed(digits) + "%";
+  const points = (score, digits = 0) => (Math.floor(score * 10 ** digits) / 10 ** digits).toFixed(digits);  // 79.6점을 80점으로 올리면 B등급인데 A등급의 점수로 보인다
   const point = v => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(1) + "%p";
   const names = items => items.map(i => i.slice(i.indexOf(":") + 1)).join(" + ");
 
@@ -28,7 +29,7 @@
 
   let keys = {}, demo = null, score = null, rules = null, stats = null, shapes = null;
   let mode = "prop", env = {...EXAMPLE}, live = true, weather = null, ready = false;
-  let selected = null, region = null, cases = [], features = [];
+  let selected = null, region = null, cases = [], peers = null, features = [];
   let moveTimer, caseTimer, tileError = false;
 
   // ───────────── 요청 ─────────────
@@ -57,7 +58,7 @@
 
   // ───────────── 지도 ─────────────
   const map = L.map("map", {center: [36.4, 127.8], zoom: 7, minZoom: 7, maxZoom: 19, preferCanvas: true, zoomControl: false});
-  L.control.zoom({position: "bottomright"}).addTo(map);
+  L.control.zoom({position: "bottomright", zoomInTitle: "확대", zoomOutTitle: "축소"}).addTo(map);
   const regionLayer = L.layerGroup().addTo(map), labelLayer = L.layerGroup().addTo(map);
   const buildingLayer = L.layerGroup().addTo(map), stationLayer = L.layerGroup().addTo(map), route = L.layerGroup().addTo(map);
   const seen = new Map();  // 화면 범위 → 받은 건물
@@ -80,7 +81,7 @@
   }
   function buildingTip(p) {
     const r = resultOf(p);
-    return `<b>${esc(p.name)}</b><br>` + (r ? `${NAMES[mode]} ${Math.round(r.score)}점 · ${r.grade}등급` : "확인된 건물 속성이 없어 판정하지 않음");
+    return `<b>${esc(p.name)}</b><br>` + (r ? `${NAMES[mode]} ${points(r.score)}점 · ${r.grade}등급` : "확인된 건물 속성이 없어 판정하지 않음");
   }
 
   const rowsOf = lv => lv === "sido" ? stats.sido : stats.sgg;
@@ -249,7 +250,7 @@
     $("ic-grade").style.background = color;
     text("ic-name", p.name);
     text("ic-addr", p.address + (p.lot_address && p.lot_address !== p.address ? ` · 지번 ${p.lot_address}` : ""));
-    text("ic-score", r ? Math.round(r.score) : "—");
+    text("ic-score", r ? points(r.score) : "—");
     text("ic-summary", summary(r));
     bars(p);
     text("ic-print-env", "조건: " + $("weather-text").textContent);
@@ -269,7 +270,7 @@
     if (!r) return "건축물대장에서 용도·구조·지붕·층수·연면적을 하나도 확인하지 못했습니다. 위험이 낮다는 뜻이 아닙니다.";
     const base = score.models[mode].base_rate;
     let out = `지금 조건에서 이 건물에 불이 났을 때 ${damage(mode)} 가능성은 ${pct(r.probability)}입니다. 과거 건축물 화재 평균 ${pct(base)}의 ${r.ratio.toFixed(1)}배입니다.`;
-    if (r.missing.length) out += ` 확인하지 못한 속성(${r.missing.join("·")})에 따라 점수가 ${Math.round(r.low)}–${Math.round(r.high)}점일 수 있습니다.`;
+    if (r.missing.length) out += ` 확인하지 못한 속성(${r.missing.join("·")})에 따라 점수가 ${points(r.low)}–${points(r.high)}점일 수 있습니다.`;
     return out;
   }
 
@@ -277,7 +278,7 @@
     $("ic-bars").innerHTML = Scores.TARGETS.map(t => {
       const r = resultOf(p, t);
       const track = r ? `<i class="fill" style="width:${r.score}%;background:${RAMP[t][r.grade]}"></i>` + (r.high - r.low >= 1 ? `<i class="range" style="left:${r.low}%;width:${r.high - r.low}%"></i>` : "") : "";
-      return `<button type="button" class="bar${t === mode ? " on" : ""}" data-pick="${t}"><span>${NAMES[t]}</span><span class="track">${track}</span><b>${r ? Math.round(r.score) : "—"}</b><span class="rate">${r ? `${r.grade} · ${pct(r.probability)}` : ""}</span></button>`;
+      return `<button type="button" class="bar${t === mode ? " on" : ""}" data-pick="${t}"><span>${NAMES[t]}</span><span class="track">${track}</span><b>${r ? points(r.score) : "—"}</b><span class="rate">${r ? `${r.grade} · ${pct(r.probability)}` : ""}</span></button>`;
     }).join("") + `<p class="bar none"><span>화재 발생</span><span>계산하지 않음. 불이 나지 않은 건물의 자료가 없습니다.</span></p>
       <p class="note">점수 80은 과거 건축물 화재의 80%보다 예측이 높다는 뜻입니다. 20점씩 다섯 등급으로 나눴습니다.</p>`;
     $("ic-bars").querySelectorAll("[data-pick]").forEach(b => {b.onclick = () => setMode(b.dataset.pick);});
@@ -294,8 +295,10 @@
 
   function ruleCards(r) {
     const found = r ? Scores.rulesFor(rules.pairs, mode, r.items) : [];
+    const alone = rule => rule["alone_" + mode].map((v, k) => v == null ? "" : `${esc(names([rule.items[k]]))}만 맞으면 ${pct(v)}`).filter(Boolean).join(", ");
     const card = (rule, i) => `<div class="item" id="rule-R${i + 1}"><b>R${i + 1}. ${esc(names(rule.items))}</b>
       <span>${fmt(rule.total_fires)}건 가운데 ${fmt(rule["count_" + mode])}건 (${pct(rule["rate_" + mode])}), 평균의 ${rule["lift_" + mode].toFixed(2)}배</span>
+      <span>${alone(rule)}. ${rule["above_each_" + mode] ? "두 조건이 함께일 때 더 잦습니다." : "조건 하나일 때와의 차이는 뚜렷하지 않습니다."}</span>
       <small>가장 많은 발화요인 ${esc(rule.top_cause)} · p ${rule["p_" + mode] < 1e-16 ? "&lt; 1e-16" : "= " + rule["p_" + mode].toExponential(1)}</small></div>`;
     $("ic-rules").innerHTML = found.slice(0, 3).map(card).join("") + (found.length > 3 ? `<details><summary>나머지 ${found.length - 3}개</summary>${found.slice(3).map((x, i) => card(x, i + 3)).join("")}</details>` : "") ||
       `<p class="note">${NAMES[mode]} 규칙 가운데 이 건물·조건에 맞는 것이 없습니다. 안전하다는 뜻은 아닙니다.</p>`;
@@ -310,8 +313,8 @@
   function facts(p) {
     const dl = rows => rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v ?? "확인 못 함")}</dd>`).join("");
     $("ic-list").innerHTML = dl([
-      ["용도", p.usage && p.usage + (p.usage_detail ? ` (${p.usage_detail})` : "") + (p.usage_conflict ? `. 건축HUB에는 ${p.usage_conflict}(으)로 적혀 있어 확인이 필요합니다` : "")], ["구조", p.structure], ["지붕", p.roof], ["지상 층수", p.floors && p.floors + "층"],
-      ["연면적", p.total_area_m2 && fmt(p.total_area_m2) + "㎡"], ["사용승인", p.built_year && p.built_year + "년"]
+      ["용도", p.usage && p.usage + (p.usage_detail ? ` (${p.usage_detail})` : "") + (p.usage_conflict ? `. 건축HUB의 용도(${p.usage_conflict})와 달라 확인이 필요합니다` : "")], ["구조", p.structure], ["지붕", p.roof], ["지상 층수", p.floors && p.floors + "층"],
+      ["연면적", p.total_area_m2 && fmt(p.total_area_m2) + "㎡"], ["사용승인", p.built_year && p.built_year + "년"], ["대장 연결", p.ledger || "연결된 건축HUB 대장 없음"]
     ]);
     $("ic-reference").innerHTML = dl([
       ["20m 안 건물", fmt(p.neighbor_count_20m) + "동"],
@@ -330,11 +333,15 @@
 
   // ───────────── 비슷한 과거 화재 ─────────────
   function findCases(p) {
-    if (!p.static_basket.length) {text("ic-cases", "확인된 건물 속성이 없어 찾지 않았습니다."); aiReady(false); return;}
+    clearTimeout(caseTimer);
+    cancel("ai");  // 점검표는 사례 번호를 근거로 드니, 사례를 다시 찾으면 점검표도 다시 만들어야 한다
+    aiReady(false);
+    if (!p.static_basket.length) {text("ic-cases", "확인된 건물 속성이 없어 찾지 않았습니다."); return;}
     const scope = $("scope").value, exact = $("exact").checked;
     request("cases", "/api/fires/similar", {static_basket: p.static_basket, env_items: Scores.envItems(env), address: p.demo ? "" : p.address, target: mode, scope, exact, top_k: 3}, d => {
       const here = d.regional, s = d.stats;
       cases = [...here.cases, ...d.similar_cases];
+      peers = d.peers;
       const card = (c, i) => `<div class="item" id="case-C${i + 1}"><b>C${i + 1}. ${esc(c.place)}</b>
         <span>${esc(c.date.slice(0, 10))} · ${esc(c.region)}${c.is_same_region && i >= here.cases.length ? " (같은 지역)" : ""}</span>
         <span>${esc(c.structure)}</span><span>${esc(c.cause)} · ${esc(c.property_display)} · ${esc(c.casualties)} · 소실 ${fmt(c.burnt_area)}㎡${c.minutes == null ? "" : ` · 접수에서 완진까지 ${fmt(c.minutes)}분`}</span>
@@ -343,10 +350,12 @@
       $("ic-cases").innerHTML = `<p class="note">다른 건물의 화재입니다. 공개 자료에 번지가 없어 이 주소에 불이 난 적이 있는지는 알 수 없습니다. ${SCOPE_NOTES[scope] || ""}</p>` +
         (here.region_label ? `<h4>${esc(here.region_label)}의 ${esc(d.purpose_label || "모든 용도")} 화재 ${fmt(here.total_fires)}건</h4><p class="note">이 가운데 피해가 컸던 화재: ${counts}${here.top_cause ? `. 가장 많은 발화요인 ${esc(here.top_cause)}` : ""}</p>` + (here.cases.map(card).join("") || `<p class="note">조건에 맞는 화재가 없습니다.</p>`) : "") +
         `<h4>전국의 비슷한 화재</h4>` + (d.similar_cases.map((c, i) => card(c, i + here.cases.length)).join("") || `<p class="note">조건에 맞는 화재가 없습니다.</p>`) +
+        (peers.n > d.similar_cases.length ? `<p class="peers">유사도 ${peers.least.toFixed(2)} 이상인 화재는 모두 ${fmt(peers.n)}건이고 위 사례는 그 일부입니다. ${fmt(peers.n)}건의 발화요인은 ${peers.causes.map(c => `${esc(c.cause)} ${peers.n < (score?.minMatch || 30) ? fmt(c.count) + "건" : pct(c.share, 0)}`).join(", ")}입니다.</p>` : "") +
         `<p class="note">${esc(s.method)}: ${fmt(s.indexed_fires)}건 가운데 ${fmt(s.compared_fires)}건을 비교했습니다 (${s.search_ms}ms).</p>`;
       aiReady(true);
     }, err => {
       cases = [];
+      peers = null;
       text("ic-cases", err);
       aiReady(true);  // 사례가 없어도 규칙만으로 점검표를 만들 수 있다
     });
@@ -364,10 +373,10 @@
     text("ic-ai", "점검표를 만드는 중입니다.");
     const found = Scores.rulesFor(rules.pairs, mode, r.items).slice(0, 3).map(x => ({items: x.items, total_fires: x.total_fires, count: x["count_" + mode], rate: x["rate_" + mode], lift: x["lift_" + mode], top_cause: x.top_cause}));
     const facts = Object.fromEntries(["usage", "usage_detail", "structure", "roof", "floors", "total_area_m2", "built_year", "static_basket"].map(k => [k, p[k]]));
-    request("ai", "/api/ai/checklist", {target: mode, building: facts, result: {score: r.score, grade: r.grade}, environment: Scores.envItems(env), rules: found, cases: cases.slice(0, 4)}, d => {
+    request("ai", "/api/ai/checklist", {target: mode, building: facts, result: {score: r.score, grade: r.grade}, environment: Scores.envItems(env), rules: found, cases: cases.slice(0, 4), peers}, d => {
       $("btn-ai").disabled = false;
-      const link = {B: "건물 정보", R: "규칙", C: "사례"};
-      $("ic-ai").innerHTML = `<p class="summary">${esc(d.summary)}</p>` + d.items.map(i => `<label class="check"><input type="checkbox"><span><b>${esc(i.title)}</b> <em>${esc(i.priority)}</em><br>${esc(i.detail)} <a href="#${i.source[0] === "R" ? "rule-" : i.source[0] === "C" ? "case-" : "ic-list"}${i.source === "B" ? "" : esc(i.source)}">근거 ${link[i.source[0]]} ${i.source === "B" ? "" : esc(i.source)}</a></span></label>`).join("") +
+      const link = {B: "건물 정보", R: "규칙", C: "사례", S: "비슷한 화재"}, anchor = x => x === "B" ? "ic-list" : x === "S" ? "ic-cases" : (x[0] === "R" ? "rule-" : "case-") + x;
+      $("ic-ai").innerHTML = `<p class="summary">${esc(d.summary)}</p>` + d.items.map(i => `<label class="check"><input type="checkbox"><span><b>${esc(i.title)}</b> <em>${esc(i.priority)}</em><br>${esc(i.detail)} <a href="#${esc(anchor(i.source))}">근거 ${link[i.source[0]]} ${/\d/.test(i.source) ? esc(i.source) : ""}</a></span></label>`).join("") +
         `<p class="note">${d.source === "solar" ? `${esc(d.model)}이 썼고 근거 번호·숫자·용도·시설 단정을 검사했습니다. 그래도 사람이 확인해야 합니다.` : `기본 점검표입니다. AI 답을 쓰지 않은 이유: ${esc(d.reason)}`}</p>`;
     }, err => {$("btn-ai").disabled = false; text("ic-ai", err);});
   }
@@ -462,7 +471,7 @@
       if (!features.length) return text("status-text", "저장할 건물이 없습니다.");
       head = ["이름", "주소", "용도", "구조", "지붕", "지상층수", "연면적(㎡)", "사용승인", ...Scores.TARGETS.flatMap(t => [`${NAMES[t]} 점수`, `${NAMES[t]} 등급`, `${NAMES[t]} 예측비율`, `${NAMES[t]} 점수범위`]), "확인 못 한 속성", ...(features[0].properties.official || []).map(o => o.name), "조건"];
       rows = features.map(({properties: p}) => [p.name, p.address, p.usage, p.structure, p.roof, p.floors, p.total_area_m2, p.built_year,
-        ...Scores.TARGETS.flatMap(t => {const r = resultOf(p, t); return r ? [r.score.toFixed(1), r.grade, r.probability.toFixed(4), `${r.low.toFixed(1)}~${r.high.toFixed(1)}`] : ["", "판정하지 않음", "", ""];}),
+        ...Scores.TARGETS.flatMap(t => {const r = resultOf(p, t); return r ? [points(r.score, 1), r.grade, r.probability.toFixed(4), `${points(r.low, 1)}~${points(r.high, 1)}`] : ["", "판정하지 않음", "", ""];}),
         Scores.missing(p.static_basket).join("·"), ...(p.official || []).map(o => o.state), $("weather-text").textContent]);
     } else {
       head = ["구역", "건축물 화재(2020–2025)", ...Scores.TARGETS.flatMap(t => [`${NAMES[t]} 건수`, `${NAMES[t]} 비율`, `${NAMES[t]} 95% 구간`, `${NAMES[t]} 조건으로 예상`])];

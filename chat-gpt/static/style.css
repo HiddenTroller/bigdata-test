@@ -100,6 +100,7 @@ button.bar:hover {background: #e8eef6}
 .item {background: var(--wash); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.55; margin-bottom: 6px}
 .item > * {display: block}
 .item small {color: var(--soft)}
+.peers {font-size: 12px; line-height: 1.55; margin: 2px 0 6px}
 .item:target, .item.lit {outline: 2px solid var(--accent)}
 details summary {cursor: pointer; font-size: 12px; font-weight: 600; margin-bottom: 6px}
 .official {display: grid; grid-template-columns: 62px 1fr; gap: 8px; font-size: 12px; line-height: 1.45; margin-bottom: 6px}

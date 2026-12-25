@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import time
 from collections import Counter
@@ -75,7 +76,12 @@ def check_place(region: str, name: str, expected: str) -> list[dict[str, Any]]:
     rows = [f["properties"] for f in data["buildings"]["features"]]
     n = len(rows)
     say(f"       건물 {n}동: " + ", ".join(f"{k} {share(sum(b[v] is not None for b in rows), n)}" for k, v in (("용도", "usage"), ("구조", "structure"), ("지붕", "roof"), ("층수", "floors"), ("연면적", "total_area_m2"), ("사용승인", "built_year"))) + " 확인")
-    say(f"       도로명 주소 {share(sum(not b['address'].startswith('위도') for b in rows), n)}, 건축HUB 대장 연결 {share(sum(b['lot_address'] is not None for b in rows), n)}, 확인된 속성이 하나도 없는 건물 {sum(not b['static_basket'] for b in rows)}동")
+    say(f"       도로명 주소 {share(sum(not b['address'].startswith('위도') for b in rows), n)}, 확인된 속성이 하나도 없는 건물 {sum(not b['static_basket'] for b in rows)}동")
+    parcels = data["meta"]["parcels"]
+    say(f"       지적도의 필지를 찾은 건물 {parcels['buildings']}동, 그중 건물관리번호의 지번과 같은 것 {share(parcels['same_as_management_number'], parcels['buildings'])} (다르면 행정구역이나 지번이 바뀐 곳)")
+    say(f"       건축HUB 대장을 이은 건물 {share(sum(bool(b['ledger']) and not b['ledger'].endswith('쓰지 않음') for b in rows), n)}")
+    for why, count in Counter(re.sub(r"\d+건", "여러 건", b["ledger"] or "이을 대장 없음") for b in rows).most_common():
+        say(f"         {why}: {count}동")
     conflicts = [b for b in rows if b["usage_conflict"]]
     say(f"       두 자료의 용도가 다른 건물 {len(conflicts)}동" + "".join(f"\n         {b['name']}: 브이월드 {b['usage']} / 건축HUB {b['usage_conflict']}" for b in conflicts[:3]))
     unmapped = Counter(b["usage"] for b in rows if b["usage"] and not building_codes.use_items(b["usage"]))

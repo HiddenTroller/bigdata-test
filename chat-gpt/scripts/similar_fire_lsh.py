@@ -31,7 +31,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from scripts import fire_data, regions  # noqa: E402
 from scripts.mine_pcy_bonferroni_rules import RULES_NAME  # noqa: E402
-from scripts.scoring import GROUPS  # noqa: E402
+from scripts.scoring import GROUPS, MIN_MATCH  # noqa: E402
 
 PRIME = (1 << 31) - 1
 NUM_BANDS, ROWS = 20, 4
@@ -232,11 +232,15 @@ class SimilarFireLSHIndex:
             found = self._rank(tokens, pool, target, scope, top_k, skip, home)
         return found, {"method": method, "compared_sets": len(pool), "compared_fires": sum(len(self.members[p]) for p in pool)}
 
-    def _rank(self, tokens: frozenset[int], pool: Iterable[int], target: str, scope: str, top_k: int, skip: Collection[int], home: Collection[regions.Region]) -> list[tuple[int, float]]:
-        by_score: dict[float, list[int]] = defaultdict(list)
+    def _by_similarity(self, tokens: frozenset[int], pool: Iterable[int]) -> dict[float, list[int]]:
+        out: dict[float, list[int]] = defaultdict(list)
         ignored, sets, similarity = self.ignored(tokens), self.sets, self.similarity
         for pid in pool:
-            by_score[similarity(tokens, sets[pid], ignored)].append(pid)
+            out[similarity(tokens, sets[pid], ignored)].append(pid)
+        return out
+
+    def _rank(self, tokens: frozenset[int], pool: Iterable[int], target: str, scope: str, top_k: int, skip: Collection[int], home: Collection[regions.Region]) -> list[tuple[int, float]]:
+        by_score = self._by_similarity(tokens, pool)
         found: list[tuple[int, float]] = []
         for score in sorted(by_score, reverse=True):
             tied = [f for pid in by_score[score] for f in self.members[pid] if f not in skip and self.in_scope(f, target, scope)]
@@ -245,6 +249,23 @@ class SimilarFireLSHIndex:
             if len(found) >= top_k:
                 break
         return found
+
+    def causes_of_alike(self, tokens: frozenset[int], use: int | None, target: str, scope: str, least: float, top: int = 4) -> dict[str, Any]:
+        """비슷한 화재 전체의 발화요인. 보여 주는 사례 몇 건은 발화요인을 대표하지 못해 따로 센다.
+
+        유사도가 least(마지막 사례의 유사도) 이상인 화재를 모두 세고, 비율을 내기에 모자라면(MIN_MATCH건 미만) 그다음으로 비슷한 화재까지 넣는다.
+        LSH 후보만 세면 건수가 모자라므로 용도가 같은 집합을 모두 본다 (3ms 안팎).
+        """
+        by_score = self._by_similarity(tokens, self.by_use[use] if use is not None else range(len(self.sets)))
+        alike: list[int] = []
+        for score in sorted(by_score, reverse=True):
+            if score < least and len(alike) >= MIN_MATCH:
+                break
+            more = [f for pid in by_score[score] for f in self.members[pid] if self.in_scope(f, target, scope)]
+            alike += more
+            least = min(least, score) if more else least
+        counts = Counter(self.fires[f][CAUSE] or "미상·기타" for f in alike)
+        return {"n": len(alike), "least": round(least, 3), "causes": [{"cause": c, "count": n, "share": round(n / len(alike), 3)} for c, n in counts.most_common(top)]}
 
     def query(
         self, static_basket: Iterable[str], env_items: Iterable[str], address: str = "", top_k: int = 3, target: str = "prop", scope: str = "major", exact: bool = False
@@ -285,6 +306,7 @@ class SimilarFireLSHIndex:
                 "cases": [self._describe(f, s, tokens, True) for f, s in local],
             },
             "similar_cases": [self._describe(f, s, tokens, self.fires[f][REGION] in keys) for f, s in found],
+            "peers": self.causes_of_alike(tokens, use, target, scope, found[-1][1]) if found else {"n": 0, "least": 0.0, "causes": []},
             "stats": {
                 **how,
                 "indexed_fires": len(self.fires),

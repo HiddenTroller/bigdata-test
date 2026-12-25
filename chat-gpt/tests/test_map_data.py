@@ -3,6 +3,7 @@
 import io
 import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from scripts import bldg_hub_service, building_codes, config, demo, fire_data, regions, vworld_service
@@ -30,6 +31,20 @@ class Codes(unittest.TestCase):
         self.assertEqual(wall(structure("12")), "구조(기둥벽):블록조")
         self.assertEqual(wall(structure("42")), "구조(기둥벽):철골철근콘크리트조")
 
+    def test_real_codes_around_jochiwon(self):
+        """실제 브이월드 응답(조치원역 둘레 938동)의 용도·구조 코드를 빠짐없이 읽는다"""
+        sample = json.loads((Path(__file__).parent / "jochiwon_codes.json").read_text(encoding="utf-8"))
+        known, unread = 0, set()
+        for use, structure, floors, n in sample["groups"]:
+            items = building_codes.use_items(building_codes.use_from_code(use)) if use != "missing" else ()
+            wall = building_codes.wall_item(building_codes.structure_from_code(structure)) if structure != "missing" else None
+            unread |= {("용도", use)} if use != "missing" and not items else set()
+            unread |= {("구조", structure)} if structure != "missing" and not wall else set()
+            known += n * bool(items and wall and fire_data.scale_item(floors or None))
+        self.assertEqual(sum(g[3] for g in sample["groups"]), sample["total"])
+        self.assertEqual(unread, {("구조", "19"), ("구조", "33")})  # 기타조적·강파이프는 화재 통계에 대응하는 분류가 없다
+        self.assertEqual(known, 360)
+
     def test_restaurant_needs_ledger_evidence(self):
         """대장에 음식점이라고 적혀 있을 때만 음식점으로 본다"""
         items = building_codes.use_items
@@ -39,15 +54,56 @@ class Codes(unittest.TestCase):
 
 
 class Hub(unittest.TestCase):
+    @staticmethod
+    def linked(ledgers, *buildings):
+        """대장 목록과 건물 목록을 이어 본다. 적지 않은 칸은 비어 있는 것으로 둔다."""
+        site = {"sigunguCd": "99999", "bjdongCd": "12300", "bun": "0009", "ji": "0000"}
+        dongs = {("99999", "12300"): bldg_hub_service.index_dong([bldg_hub_service.simplify({**site, **r}) for r in ledgers], True)}
+        blank = {"numbers": ["9999912300100090000"], "road": "", "name": "", "dong": "", "day": "", "area": None, "footprint": 100.0}
+        return bldg_hub_service.link_ledgers([{**blank, **b} for b in buildings], dongs)
+
     def test_ambiguous_lot_keeps_only_shared_values(self):
-        """한 필지에 여러 동이 있으면 모두 같은 값만 쓴다"""
-        base = {"sigunguCd": "99999", "bjdongCd": "12300", "bun": "0009", "ji": "0000", "mainPurpsCdNm": "공동주택"}
-        rows = [{**base, "dongNm": "101동", "grndFlrCnt": 15}, {**base, "dongNm": "102동", "grndFlrCnt": 20}]
-        dongs = {("99999", "12300"): bldg_hub_service.index_dong([bldg_hub_service.simplify(r) for r in rows], True)}
-        bid = "9999912300100090000000001"
-        either = bldg_hub_service.match_record(dongs, bid, "", "", "", "")
+        """한 대지에 여러 동이 있으면 모두 같은 값만 쓴다"""
+        rows = [{"mainPurpsCdNm": "공동주택", "dongNm": "101동", "grndFlrCnt": 15}, {"mainPurpsCdNm": "공동주택", "dongNm": "102동", "grndFlrCnt": 20}]
+        (either, why), (second, _) = self.linked(rows, {}, {"dong": "102동"})
         self.assertEqual((either["use"], either["floors"]), ("공동주택", None))
-        self.assertEqual(bldg_hub_service.match_record(dongs, bid, "", "", "", "102동")["floors"], 20)
+        self.assertIn("2건에서 같은 값만", why)
+        self.assertEqual(second["floors"], 20)
+
+    def test_same_class_under_different_names_is_shared(self):
+        """이름이 달라도 화재 통계에서 같은 분류면 같은 값으로 본다"""
+        rows = [{"mainPurpsCdNm": "제1종근린생활시설", "strctCdNm": "일반철골구조", "roofCdNm": "기타지붕", "etcRoof": "샌드위치판넬"},
+                {"mainPurpsCdNm": "제2종근린생활시설", "strctCdNm": "경량철골구조", "roofCdNm": "기타지붕", "etcRoof": "샌드위치패널"}]
+        ((found, _),) = self.linked(rows, {})
+        attrs = vworld_service.resolve_attributes({}, {}, found)
+        self.assertEqual(attrs["static_basket"], ["건물용도:근린생활시설", "구조(기둥벽):철골조", "구조(지붕):샌드위치패널"])
+
+    def test_identical_approval_and_area_is_the_same_ledger(self):
+        """여러 동 가운데 사용승인일과 연면적이 똑같은 대장을 고른다"""
+        rows = [{"useAprDay": "20010101", "totArea": 500, "etcRoof": "가"}, {"useAprDay": "20010101", "totArea": 720.4, "etcRoof": "나"}]
+        ((found, why),) = self.linked(rows, {"day": "20010101", "area": 720.0})
+        self.assertEqual((found["roof_detail"], why), ("나", "사용승인일·연면적이 같은 대장"))
+
+    def test_one_ledger_goes_to_one_building(self):
+        """대지에 대장이 하나인데 건물이 둘이면 건축면적이 가까운 쪽에만 붙인다"""
+        house = [{"mainPurpsCdNm": "단독주택", "archArea": 95}]
+        (main, _), (shed, why) = self.linked(house, {"footprint": 102.0}, {"footprint": 14.0})
+        self.assertEqual((main["use"], shed), ("단독주택", None))
+        self.assertIn("다른 건물", why)
+        ((alone, _),) = self.linked(house, {"footprint": 14.0})
+        self.assertEqual(alone["use"], "단독주택")
+
+    def test_ledger_of_another_building_is_not_used(self):
+        """사용승인일과 연면적이 모두 다르거나 도로명주소가 다른 대장은 쓰지 않는다"""
+        rows = [{"useAprDay": "19800101", "totArea": 60, "newPlatPlc": "시험시 시험로 4"}]
+        self.assertIsNone(self.linked(rows, {"day": "20200101", "area": 900.0})[0][0])
+        self.assertIsNone(self.linked(rows, {"road": "시험로 6"})[0][0])
+        self.assertIsNotNone(self.linked(rows, {"road": "시험로 4"})[0][0])
+
+    def test_old_district_numbers(self):
+        """세종·강원·전북·군위의 옛 행정구역 번호를 지금 번호로 바꾼다"""
+        for old, new in (("4473025021", "3611025021"), ("4211010100", "5111010100"), ("4511110100", "5211110100"), ("4772025021", "2772025021"), ("1111010100", "1111010100")):
+            self.assertEqual("".join(bldg_hub_service.dong_key(old + "100010000")), new)
 
     def test_road_token_is_exact(self):
         """도로명과 건물번호를 정확히 떼어 낸다"""
@@ -103,9 +159,26 @@ class Viewport(unittest.TestCase):
 
     def test_ledger_values_are_joined(self):
         """브이월드에 빈 값을 건축물대장의 값으로 채운다"""
-        self.assertIn("구조(지붕):샌드위치패널", self.b["24"]["static_basket"])
         self.assertEqual(self.b["26"]["built_year"], 2015)  # 브이월드에 비어 있어 건축HUB 값을 쓴다
-        self.assertEqual(self.b["26"]["lot_address"], "세종특별자치시 시험동 3번지")
+
+    def test_current_parcel_finds_the_ledger(self):
+        """건물관리번호의 옛 지번이 아니라 지적도의 지금 지번으로 대장을 찾는다"""
+        self.assertIn("구조(지붕):샌드위치패널", self.b["24"]["static_basket"])
+        self.assertEqual((self.b["24"]["lot_address"], self.b["24"]["ledger"]), ("세종특별자치시 시험동 12", "사용승인일·연면적이 같은 대장"))
+        self.assertEqual(self.data["meta"]["parcels"], {"buildings": 4, "same_as_management_number": 3})
+        self.assertIsNone(self.b["2"]["roof"])  # 지번은 같지만 도로명주소가 다른 대장
+
+    def test_a_failed_cadastral_map_is_said_out_loud(self):
+        """지적도를 받지 못해도 지도는 나오고, 그 사실을 알린다"""
+        def broken(url, **kw):
+            if "LP_PA_CBND_BUBUN" in url:
+                raise RuntimeError("연결 실패")
+            return fake.reply(url)
+
+        with fake.installed(), mock.patch.object(vworld_service, "_fetch_json", broken):
+            data = vworld_service.get_viewport_dataset(*VIEW)
+        self.assertEqual(len(data["buildings"]["features"]), 4)
+        self.assertTrue(any("지적도" in n for n in data["meta"]["notices"]))
 
     def test_disagreeing_uses_are_shown(self):
         """두 자료의 용도가 다르면 알려 준다"""
@@ -118,7 +191,7 @@ class Viewport(unittest.TestCase):
         """모르는 속성에 기본값을 넣지 않는다"""
         p = self.b["28"]
         self.assertEqual(p["static_basket"], [])
-        for key in ("usage", "structure", "roof", "built_year", "age", "floors", "total_area_m2", "lot_address"):
+        for key in ("usage", "structure", "roof", "built_year", "age", "floors", "total_area_m2", "ledger"):
             self.assertIsNone(p[key], key)
         self.assertEqual({o["state"] for o in p["official"]}, {"확인 불가"})
 

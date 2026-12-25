@@ -305,8 +305,9 @@ def compute_polygon_neighbor_counts(records: list[dict[str, Any]], radius_m: flo
 # ───────────── 브이월드 조회 ─────────────
 def _fetch_layer(layer: str, bbox: str, key: str, domain: str, max_pages: int = 8) -> tuple[list[dict[str, Any]], bool]:
     """(피처 목록, 너무 많음). 한도를 넘으면 일부만 보여 주는 대신 ([], True)를 돌려준다."""
-    features: list[dict[str, Any]] = []
-    for page in range(1, max_pages + 1):
+
+    def ask(page: int) -> tuple[list[dict[str, Any]], int]:
+        """(그 쪽의 피처, 전체 쪽수). 조회 범위가 너무 넓으면 쪽수를 한도보다 크게 돌려준다."""
         query = urllib.parse.urlencode(
             {
                 "service": "data",
@@ -324,19 +325,22 @@ def _fetch_layer(layer: str, bbox: str, key: str, domain: str, max_pages: int = 
         resp = _fetch_json(DATA_URL + query, timeout=20).get("response", {})
         status = resp.get("status")
         if status == "NOT_FOUND":
-            break
+            return [], 0
         if status != "OK":
             message = str((resp.get("error") or {}).get("text") or status)
             if "유효한 범위" in message or "10km" in message:
-                return [], True
+                return [], max_pages + 1
             _raise_vworld(resp, layer)
-        pages = int((resp.get("page") or {}).get("total") or 1)
-        if pages > max_pages:
-            return [], True
         batch = ((resp.get("result") or {}).get("featureCollection") or {}).get("features") or []
-        features += batch
-        if page >= pages or not batch:
-            break
+        return batch, int((resp.get("page") or {}).get("total") or 1)
+
+    features, pages = ask(1)
+    if pages > max_pages:
+        return [], True
+    if pages > 1:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for batch, _ in pool.map(ask, range(2, pages + 1)):
+                features = features + batch
     return features, False
 
 
@@ -562,8 +566,61 @@ def merge_layers(spbd_raw: list[dict[str, Any]], bldg_raw: list[dict[str, Any]])
     return merged
 
 
-def _building_id(rec: dict[str, Any]) -> str:
-    return str(rec["sp"].get("bd_mgt_sn") or rec["bp"].get("pnu") or "").strip()
+def _inner_point(geom: dict[str, Any], lon: float, lat: float) -> tuple[float, float]:
+    """도형 안의 한 점. ㄷ자 건물처럼 중심이 밖에 있으면 같은 위도에서 가장 넓은 부분의 가운데를 쓴다."""
+    if _contains(geom, lon, lat):
+        return lon, lat
+    spans = []
+    for ring in outer_rings(geom):
+        cuts = sorted(x1 + (lat - y1) * (x2 - x1) / (y2 - y1) for (x1, y1), (x2, y2) in zip(ring, ring[1:]) if (y1 > lat) != (y2 > lat))
+        spans += [(right - left, (left + right) / 2) for left, right in zip(cuts[::2], cuts[1::2])]
+    return (max(spans)[1], lat) if spans else (lon, lat)
+
+
+def attach_parcels(records: list[dict[str, Any]], raw: list[dict[str, Any]]) -> None:
+    """건물이 선 필지(연속지적도)의 번호와 지번을 붙인다. 건물 안의 점이 필지 하나에만 들 때만 붙인다."""
+    parcels = _parse_features(raw, 0.0)
+    grid = _Grid(parcels)
+    for rec in records:
+        lon, lat = _inner_point(rec["geom"], rec["lon"], rec["lat"])
+        found = [parcels[i]["props"] for i in grid.at(lon, lat) if _contains(parcels[i]["geom"], lon, lat)]
+        if len(found) == 1:
+            rec["parcel"] = found[0]
+
+
+def _numbers(rec: dict[str, Any]) -> list[str]:
+    """대장을 찾을 번호. 지적도의 필지 번호가 먼저다.
+
+    건물관리번호 앞 19자리도 필지 번호의 모양이지만, 번호를 처음 붙일 때의 행정구역과 지번이라서 지금과 다를 수 있다
+    (세종시 건물에 충남 연기군 번호가 남아 있다). 지적도를 쓰지 못했을 때만 도움이 된다.
+    """
+    found = (rec.get("parcel", {}).get("pnu"), rec["bp"].get("pnu"), rec["sp"].get("bd_mgt_sn"))
+    return list(dict.fromkeys(n[:19] for n in (str(v or "").strip() for v in found) if len(n) >= 19 and n[:19].isdigit()))
+
+
+def _names(rec: dict[str, Any]) -> tuple[str, str]:
+    """(건물 이름, 동 이름)."""
+    sp, bp = rec["sp"], rec["bp"]
+    return str(sp.get("buld_nm") or bp.get("bld_nm") or "").strip(), str(sp.get("buld_nm_dc") or bp.get("dong_nm") or "").strip()
+
+
+def ledger_queries(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """bldg_hub_service.link_ledgers에 넘길 모양."""
+    out = []
+    for rec in records:
+        name, dong = _names(rec)
+        out.append(
+            {
+                "numbers": _numbers(rec),
+                "road": " ".join(x for x in _road_number(rec) if x) if all(_road_number(rec)) else "",
+                "name": name,
+                "dong": dong,
+                "day": re.sub(r"\D", "", str(rec["bp"].get("useapr_day") or "")),
+                "area": _positive(rec["bp"].get("totalarea")),
+                "footprint": rec["area"],
+            }
+        )
+    return out
 
 
 def _road_number(rec: dict[str, Any]) -> tuple[str, str]:
@@ -598,6 +655,7 @@ def build_features(
     """화면 안 건물마다 확인된 사실을 모은다. pois가 None이면 업소를 조회하지 못한 것이고, 빈 목록이면 없는 것이다."""
     neighbors = compute_polygon_neighbor_counts(records, radius_m=20.0)
     shops = assign_pois(records, pois or [])
+    ledgers = bldg_hub_service.link_ledgers(ledger_queries(records), dongs)
     this_year = date.today().year
     features = []
     for i, rec in enumerate(records):
@@ -606,10 +664,9 @@ def build_features(
             continue
         sp, bp = rec["sp"], rec["bp"]
         road, number = _road_number(rec)
-        base = str(sp.get("buld_nm") or bp.get("bld_nm") or "").strip()
-        dong = str(sp.get("buld_nm_dc") or bp.get("dong_nm") or "").strip()
-        building_id = _building_id(rec)
-        hub = bldg_hub_service.match_record(dongs, building_id, road, number, base, dong)
+        base, dong = _names(rec)
+        hub, linked_by = ledgers[i]
+        lot = str(rec.get("parcel", {}).get("addr") or "").strip() or (hub or {}).get("lot_address")
         attrs = resolve_attributes(sp, bp, hub)
 
         region = [str(sp.get(k) or "").strip() for k in ("sido", "sigungu", "gu")]
@@ -626,12 +683,13 @@ def build_features(
                 "type": "Feature",
                 "geometry": rec["geom"],
                 "properties": {
-                    "id": building_id + f"@{lat:.6f},{lon:.6f}",
+                    "id": str(sp.get("bd_mgt_sn") or "") + f"@{lat:.6f},{lon:.6f}",
                     "name": name,
                     "subdistrict": area_name,
-                    "address": address or (hub or {}).get("lot_address") or f"위도 {lat:.5f}, 경도 {lon:.5f}",
-                    "lot_address": (hub or {}).get("lot_address"),
+                    "address": address or lot or f"위도 {lat:.5f}, 경도 {lon:.5f}",
+                    "lot_address": lot,
                     **attrs,
+                    "ledger": linked_by or None,
                     "age": this_year - attrs["built_year"] if attrs["built_year"] else None,
                     "footprint_area_m2": round(rec["area"], 1),
                     "neighbor_count_20m": neighbors[i],
@@ -668,8 +726,10 @@ def get_viewport_dataset(min_lon: float, min_lat: float, max_lon: float, max_lat
     t0 = time.perf_counter()
     box = ",".join(f"{v:.5f}" for v in wide)
     notices: list[str] = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=5) as pool:
         f_spbd = pool.submit(_fetch_layer, "LT_C_SPBD", box, key, domain)
+        # 필지는 건축물대장을 찾을 때만 필요하다.
+        f_parcels = pool.submit(_fetch_layer, "LP_PA_CBND_BUBUN", box, key, domain) if config.api_key("building_hub") else None
         f_bldg = pool.submit(_fetch_layer, "LT_C_BLDGINFO", box, key, domain)
         f_stations = pool.submit(fetch_fire_stations, view, key)
         f_pois = pool.submit(fetch_fire_prone_pois, wide, key)
@@ -685,13 +745,23 @@ def get_viewport_dataset(min_lon: float, min_lat: float, max_lon: float, max_lat
                 extra[label] = None
                 complete = False
                 notices.append(f"{label} 위치를 받지 못했습니다: {exc}")
+        parcels: list[dict[str, Any]] = []
+        if f_parcels:
+            try:
+                parcels, over_c = f_parcels.result()
+                if over_c:
+                    notices.append("필지가 많아 지적도를 쓰지 못했습니다. 더 확대하면 대장을 더 정확히 찾습니다.")
+            except RuntimeError as exc:
+                complete = False
+                notices.append(f"지적도를 받지 못해 대장을 덜 찾았을 수 있습니다: {exc}")
     if over_a or over_b:
         payload = too_many()
         _remember(_VIEWPORT_CACHE, cache_key, payload)
         return payload
 
     records = merge_layers(spbd, bldg)
-    dongs, hub_status = bldg_hub_service.load_dongs([_building_id(r) for r in records])
+    attach_parcels(records, parcels)
+    dongs, hub_status = bldg_hub_service.load_dongs([numbers[0] for r in records if (numbers := _numbers(r))])
     if hub_status["message"]:
         notices.append(hub_status["message"])
     features = build_features(records, view, extra["소방서"] or [], extra["업소"], dongs)
@@ -702,6 +772,10 @@ def get_viewport_dataset(min_lon: float, min_lat: float, max_lon: float, max_lat
             "total_buildings": len(features),
             "fire_poi_total": sum(f["properties"]["fire_poi_count"] or 0 for f in features),
             "building_hub": hub_status["state"],
+            "parcels": {
+                "buildings": sum("parcel" in r for r in records),
+                "same_as_management_number": sum(str(r["sp"].get("bd_mgt_sn") or "")[:19] == r["parcel"].get("pnu") for r in records if "parcel" in r),
+            },
             "notices": notices,
             "elapsed_sec": round(time.perf_counter() - t0, 2),
         },

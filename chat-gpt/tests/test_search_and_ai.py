@@ -2,9 +2,11 @@
 
 import json
 import unittest
+from collections import Counter
 from unittest import mock
 
 from scripts import config, fire_data, similar_fire_lsh, solar
+from scripts.scoring import MIN_MATCH
 
 
 class Similar(unittest.TestCase):
@@ -49,6 +51,26 @@ class Similar(unittest.TestCase):
         self.assertEqual(a["stats"]["method"], "LSH")
         self.assertLess(a["stats"]["compared_fires"], b["stats"]["compared_fires"])
         self.assertEqual([c["jaccard"] for c in a["similar_cases"]], [c["jaccard"] for c in b["similar_cases"]])
+
+    def test_causes_come_from_every_similar_fire(self):
+        """보여 주는 몇 건이 아니라 똑같이 비슷한 화재 전체에서 발화요인 비율을 낸다"""
+        factory = ("장소대:산업시설", "장소중:공장시설", "구조(기둥벽):철골조", "건물규모:저층(1~2)")
+        r, full = self.query(factory, env=()), self.query(factory, env=(), exact=True)
+        self.assertEqual(r["stats"]["method"], "LSH")
+        self.assertEqual(r["peers"], full["peers"])  # LSH 후보만 세면 건수가 모자란다
+        limit, want = self.index.limits["prop"], Counter()
+        other = {fire_data.WIND_ITEM, fire_data.NEIGHBORHOOD_ITEM}  # 이 조건이 더 있으면 똑같이 비슷한 화재가 아니다
+        for row in fire_data.load_building_fires()[1]:
+            if set(factory) <= row["basket"] and other.isdisjoint(row["basket"]) and row["prop"] >= limit:
+                want[row["cause"] or "미상·기타"] += 1
+        self.assertEqual(r["peers"]["n"], want.total())
+        self.assertGreater(want.total(), 1000)
+        for c in r["peers"]["causes"]:
+            self.assertAlmostEqual(c["share"], want[c["cause"]] / want.total(), places=3)
+        # 조건을 모두 알면 똑같이 비슷한 화재가 몇 건뿐이다. 비율을 낼 만큼 모일 때까지 그다음으로 비슷한 화재를 넣는다
+        few = self.query((*factory, "구조(지붕):샌드위치패널", "연면적:462-2102㎡"), env=("시간대:심야(00-06)", "계절:겨울", "습도:건조(<30)", fire_data.WIND_ITEM))
+        self.assertLess(few["peers"]["least"], few["similar_cases"][-1]["jaccard"])
+        self.assertGreaterEqual(few["peers"]["n"], MIN_MATCH)
 
     def test_unknown_conditions_do_not_count_against_a_case(self):
         """모르는 조건 때문에 유사도가 낮아지지 않는다"""
@@ -129,7 +151,14 @@ class Checklist(unittest.TestCase):
             r = solar.generate_checklist(PAYLOAD)
         self.assertEqual((r["source"], r["reason"]), ("basic", "연결 실패"))
         self.assertEqual([i["source"] for i in r["items"]], ["R1", "C1", "B"])
-        sent = solar.evidence(PAYLOAD)
+        peers = {"n": 1487, "causes": [{"cause": "미상·기타", "share": 0.4}, {"cause": "부주의", "share": 0.3}, {"cause": "전기적 요인", "share": 0.27}]}
+        payload = {**PAYLOAD, "peers": peers}
+        with answering(solar.SolarError("연결 실패")):
+            r = solar.generate_checklist(payload)
+        self.assertEqual([i["source"] for i in r["items"]], ["R1", "S", "B"])  # 사례 한 건보다 비슷한 화재 전체가 먼저다
+        self.assertIn("1,487건에서 원인이 적힌 것 가운데 가장 많은 발화요인은 부주의 (30%)", r["items"][1]["detail"])
+        self.assertNotIn("S", solar.evidence({**PAYLOAD, "peers": {**peers, "n": MIN_MATCH - 1}})["근거"])  # 몇 건으로 비율을 말하지 않는다
+        sent = solar.evidence(payload)
         for item in r["items"]:
             self.assertLessEqual(solar._numbers(item["detail"]), solar._numbers(json.dumps(sent, ensure_ascii=False)))
         with mock.patch.object(config, "api_key", lambda name: ""):

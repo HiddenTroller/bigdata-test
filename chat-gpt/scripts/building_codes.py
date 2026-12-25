@@ -128,8 +128,10 @@ STRUCTURE_WALL: dict[str, str] = {
 }
 ROOF_CODE_NAMES: dict[str, str] = {"철근콘크리트": "슬라브가", "기와": "기와", "슬레이트": "스레트가"}
 
-assert set(STRUCTURE_WALL.values()) <= set(WALL_ITEMS.values())
-assert set(ROOF_CODE_NAMES.values()) <= set(ROOF_ITEMS.values())
+WALL_CLASSES, ROOF_CLASSES = frozenset(WALL_ITEMS.values()), frozenset(ROOF_ITEMS.values())
+
+assert set(STRUCTURE_WALL.values()) <= WALL_CLASSES
+assert set(ROOF_CODE_NAMES.values()) <= ROOF_CLASSES
 
 
 def _hangul(s: str | None) -> str:
@@ -194,7 +196,7 @@ def structure_from_code(code: str | None) -> str | None:
 def wall_item(structure: str | None, detail: str | None = None) -> str | None:
     """구조 이름(+ 설명 글) → '구조(기둥벽):…' 항목. 정해지지 않으면 None."""
     name = _hangul(structure)
-    wall = STRUCTURE_WALL.get(name)
+    wall = name if name in WALL_CLASSES else STRUCTURE_WALL.get(name)
     if wall is None and name in ("", "기타구조"):
         wall = _wall_from_text(detail)
     return f"구조(기둥벽):{wall}" if wall else None
@@ -202,7 +204,7 @@ def wall_item(structure: str | None, detail: str | None = None) -> str | None:
 
 def roof_item(roof_name: str | None, detail: str | None = None) -> str | None:
     """지붕 이름(+ 설명 글) → '구조(지붕):…' 항목. 구조를 보고 지붕을 짐작하지 않는다."""
-    roof = ROOF_CODE_NAMES.get(_hangul(roof_name))
+    roof = _hangul(roof_name) if _hangul(roof_name) in ROOF_CLASSES else ROOF_CODE_NAMES.get(_hangul(roof_name))
     if roof is None and _hangul(roof_name) in ("", "기타지붕"):
         t = _hangul(detail)
         for keys, value in (

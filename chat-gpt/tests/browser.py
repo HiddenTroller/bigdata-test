@@ -5,6 +5,7 @@
 """
 
 import argparse
+import csv
 import os
 import shutil
 import sys
@@ -83,6 +84,10 @@ def demo(browser, url, shot, errors):
         page.click("#btn-csv")
     table = Path(got.value.path()).read_text(encoding="utf-8-sig").splitlines()
     assert len(table) == 36 and "재산피해 점수" in table[0], table[0]
+    for row in csv.DictReader(table):
+        for name in ("재산피해", "인명피해", "확산"):
+            if row[f"{name} 점수"]:
+                assert row[f"{name} 등급"] == "EDCBA"[min(4, int(float(row[f"{name} 점수"]) // 20))], f"점수와 등급이 어긋남: {row}"
     for level, name in (("emd", "3_읍면동"), ("sgg", "4_시군구"), ("sido", "5_시도")):
         page.click(f"[data-level={level}]")
         page.wait_for_timeout(500)
@@ -101,6 +106,18 @@ def demo(browser, url, shot, errors):
     page.click("#btn-search")
     page.locator(".result", has_text="시연 공장").first.click()
     expect(page.locator("#ic-name")).to_contain_text("시연 공장")
+    expect(page.locator("#ic-rules .item").first).to_contain_text("만 맞으면")
+    page.select_option("#scope", "major")
+    ready(page)
+    expect(page.locator("#ic-cases .peers")).to_contain_text("발화요인은")
+    page.route("**/api/ai/checklist", lambda r: r.fulfill(json={"summary": "시험", "source": "basic", "reason": "시험", "items": [{"priority": "중요", "title": "점검", "detail": "확인하세요.", "source": x} for x in ("B", "R1", "C1", "S")]}))
+    page.click("#btn-ai")
+    expect(page.locator("#ic-ai .check")).to_have_count(4)
+    for link in page.locator("#ic-ai .check a").all():
+        assert page.locator(link.get_attribute("href")).count() == 1, "근거를 누르면 갈 곳이 없음"
+    page.unroute("**/api/ai/checklist")
+    page.locator("#ic-rules").scroll_into_view_if_needed()
+    shot(page, "3_규칙과 사례")
     page.fill("#search-input", "없는장소")
     page.click("#btn-search")
     expect(page.locator("#search-results")).to_contain_text("찾지 못했습니다")
@@ -121,6 +138,8 @@ def report(browser, url, shot, errors):
         page.click("#save")
     assert "철골조" in Path(got.value.path()).read_text(encoding="utf-8-sig")
     page.fill("#query", "")
+    page.select_option("#passed", "each")
+    expect(page.locator("#rules tbody tr").first).to_contain_text("함께일 때 더 높음")
     page.select_option("#passed", "yes")
     if shot.folder:
         page.screenshot(path=str(shot.folder / "6_보고서.png"), full_page=True)
@@ -165,6 +184,7 @@ def live(browser, url, shot, errors):
     page.mouse.click(640, 420)
     expect(page.locator("#info-card")).to_be_visible()
     ready(page)
+    expect(page.locator("#ic-list")).to_contain_text("대장 연결")
     shot(page, "8_키가 있을 때")
     page.route("**/api/vworld/buildings?*", lambda r: r.fulfill(status=502, json={"error": "브이월드 오류: 시험"}))
     page.keyboard.press("Escape")
