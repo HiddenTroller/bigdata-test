@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🧬 PCY · 본페로니 · MinHash/LSH 결합 분석 상세 리포트</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Malgun Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.96);
+      color: #fff;
+      padding: 14px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.18);
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .topbar-sub {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+    .topbar-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .top-btn {
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .top-btn:hover { background: rgba(255,255,255,0.2); }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 860px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .kpi-card .label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kpi-card .value {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--ink);
+      margin: 4px 0 2px;
+      letter-spacing: -0.02em;
+    }
+    .kpi-card .desc {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px 26px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .section h2 {
+      margin: 0 0 6px;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section .lead {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .pipeline-flow {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 14px;
+    }
+    @media (max-width: 900px) {
+      .pipeline-flow { grid-template-columns: 1fr; }
+    }
+    .stage-card {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      background: #fafcff;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .stage-badge {
+      display: inline-block;
+      width: fit-content;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .stage-card.s2 .stage-badge { background: var(--ok-soft); color: var(--ok); }
+    .stage-card.s3 .stage-badge { background: var(--purple-soft); color: var(--purple); }
+    .stage-card h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+    .stage-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: #334155;
+    }
+    .stage-metrics {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px dashed var(--line);
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+    .stage-metrics li {
+      margin-bottom: 4px;
+    }
+    .stage-metrics ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .callout {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 13.5px;
+      color: #1e3a8a;
+      margin-bottom: 16px;
+    }
+    .callout.purple {
+      background: var(--purple-soft);
+      border-left-color: var(--purple);
+      color: #4c1d95;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 820px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+    .model-box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+      background: #fcfdff;
+    }
+    .model-box h3 {
+      margin: 0 0 8px;
+      font-size: 15.5px;
+      font-weight: 800;
+    }
+    .model-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13.5px;
+      color: #334155;
+    }
+    .model-box li { margin-bottom: 5px; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: #fff;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.highlight td { background: #f0f9ff; font-weight: 600; }
+    tr.highlight-cas td { background: #f5f3ff; font-weight: 600; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-prop { background: var(--danger-soft); color: var(--danger); }
+    .pill-cas { background: var(--purple-soft); color: var(--purple); }
+    .pill-rej { background: #f1f5f9; color: #475569; }
+    .item-tag {
+      display: inline-block;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 12px;
+      margin: 2px 4px 2px 0;
+      color: #1e293b;
+    }
+    code {
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .tab-group {
+      display: flex;
+      gap: 6px;
+    }
+    .tab-btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+    .filter-input {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      min-width: 240px;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    .footer-note {
+      text-align: center;
+      color: #64748b;
+      font-size: 12.5px;
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>🧬 PCY · 본페로니 · MinHash/LSH 결합 분석 상세 리포트</h1>
+      <div class="topbar-sub">2026-2 빅데이터개론 — 소방청 6개년(2020-2025) 230,071건(건축물 150,893건) 기반 복합 화재 위험 평가 파이프라인</div>
+    </div>
+    <div class="topbar-actions">
+      <button class="top-btn" type="button" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
+      <button class="top-btn" type="button" onclick="window.close()">✕ 창 닫기</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 핵심 KPI -->
+    <section class="kpi-grid" id="kpi-grid">
+      <div class="kpi-card">
+        <div class="label">분석 원천 데이터 (2020-2025)</div>
+        <div class="value" id="kpi-fires">150,893건</div>
+        <div class="desc">전체 230,071건 중 건축물 화재 (LSH 인덱싱 148,338건)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">PCY (k=2) 후보 쌍 압축</div>
+        <div class="value" id="kpi-pcy">41.4% 절감</div>
+        <div class="desc">666쌍 → 390쌍 (전체 23만건 기준 61.85% 절감, 정확도 100%)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">본페로니 검증 통과 규칙</div>
+        <div class="value" id="kpi-rules">125개</div>
+        <div class="desc">미래(2024-2025) 재현율 100.0% · 평균 Lift 유지율 98.5%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">MinHash · LSH 탐색 효율</div>
+        <div class="value">98.33% 절감</div>
+        <div class="desc">질의 중앙값 0.83ms (전수 스캔 대비 43.7배 고속화)</div>
+      </div>
+    </section>
+
+    <!-- 1. MMDS 3단계 결합 파이프라인 -->
+    <section class="section">
+      <h2>1. MMDS 3단계 결합 파이프라인 ( PCY → 본페로니 → MinHash &amp; LSH):</h2>
+      <p class="lead">
+        단순 빈도 집계만으로는 후보 조합 폭발(메모리 병목), 우연한 가짜 상관관계(다중검정 오류), 그리고 수십만 건 중 유사 사례 실시간 검색 지연 문제가 발생합니다.
+        본 시스템은 빅데이터 마이닝의 세 가지 핵심 기법을 순차 결합해 이 문제를 모두 해결했습니다.
+      </p>
+
+      <div class="callout">
+        <strong>핵심 흐름 요약:</strong>
+        1) <code>PCY (k=2)</code> 해시 버킷·비트맵으로 빈발 후보 쌍을 압축하고 →
+        2) <code>본페로니 보정</code>으로 표본 부족·우연에 의한 가짜 규칙을 통계적으로 제거한 뒤 →
+        3) 검증된 규칙을 특징 토큰으로 확장해 <code>MinHash &amp; LSH</code>로 148,338건 과거 화재 중 가장 유사한 실제 사례와 지역 이력을 실시간 조회하고 <strong>Upstage Solar AI</strong> 예방 체크리스트의 근거로 결합합니다.
+      </div>
+
+      <div class="pipeline-flow">
+        <article class="stage-card s1">
+          <span class="stage-badge">STAGE 1 · 빈발 복합 패턴 압축</span>
+          <h3>PCY (k=2) 해시 버킷 &amp; 비트맵</h3>
+          <p>
+            건물의 용도·구조·지붕·층수·출동시간과 기상·시간대·계절을 장바구니 아이템으로 변환합니다.
+            Pass 1에서 모든 2-쌍을 <code>32,771</code>개 해시 버킷에 누적해 빈발 버킷 비트맵을 만들고,
+            Pass 2에서는 <code>L1</code>과 비트맵을 모두 통과한 후보 쌍만 정밀 집계합니다.
+          </p>
+          <div class="stage-metrics">
+            <ul>
+              <li><strong>후보 압축:</strong> 이론 666쌍 → <strong id="st-pcy-c2">390쌍</strong> (<span id="st-pcy-red">41.4%</span> 절감, 충돌 0건)</li>
+              <li><strong>정확도 보존:</strong> A-Priori·전수 조합과 <code>L2</code> 결과 <strong>100% 일치</strong></li>
+              <li><strong>속도 최적화:</strong> 불필요한 <code>k=3</code> 제거로 프로덕션 <strong>0.99초</strong> 완료</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="stage-card s2">
+          <span class="stage-badge">STAGE 2 · 통계적 신뢰도 검증</span>
+          <h3>본페로니(Bonferroni) 다중검정 보정</h3>
+          <p>
+            수백 개의 조건 쌍을 동시에 검정하면 우연히 높은 배수(Lift)가 나오는 <strong>가짜 패턴(Spurious Pattern)</strong>이 섞입니다.
+            모든 유효 후보 쌍(<span id="st-bonf-m">426</span>쌍)에 <strong>단측 피셔 정확검정(초기하분포)</strong>을 수행하고,
+            유의수준을 <code>α_bonf = 0.05 / M</code>(<span id="st-bonf-alpha">1.17×10⁻⁴</span>)으로 엄격히 보정했습니다.
+          </p>
+          <div class="stage-metrics">
+            <ul>
+              <li><strong>가짜 규칙 제거:</strong> 무검정 대비 표본 부족·유의성 미달 규칙 <strong id="st-bonf-rej">14개 기각</strong></li>
+              <li><strong>미래 재현성 실증:</strong> 2024-2025 검증에서 통과군 <strong>100% 유지</strong> (기각군은 26.1% 붕괴)</li>
+              <li><strong>최종 채택:</strong> 신뢰도 검증 통과 <strong id="st-bonf-pass">125개</strong> 핵심 규칙</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="stage-card s3">
+          <span class="stage-badge">STAGE 3 · 고속 유사 사례 &amp; AI 근거</span>
+          <h3>MinHash · LSH + Solar AI 결합</h3>
+          <p>
+            각 과거 화재와 선택 건물에 발동된 본페로니 규칙을 특징 토큰(Shingle)으로 확장합니다.
+            <strong>40-해시 MinHash 서명</strong>으로 압축한 뒤 <strong>10밴드 × 4행(b=10, r=4, 임계치 ≈ 0.56)</strong> LSH 버킷에 인덱싱해
+            전국 유사 대형 화재 Top 3와 해당 시군구 이력을 즉시 찾아 Solar AI에 전달합니다.
+          </p>
+          <div class="stage-metrics">
+            <ul>
+              <li><strong>후보 절감:</strong> 148,338건 중 평균 <strong>98.33%</strong> 즉시 제외</li>
+              <li><strong>응답 속도:</strong> 평균 <strong>3.92ms</strong> (중앙값 <strong>0.83ms</strong>, 전수 대비 43.7배)</li>
+              <li><strong>근사 정밀도:</strong> 실제 자카드 유사도 대비 평균 오차 MAE <strong>0.0388</strong></li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 2. 재산피해 vs 인명피해 분리 모델 & 시계열 검증 -->
+    <section class="section">
+      <h2>2. 점수는 어떻게 계산되나요? (재산피해 · 인명피해 분리 기준)</h2>
+      <p class="lead">
+        큰 재산피해는 주로 <strong>밤에 사람이 없는 공장·창고</strong>에서 나지만, 인명피해는 <strong>사람이 머무는 주택·작은 건물</strong>에서 더 자주 일어납니다.
+        성격이 완전히 다르기 때문에 두 점수를 따로 계산해 보여줍니다.
+      </p>
+
+      <div class="two-col">
+        <div class="model-box">
+          <h3>🔥 재산피해 점수 (100점 만점) — "불이 나면 피해가 얼마나 커질까?"</h3>
+          <ul>
+            <li><strong>① 과거 대형화재 패턴 (최대 60점):</strong> 과거 6년 화재 데이터에서 <em>이 건물과 비슷한 조건(예: 심야 + 철골조)</em>이 평소보다 몇 배 더 큰 불로 번졌는지 점수로 바꿉니다. 위험한 조건이 여러 개 겹치면 가산점을 더합니다.</li>
+            <li><strong>② 건물 자체 환경 (최대 40점):</strong> 실제 지도와 건축물대장 정보로 4가지를 더합니다.
+              건물이 오래된 정도(<strong>10점</strong>) + 불에 잘 타는 재료 여부(<strong>10점</strong>, 목조·샌드위치패널 등) + 20m 안에 붙어 있는 주변 건물 수(<strong>8점</strong>) + 건물 안 음식점·카페 등 불을 쓰는 가게 수(<strong>12점</strong>)</li>
+            <li><strong>③ 지금 날씨 반영 (가감점):</strong> 현재 공기가 건조하거나(습도 45% 미만) 바람이 강하면(초속 4m 초과) 점수를 올리고, 습하면 낮춥니다.</li>
+            <li><strong>등급 기준:</strong> 75점↑ <strong>위험(A)</strong> · 60-74점 <strong>경고(B)</strong> · 45-59점 <strong>주의(C)</strong> · 30-44점 <strong>보통(D)</strong> · 30점 미만 <strong>안전(E)</strong></li>
+          </ul>
+        </div>
+        <div class="model-box">
+          <h3>🚑 인명피해 점수 (100점 만점) — "불이 나면 사람이 다칠 가능성은?"</h3>
+          <ul>
+            <li><strong>스무고개 방식(결정 트리) 분류:</strong> 과거 6년 건물 화재 15만 건을 건물 용도·크기(연면적)·시간대·계절 등 <span id="st-tree-vocab">41</span>가지 질문으로 나누어 <span id="st-tree-leaves">59</span>개 유형으로 정리했습니다.</li>
+            <li><strong>평균과 비교해 점수화:</strong> 이 건물과 비슷한 과거 화재에서 실제로 사람이 다친 비율이 전체 평균(5.5%)의 몇 배인지 계산합니다.</li>
+            <li><strong>쉬운 점수 공식:</strong> 평균과 같으면(1배) 약 <strong>33점</strong>, 평균의 2배면 약 <strong>67점</strong>, <strong>평균의 3배 이상이면 100점</strong>으로 표시합니다.</li>
+            <li><strong>왜 분리했을까?:</strong> 재산피해 점수로 인명피해를 맞히려고 하면 동전 던지기(정확도 0.49)보다 못하지만, 전용 모델로 분리하자 정확도가 크게 올라갔습니다.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 style="margin: 14px 0 8px; font-size: 15px;">📈 실제로 얼마나 잘 맞힐까? (2020-2023년으로 학습 → 2024-2025년 미래 화재 49,673건 시험)</h3>
+      <p class="muted" style="margin: 0 0 10px;">
+        * <strong>전체 판별력(ROC-AUC):</strong> 0.50이면 무작위(찍기), 1.00에 가까울수록 위험한 건물을 잘 골라냅니다. &nbsp;
+        * <strong>상위 10% 적중률:</strong> 모델이 "가장 위험하다"고 꼽은 상위 10% 건물에서 실제 대형·인명 화재가 평균보다 몇 배 더 많이 나왔는지 보여줍니다.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>예측 목표</th>
+              <th>비교 방식 (발전 단계)</th>
+              <th>전체 판별력 (ROC-AUC)</th>
+              <th>정밀도 지수 (PR-AUC)</th>
+              <th>상위 10% 실제 적중률 (평균 대비)</th>
+              <th>핵심 특징</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="pill pill-prop">대형 재산피해</span></td>
+              <td>단일 변수(1D) 기준선</td>
+              <td>0.7513</td>
+              <td>0.1466</td>
+              <td>18.70% (3.23배)</td>
+              <td>개별 속성 최대 Lift만 사용</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-prop">대형 재산피해</span></td>
+              <td>무검정 PCY (k=2, maxLift)</td>
+              <td>0.7579</td>
+              <td>0.1773</td>
+              <td>21.32% (3.68배)</td>
+              <td>표본 부족·가짜 규칙 혼입</td>
+            </tr>
+            <tr class="highlight">
+              <td><span class="pill pill-prop">대형 재산피해</span></td>
+              <td>최종 PCY + 본페로니 다중 시너지 (60점 공식)</td>
+              <td><strong>0.7607</strong></td>
+              <td><strong>0.1937</strong></td>
+              <td><strong>22.39% (3.87배)</strong></td>
+              <td>PR-AUC +32.1%, Q5/Q1 실제 피해율 8.9배 격차</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-cas">인명피해</span></td>
+              <td>기존 통합 PCY (재산피해 중심)</td>
+              <td>0.4882</td>
+              <td>0.0562</td>
+              <td>5.58% (0.97배)</td>
+              <td>재산·인명 메커니즘 차이로 변별력 상실</td>
+            </tr>
+            <tr>
+              <td><span class="pill pill-cas">인명피해</span></td>
+              <td>인명피해 단독 PCY + 본페로니 (k=2)</td>
+              <td>0.6011</td>
+              <td>0.0833</td>
+              <td>10.71% (1.86배)</td>
+              <td>타깃 분리만으로 AUC +0.11p 개선</td>
+            </tr>
+            <tr class="highlight-cas">
+              <td><span class="pill pill-cas">인명피해</span></td>
+              <td>최종 인명피해 전용 CART 결정 트리 (41개 피처)</td>
+              <td><strong>0.6257</strong></td>
+              <td><strong>0.0884</strong></td>
+              <td><strong>11.37% (1.97배)</strong></td>
+              <td>상위 20%(Q5) vs 하위 20%(Q1) 실제 피해율 3.1배 격차</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. 본페로니 검증 통과 규칙 탐색기 -->
+    <section class="section">
+      <h2>3. 본페로니 검증 통과 k=2 복합 화재 위험 규칙 탐색기</h2>
+      <p class="lead">
+        아래 목록은 실제 지도 엔진이 로드하는 <code>data/jochiwon_pcy_bonferroni_rules.json</code>의 검증 통과 규칙 전체입니다.
+        재산피해 / 인명피해 탭을 전환하거나 키워드(예: <code>심야</code>, <code>단독주택</code>, <code>샌드위치패널</code>)로 검색해 확인하세요.
+      </p>
+
+      <div class="filter-bar">
+        <div class="tab-group" id="rule-tabs">
+          <button class="tab-btn active" data-filter="all" type="button">전체 (<span id="cnt-all">0</span>)</button>
+          <button class="tab-btn" data-filter="prop" type="button">🔥 대형 재산피해 (<span id="cnt-prop">0</span>)</button>
+          <button class="tab-btn" data-filter="cas" type="button">🚑 인명피해 (<span id="cnt-cas">0</span>)</button>
+        </div>
+        <input id="rule-search" class="filter-input" type="search" placeholder="조건·발화요인 검색 (예: 심야, 철골조, 단독주택)" />
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>k=2 복합 조건 쌍</th>
+              <th>주요 타깃 · 향상도 (평균의 몇 배)</th>
+              <th>대형재산 / 인명 (전체건수)</th>
+              <th>유의확률 (p-value)</th>
+              <th>주요 발화요인 · 확산물</th>
+            </tr>
+          </thead>
+          <tbody id="rules-tbody">
+            <tr><td colspan="6" class="muted">규칙 데이터를 불러오는 중...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. 본페로니 보정으로 걸러낸 대표 기각 규칙 -->
+    <section class="section">
+      <h2>4. 본페로니 보정으로 제거한 대표 기각 규칙 (가짜·소표본 패턴)</h2>
+      <p class="lead">
+        단순 배수(Lift)만 보면 위험해 보이지만 표본 수가 적거나 본페로니 보정 유의수준(<code>p &lt; 0.000117</code>)을 통과하지 못해
+        최종 모델에서 배제된 대표 사례들입니다.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>기각된 조건 쌍</th>
+              <th>비율 배수 (대형피해 안 비율 ÷ 나머지 안 비율)</th>
+              <th>발생 건수 (대형 / 전체)</th>
+              <th>p-value</th>
+              <th>기각 사유</th>
+            </tr>
+          </thead>
+          <tbody id="rejected-tbody">
+            <tr><td colspan="5" class="muted">기각 규칙 데이터를 불러오는 중...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      본 리포트는 로컬 데이터(<code>jochiwon_pcy_bonferroni_rules.json</code>, <code>casualty_tree.json</code>)를 실시간으로 읽어 렌더링됩니다.
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      let allRules = [];
+      let currentFilter = "all";
+      let searchQuery = "";
+
+      function esc(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function formatP(r) {
+        if (r.p_display) return r.p_display.startsWith("<") ? r.p_display : `= ${r.p_display}`;
+        if (typeof r.p_value === "number") {
+          if (r.p_value < 1e-16) return "< 1e-16";
+          if (r.p_value < 0.001) return `= ${r.p_value.toExponential(2)}`;
+          return `= ${r.p_value.toFixed(4)}`;
+        }
+        return "< 1e-4";
+      }
+
+      // 향상도(Lift) = 이 조건일 때 피해 비율 ÷ 전체 건축물 화재의 피해 비율.
+      // 예전 규칙 파일에는 lift_* 가 없어서 비율 배수(ratio_*)로 대신한다.
+      const liftP = (r) => Number(r.lift_prop ?? r.ratio_prop ?? 0);
+      const liftC = (r) => Number(r.lift_cas ?? r.ratio_cas ?? 0);
+      const liftMax = (r) => Number(r.max_lift ?? r.max_ratio ?? 0);
+
+      function renderRulesTable() {
+        const tbody = document.getElementById("rules-tbody");
+        const q = searchQuery.trim().toLowerCase();
+        let list = allRules.slice();
+
+        if (currentFilter === "prop") {
+          list = list
+            .filter((r) => r.primary_target === "대형 재산피해" || liftP(r) >= 1.15)
+            .sort((a, b) => liftP(b) - liftP(a));
+        } else if (currentFilter === "cas") {
+          list = list
+            .filter((r) => r.primary_target === "인명피해" || liftC(r) >= 1.15)
+            .sort((a, b) => liftC(b) - liftC(a));
+        } else {
+          list.sort((a, b) => liftMax(b) - liftMax(a));
+        }
+
+        if (q) {
+          list = list.filter((r) => {
+            const hay = `${(r.items || []).join(" ")} ${r.primary_target || ""} ${r.top_cause || ""} ${r.top_spread || ""}`.toLowerCase();
+            return hay.includes(q);
+          });
+        }
+
+        if (list.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="muted">조건에 맞는 검증 규칙이 없습니다.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = list
+          .map((r, idx) => {
+            const isCasTab = currentFilter === "cas" || (currentFilter === "all" && r.primary_target === "인명피해");
+            const badgeCls = isCasTab ? "pill-cas" : "pill-prop";
+            const badgeTxt =
+              currentFilter === "cas"
+                ? `인명피해 평균의 ${liftC(r).toFixed(2)}배`
+                : currentFilter === "prop"
+                ? `대형 재산피해 평균의 ${liftP(r).toFixed(2)}배`
+                : `${esc(r.primary_target)} 평균의 ${liftMax(r).toFixed(2)}배`;
+            const itemsHtml = (r.items || []).map((it) => `<span class="item-tag">${esc(it)}</span>`).join("");
+            return `
+              <tr>
+                <td>${idx + 1}</td>
+                <td>${itemsHtml}</td>
+                <td><span class="pill ${badgeCls}">${badgeTxt}</span></td>
+                <td>재산 ${r.count_prop}건(<strong>${liftP(r).toFixed(2)}배</strong>) · 인명 ${r.count_cas}건(<strong>${liftC(r).toFixed(2)}배</strong>)<br/><span class="muted">전체 ${(r.total_fires || 0).toLocaleString()}건</span></td>
+                <td><code>p ${esc(formatP(r))}</code></td>
+                <td>발화: <strong>${esc(r.top_cause || "-")}</strong><br/><span class="muted">확산: ${esc(r.top_spread || "-")}</span></td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      async function loadData() {
+        try {
+          const [pcyResp, casResp] = await Promise.all([
+            fetch("data/jochiwon_pcy_bonferroni_rules.json"),
+            fetch("data/casualty_tree.json").catch(() => null),
+          ]);
+          if (pcyResp && pcyResp.ok) {
+            const pcyData = await pcyResp.json();
+            const meta = pcyData.metadata || {};
+            const bench = meta.benchmark || {};
+            const pc = bench.pcy || {};
+            const bonf = meta.bonferroni || {};
+
+            allRules = pcyData.rules || [];
+            document.getElementById("kpi-rules").textContent = `${meta.rule_count || allRules.length}개`;
+            if (meta.n_building_fires) {
+              document.getElementById("kpi-fires").textContent = `${Number(meta.n_building_fires).toLocaleString()}건`;
+            }
+            if (typeof pc.c2_reduction === "number") {
+              const pct = (pc.c2_reduction * 100).toFixed(1) + "%";
+              document.getElementById("kpi-pcy").textContent = `${pct} 절감`;
+              document.getElementById("st-pcy-red").textContent = pct;
+            }
+            if (pc.c2_candidates) {
+              document.getElementById("st-pcy-c2").textContent = `${pc.c2_candidates}쌍`;
+            }
+            if (bonf.m_candidates) {
+              document.getElementById("st-bonf-m").textContent = String(bonf.m_candidates);
+            }
+            if (bonf.bonferroni_alpha) {
+              document.getElementById("st-bonf-alpha").textContent = Number(bonf.bonferroni_alpha).toExponential(2);
+            }
+            const rejCount =
+              typeof bonf.prev_selected_rejected_count === "number"
+                ? bonf.prev_selected_rejected_count
+                : bonf.rejected_vs_unfiltered;
+            if (typeof rejCount === "number") {
+              document.getElementById("st-bonf-rej").textContent = `${rejCount}개 기각`;
+            }
+            document.getElementById("st-bonf-pass").textContent = `${allRules.length}개`;
+
+            const propCnt = allRules.filter((r) => r.primary_target === "대형 재산피해" || liftP(r) >= 1.15).length;
+            const casCnt = allRules.filter((r) => r.primary_target === "인명피해" || liftC(r) >= 1.15).length;
+            document.getElementById("cnt-all").textContent = String(allRules.length);
+            document.getElementById("cnt-prop").textContent = String(propCnt);
+            document.getElementById("cnt-cas").textContent = String(casCnt);
+            renderRulesTable();
+
+            const rejList = bonf.rejected_from_unfiltered_rules || bonf.rejected_examples || [];
+            const rejTbody = document.getElementById("rejected-tbody");
+            if (rejList.length === 0) {
+              rejTbody.innerHTML = '<tr><td colspan="5" class="muted">기각 규칙 예시가 없습니다.</td></tr>';
+            } else {
+              rejTbody.innerHTML = rejList
+                .map((r) => {
+                  const itemsHtml = (r.items || []).map((it) => `<span class="item-tag">${esc(it)}</span>`).join("");
+                  const cntVal = r.primary_target === "인명피해" ? r.count_cas : r.count_prop;
+                  return `
+                    <tr>
+                      <td>${itemsHtml}</td>
+                      <td><span class="pill pill-rej">${Number(r.max_ratio || 0).toFixed(2)}배</span> (${esc(r.primary_target || "-")})</td>
+                      <td>${cntVal} / ${(r.total_fires || 0).toLocaleString()}건</td>
+                      <td><code>p ${esc(formatP(r))}</code></td>
+                      <td>${esc(r.reject_reason || "본페로니 기준 미달")}</td>
+                    </tr>
+                  `;
+                })
+                .join("");
+            }
+          }
+
+          if (casResp && casResp.ok) {
+            const casData = await casResp.json();
+            if (casData.n_leaves) document.getElementById("st-tree-leaves").textContent = String(casData.n_leaves);
+            if (casData.vocab_size) document.getElementById("st-tree-vocab").textContent = String(casData.vocab_size);
+          }
+        } catch (err) {
+          document.getElementById("rules-tbody").innerHTML =
+            `<tr><td colspan="6" class="muted">데이터 로드 중 오류: ${esc(err.message)}</td></tr>`;
+        }
+      }
+
+      document.getElementById("rule-tabs").addEventListener("click", (e) => {
+        const btn = e.target.closest(".tab-btn");
+        if (!btn) return;
+        document.querySelectorAll("#rule-tabs .tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter || "all";
+        renderRulesTable();
+      });
+
+      document.getElementById("rule-search").addEventListener("input", (e) => {
+        searchQuery = e.target.value || "";
+        renderRulesTable();
+      });
+
+      loadData();
+    })();
+  </script>
+</body>
+</html>
