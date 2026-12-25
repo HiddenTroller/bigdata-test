@@ -34,7 +34,7 @@ from scripts import config, demo, fire_data, similar_fire_lsh, solar, vworld_ser
 
 START_PAGE = "/index_lsh.html"
 # 화면이 직접 받는 파일만 내보낸다. 그 밖의 파일(.env, 코드, 원자료, 캐시, 폴더 목록)은 404.
-RESULT_FILES = ("score_model.json", "pcy_rules.json", "validation_report.json", "sensitivity.json", "mining.json", "lsh_benchmark.json", "lsh_check.json", "small_fires.json", "comparison.json", "submission_check.json", "audit.json", "regions.json")
+RESULT_FILES = ("score_model.json", "pcy_rules.json", "pair_checks.json", "validation_report.json", "sensitivity.json", "mining.json", "lsh_benchmark.json", "lsh_check.json", "small_fires.json", "comparison.json", "submission_check.json", "audit.json", "regions.json")
 PUBLIC_FILES = frozenset(
     {
         START_PAGE,
@@ -166,7 +166,7 @@ class FireRiskRequestHandler(SimpleHTTPRequestHandler):
         payload = self._read_json()
         try:
             return solar.generate_checklist(payload)
-        except ValueError as exc:
+        except (ValueError, OverflowError) as exc:  # OverflowError: 1e999처럼 무한대가 되는 숫자
             raise BadRequest(str(exc)) from exc
 
     def _similar_fires(self) -> dict[str, Any]:

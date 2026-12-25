@@ -33,14 +33,35 @@ class Results(unittest.TestCase):
                 self.assertEqual(sum(fire_data.labels(hit, t, self.meta["limits"])), r[f"count_{t}"])
 
     def test_every_pair_is_judged_by_the_same_rule(self):
-        """모든 쌍을 같은 기준(향상도 1 초과, 본페로니)으로 판정했다"""
+        """모든 쌍을 같은 기준(향상도 1 초과, 피셔와 층화 검정의 본페로니)으로 판정했다"""
         self.assertEqual(self.meta["n_tests"], len(self.pairs) * len(TARGETS))
         self.assertAlmostEqual(self.meta["alpha_adjusted"], 0.05 / self.meta["n_tests"])
         for r in self.pairs:
             self.assertTrue(fire_data.is_valid_pair(*r["items"]))
             self.assertGreaterEqual(r["total_fires"], self.meta["min_count"])
             for t in TARGETS:
-                self.assertEqual(r[f"pass_{t}"], r[f"lift_{t}"] > 1 and r[f"p_{t}"] < self.meta["alpha_adjusted"])
+                self.assertEqual(r[f"pass_{t}"], r[f"lift_{t}"] > 1 and max(r[f"p_{t}"], r[f"p_same_{t}"]) < self.meta["alpha_adjusted"])
+
+    def test_rates_with_one_condition_match_the_source(self):
+        """조건 하나만 맞는 화재의 피해율을 원자료에서 다시 세어 맞춘다"""
+        steel, night = "구조(기둥벽):철골조", "시간대:심야(00-06)"
+        r = next(r for r in self.pairs if set(r["items"]) == {steel, night})
+        hurt = fire_data.labels(self.fires, "prop", self.meta["limits"])
+        for item, want in zip(r["items"], r["alone_prop"]):
+            other = night if item == steel else steel
+            group = other.split(":")[0]
+            mine = [y for f, y in zip(self.fires, hurt) if item in f["basket"] and other not in f["basket"] and any(i.startswith(group) for i in f["basket"])]
+            self.assertAlmostEqual(sum(mine) / len(mine), want, places=4)
+        for t in TARGETS:
+            self.assertTrue(all(r[f"pass_{t}"] for r in self.pairs if r[f"above_each_{t}"]))
+
+    def test_unrelated_data_rarely_passes(self):
+        """피해를 섞은 자료에서 규칙이 하나라도 통과한 비율이 목표한 5% 아래다"""
+        checks = load_json("pair_checks.json")
+        self.assertLess(checks["shuffled"]["both"]["all"]["share_with_any"], 0.05)
+        for t in TARGETS:
+            self.assertEqual(checks["shuffled"]["both"]["targets"][t]["observed"], self.meta["tally"][t]["passed"])
+            self.assertEqual(checks["matched"]["targets"][t]["above_each"], self.meta["tally"][t]["above_each"])
 
     def test_test_years_were_not_used_for_choices(self):
         """시험 기간의 화재를 기준이나 설정을 정하는 데 쓰지 않았다"""

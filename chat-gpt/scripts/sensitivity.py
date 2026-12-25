@@ -44,8 +44,8 @@ def auc(scores: list[float], y: list[bool]) -> float:
     return metrics.roc_auc(metrics.groups(scores, y))
 
 
-def with_alpha(tests: list[dict[str, Any]], target: str, limit: float) -> list[dict[str, Any]]:
-    return [r for r in tests if r[f"lift_{target}"] > 1 and r[f"p_{target}"] < limit]
+def with_alpha(tests: list[dict[str, Any]], target: str, limit: float, stratified: bool = True) -> list[dict[str, Any]]:
+    return [r for r in tests if r[f"lift_{target}"] > 1 and r[f"p_{target}"] < limit and (not stratified or r[f"p_same_{target}"] < limit)]
 
 
 def one_year(held_out: int) -> dict[str, Any]:
@@ -91,9 +91,9 @@ def one_year(held_out: int) -> dict[str, Any]:
             model = base if s == MIN_SUPPORT else fitted(rules, info_s["frequent_items"])
             r["support"][s], r["support_rules"][s] = auc([model.linear(f["basket"]) for f in valid], y), len(rules)
         r["alpha"], r["alpha_rules"] = {}, {}
-        levels = {**{f"본페로니 {a:g}": a / info["n_tests"] for a in ALPHAS}, "보정 없음 0.05": ALPHA, "검정 없음": 2.0}
-        for name, limit in levels.items():
-            rules = with_alpha(tests, t, limit)
+        levels = {**{f"본페로니 {a:g}": (a / info["n_tests"], True) for a in ALPHAS}, "층화 검정 없이": (ALPHA / info["n_tests"], False), "보정 없음 0.05": (ALPHA, True), "검정 없음": (2.0, False)}
+        for name, (limit, stratified) in levels.items():
+            rules = with_alpha(tests, t, limit, stratified)
             model = fitted(rules, info["frequent_items"])
             r["alpha"][name], r["alpha_rules"][name] = auc([model.linear(f["basket"]) for f in valid], y), len(rules)
 

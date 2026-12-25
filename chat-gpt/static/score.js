@@ -1,4 +1,4 @@
-/* 점수 계산. scripts/scoring.py와 같은 계산이며 tests/test_parity.py가 두 결과를 맞춰 본다.
+/* 점수 계산. scripts/scoring.py와 같은 계산이며 tests/test_scoring.py가 두 결과를 맞춰 본다.
    계수·경계·조합은 모두 data/score_model.json에서 읽는다. 여기에 배점이나 가중치를 적지 않는다. */
 "use strict";
 const Scores = (() => {

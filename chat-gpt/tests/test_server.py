@@ -84,6 +84,9 @@ class Server(unittest.TestCase):
         for body in (b"[]", b"{", b"\xff"):
             self.assertEqual(self.ask("POST", "/api/fires/similar", body, {"Content-Type": "application/json"})[0].status, 400)
         self.assertEqual(self.ask("POST", "/api/ai/checklist", {"target": "prop"})[0].status, 400)
+        for score in (b"1e999", b"NaN"):
+            body = b'{"target": "prop", "building": {"static_basket": ["x"]}, "result": {"score": %s}}' % score
+            self.assertEqual(self.ask("POST", "/api/ai/checklist", body, {"Content-Type": "application/json"})[0].status, 400)
         self.assertEqual(self.ask("GET", "/api/vworld/wmts/Base/1/2/..%2f3")[0].status, 404)
 
     def test_live_answers_have_what_the_page_reads(self):

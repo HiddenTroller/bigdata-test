@@ -6,9 +6,10 @@
 2. 본 검증: 2020-2023년 화재로 피해 기준·규칙·모형·점수표를 만들고 2024-2025년 화재에 그대로 적용한다.
    규칙(derive_rules)과 점수(scoring.Model)는 지도에 쓰는 것과 같은 함수다.
 3. 비교: 조건 하나, 규칙 하나, 결정 트리, 연구팀의 예전 배점, 공식 기준과 같은 화재에서 견준다.
+4. 해마다: 2020년부터 전해까지 배워 다음 해를 맞히는 일을 2022~2025년에 되풀이한다. 기준·규칙·모형을 해마다 새로 만들고 C만 1에서 고른 값을 쓴다.
 
 결과: data/validation_report.json   (문서는 scripts/build_docs.py가 만든다)
-실행: python scripts/validate_scores.py   (표준 라이브러리만 사용, 약 3분)
+실행: python scripts/validate_scores.py   (표준 라이브러리만 사용, 약 4분)
 """
 
 from __future__ import annotations
@@ -135,7 +136,7 @@ def choose() -> dict[str, Any]:
 
 
 # ───────────── 3. 규칙이 미래에도 유지되나 ─────────────
-def retention(tests: list[dict[str, Any]], fires: list[dict[str, Any]], target: str, limits: dict[str, float]) -> dict[str, Any]:
+def retention(tests: list[dict[str, Any]], fires: list[dict[str, Any]], target: str, limits: dict[str, float], years: tuple[int, ...] = TEST_YEARS) -> dict[str, Any]:
     y = fire_data.labels(fires, target, limits)
     n, base = len(fires), sum(y) / len(fires)
     groups = {
@@ -162,14 +163,14 @@ def retention(tests: list[dict[str, Any]], fires: list[dict[str, Any]], target: 
             pair = tuple(sorted(r["items"]))
             future.append(hits[pair] / total[pair] / base if total[pair] else 0.0)
             again += fisher_greater(hits[pair], total[pair], sum(y), n) < ALPHA / len(group)
-            each_year += all(total[(*pair, v)] and hits[(*pair, v)] / total[(*pair, v)] > y_year[v] / n_year[v] for v in TEST_YEARS)
+            each_year += all(total[(*pair, v)] and hits[(*pair, v)] / total[(*pair, v)] > y_year[v] / n_year[v] for v in years)
         out[name] = {
             "n": len(group),
             "lift_above_1": sum(v > 1 for v in future),
             "above_1_each_year": each_year,
             "significant_again": again,
-            "mean_lift_train": round(sum(r[f"lift_{target}"] for r in group) / len(group), 2),
-            "mean_lift_test": round(sum(future) / len(future), 2),
+            "mean_lift_train": round(sum(r[f"lift_{target}"] for r in group) / max(1, len(group)), 2),
+            "mean_lift_test": round(sum(future) / max(1, len(future)), 2),
         }
     return out
 
@@ -208,6 +209,34 @@ def by_group(fires: list[dict[str, Any]], scores: list[float], y: list[bool]) ->
                 continue
             rows.append({"group": label, "n": len(idx), "hits": sum(flags), "auc": round(metrics.roc_auc(metrics.groups([scores[i] for i in idx], flags)), 4)})
         out[name] = {"rows": sorted(rows, key=lambda r: -r["n"]), "skipped": skipped}
+    return out
+
+
+# ───────────── 4. 해마다 다시 배우기 ─────────────
+def next_year(job: tuple[int, dict[str, float]]) -> dict[str, Any]:
+    """2020년부터 전해까지 배워 그해를 채점한다."""
+    year, c = job
+    fires = _load()
+    train, test = fire_data.by_years(fires, range(TRAIN_YEARS[0], year)), fire_data.by_years(fires, [year])
+    limits = fire_data.damage_limits(train)
+    tests, info = derive_rules(train, limits)
+    out: dict[str, Any] = {"train_years": [TRAIN_YEARS[0], year - 1], "test_year": year, "n_train": len(train), "n_test": len(test), "limits": limits, "targets": {}}
+    for t in TARGETS:
+        y_train, y = fire_data.labels(train, t, limits), fire_data.labels(test, t, limits)
+        rules = passed_rules(tests, t)
+        model, _ = scoring.fit_model(train, y_train, info["frequent_items"], rules, c[t])
+        lifts, table = baselines.single_lifts(train, y_train), baselines.RuleTable(rules, t)
+        scores = {
+            "map": [model.linear(f["basket"]) for f in test],
+            "single": [baselines.best_single(f["basket"], lifts) for f in test],
+            "team": [table.old_points(f["basket"]) + baselines.old_structure_points(f["basket"]) for f in test],
+        }
+        kept = retention(tests, test, t, limits, (year,))["passed"]
+        out["targets"][t] = {
+            "base_rate": round(sum(y) / len(y), 4),
+            **{k: {m: v for m, v in metrics.rank_summary(s, y).items() if m in ("auc", "top10_rate")} for k, s in scores.items()},
+            "rules": {k: kept[k] for k in ("n", "lift_above_1", "significant_again")},
+        }
     return out
 
 
@@ -289,12 +318,12 @@ def evaluate(train: list[dict[str, Any]], test: list[dict[str, Any]], chosen: di
 
 
 def main() -> None:
-    print("[1/3] 원자료 읽기")
+    print("[1/4] 원자료 읽기")
     fires = _load()
     train, test = fire_data.by_years(fires, TRAIN_YEARS), fire_data.by_years(fires, TEST_YEARS)
-    print("[2/3] C, 트리 깊이, 모르는 속성을 다루는 방법 고르기 (2020-2023년 연도별 교차검증)")
+    print("[2/4] C, 트리 깊이, 모르는 속성을 다루는 방법 고르기 (2020-2023년 연도별 교차검증)")
     chosen = choose()
-    print(f"[3/3] 2020-2023년 {len(train):,}건 → 2024-2025년 {len(test):,}건")
+    print(f"[3/4] 2020-2023년 {len(train):,}건 → 2024-2025년 {len(test):,}건")
     report = {
         "train_years": list(TRAIN_YEARS),
         "test_years": list(TEST_YEARS),
@@ -307,6 +336,12 @@ def main() -> None:
             "group_minimum": f"{MIN_GROUP}건 이상이고 피해·비피해가 각각 {MIN_GROUP_HITS}건 이상인 묶음만",
         },
     }
+    print("[4/4] 전해까지 배워 다음 해 맞히기")
+    c = {t: chosen["c"][t]["chosen"] for t in TARGETS}
+    with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+        report["yearly"] = list(pool.map(next_year, [(year, c) for year in range(TRAIN_YEARS[0] + 2, TEST_YEARS[-1] + 1)]))
+    for row in report["yearly"]:
+        print(f"      {row['train_years'][0]}-{row['train_years'][1]} → {row['test_year']}: " + "  ".join(f"{TARGET_NAMES[t]} AUC {v['map']['auc']:.4f} 상위10% {v['map']['top10_rate']:.1%} 규칙 {v['rules']['lift_above_1']}/{v['rules']['n']}" for t, v in row["targets"].items()))
     fire_data.save_json(REPORT_NAME, report)
     print(f"저장: data/{REPORT_NAME}")
 

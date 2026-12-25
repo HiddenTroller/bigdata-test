@@ -28,6 +28,7 @@ MAP_STEPS = (
 )
 STUDY_STEPS = (
     ("자료 점검", "scripts/audit_data.py"),
+    ("규칙 따져 보기 (무작위 대조, 조건 맞춘 비교)", "scripts/pair_checks.py"),
     ("제출 실험 재현", "scripts/reproduce_submission.py"),
     ("민감도 분석", "scripts/sensitivity.py"),
     ("수정 전후 비교", "scripts/compare_versions.py"),

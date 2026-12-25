@@ -59,6 +59,8 @@ h2,h3{break-after:avoid}
 table{font-size:9pt}.scroll{overflow:visible}
 td:not(:first-child){white-space:nowrap}
 .scroll:not(#rules) table{break-inside:avoid}
+.page{break-before:page}
+#rules table{font-size:8pt}#rules th,#rules td{padding:5px}#rules td{white-space:nowrap}
 }
 </style>
 </head>
@@ -91,6 +93,11 @@ td:not(:first-child){white-space:nowrap}
   <p id="testing"></p>
   <div class="scroll" id="rules-future"></div>
   <p class="soft">2020–2023년 화재로 고른 규칙을 2024–2025년 화재에서 다시 잰 값이다. ‘다시 유의’는 시험 기간의 화재만으로도 본페로니 검정을 통과한 규칙 수다.</p>
+  <h3>피해를 무작위로 섞어도 통과하나</h3>
+  <p id="shuffled"></p>
+  <h3>두 조건이 함께라서 위험한가</h3>
+  <div class="scroll" id="together"></div>
+  <p id="together-note"></p>
   <h3>제출 보고서의 ‘M=477, 130/130’은 다시 나오나</h3>
   <p>다시 나온다. 저장소에 스크립트가 없어 조건을 찾아 맞췄고, 보고서에 적힌 열두 숫자가 모두 같았다. 다만 그 실험은 지도의 규칙과 기준이 달랐고, 불이 난 뒤에 생기는 ‘출동도착’이 조건에 들어 있었다. 하나씩 고치면 아래와 같다.</p>
   <div class="scroll" id="reproduce"></div>
@@ -107,6 +114,9 @@ td:not(:first-child){white-space:nowrap}
   <h3>예측 비율은 실제 비율과 맞나</h3>
   <div class="three" id="calibration"></div>
   <p class="soft" id="calibration-note"></p>
+  <h3>해마다 다시 배워도 맞나</h3>
+  <div class="scroll" id="yearly"></div>
+  <p class="soft">전해까지의 화재로 기준, 규칙, 가중치를 새로 만들고 다음 해 화재를 맞혔다. ‘규칙 유지’는 배운 기간에 통과한 규칙 가운데 다음 해에도 피해 비율이 평균보다 높은 규칙 수다.</p>
   <h3>고치기 전과 견주면</h3>
   <div class="scroll" id="versions"></div>
   <p class="soft">판마다 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재와 같은 정답으로 다시 채점했다.</p>
@@ -136,7 +146,7 @@ td:not(:first-child){white-space:nowrap}
   <p id="arrival"></p>
   <p class="soft">원자료에는 불이 난 곳이 실내인지, 소방대가 오기 전에 누가 껐는지 적는 칸이 없다. 그래서 일찍 꺼진 불을 실내 화재나 자체 진압으로 부르지 않았다.</p>
 </section>
-<section>
+<section class="page">
   <h2>8. 이 결과로 말할 수 없는 것</h2>
   <ul id="limits"></ul>
 </section>
@@ -145,7 +155,7 @@ td:not(:first-child){white-space:nowrap}
   <p id="explore-note"></p>
   <div class="row screen">
     <select id="target" aria-label="피해"><option value="prop">재산피해</option><option value="cas">인명피해</option><option value="burn">확산</option></select>
-    <select id="passed" aria-label="검정 결과"><option value="yes">통과</option><option value="no">기각</option><option value="all">전부</option></select>
+    <select id="passed" aria-label="검정 결과"><option value="yes">통과</option><option value="each">통과 · 함께일 때 더 높음</option><option value="no">기각</option><option value="all">전부</option></select>
     <input id="query" type="search" placeholder="철골조 심야" aria-label="조건 찾기">
     <button id="save" type="button">CSV 저장</button>
   </div>

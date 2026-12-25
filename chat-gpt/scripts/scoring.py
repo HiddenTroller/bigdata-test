@@ -12,7 +12,7 @@
 대신 나머지 조건이 같은 과거 화재에서 그 속성이 실제로 무엇이었는지의 비율대로 예측 피해율을 평균한다 (Combos).
 두 방법의 차이는 validate_scores.py가 속성을 일부러 가려서 잰다.
 
-이 계산은 static/score.js와 같다. tests/test_parity.py가 두 결과를 맞춰 본다.
+이 계산은 static/score.js와 같다. tests/test_scoring.py가 두 결과를 맞춰 본다.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ GROUPS = {
 }
 BUILDING_GROUPS = ("용도", "구조", "지붕", "층수", "연면적")
 ENV_GROUPS = ("시간대", "계절", "습도", "풍속")
-MIN_MATCH = 30  # 조건이 같은 과거 화재가 이보다 적으면 조건 하나를 덜 맞춰 본다
+MIN_MATCH = 30  # 비율을 낼 최소 화재 수. 조건이 같은 과거 화재가 이보다 적으면 조건 하나를 덜 맞춰 본다
 RANGE = (0.05, 0.95)  # 모르는 속성 때문에 생기는 점수 범위: 가능한 경우의 90%가 드는 구간
 
 Parts = tuple[tuple[str, ...], ...]

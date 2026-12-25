@@ -14,8 +14,8 @@
   const won = v => fmt(Math.floor(v / 10)) + "만 원";
 
   async function start() {
-    const files = ["pcy_rules", "validation_report", "mining", "submission_check", "comparison", "sensitivity", "lsh_benchmark", "lsh_check", "small_fires", "audit", "score_model"];
-    const [rules, v, m, sub, cmp, sens, lsh, check, small, audit, model] = await Promise.all(files.map(async f => {
+    const files = ["pcy_rules", "validation_report", "mining", "submission_check", "comparison", "sensitivity", "lsh_benchmark", "lsh_check", "small_fires", "audit", "score_model", "pair_checks"];
+    const [rules, v, m, sub, cmp, sens, lsh, check, small, audit, model, pairs] = await Promise.all(files.map(async f => {
       const r = await fetch(`data/${f}.json`);
       if (!r.ok) throw Error(`data/${f}.json을 읽지 못했습니다. python reproduce.py로 다시 만드세요.`);
       return r.json();
@@ -29,7 +29,7 @@
       `소방청 화재 ${fmt(meta.n_all_fires)}건 가운데 건축물 화재 ${fmt(meta.n_fires)}건을 썼다 (${meta.years.join("–")}년).`,
       `PCY는 후보 쌍을 ${fmt(all.possible_pairs)}개에서 ${fmt(all.pcy_candidates)}개로 ${pct(all.reduction)} 줄였고 결과는 A-Priori와 같았다. 시간은 오히려 더 걸렸다 (${all.seconds.apriori.mean.toFixed(1)}초 대 ${all.seconds.pcy.mean.toFixed(1)}초).`,
       `${fmt(meta.n_tests)}번의 검정에 본페로니 보정을 해 ${TARGETS.map(t => `${NAMES[t]} ${meta.tally[t].passed}개`).join(", ")}의 규칙을 남겼다. 2020–2023년에 통과한 재산피해 규칙 ${kept.n}개는 2024–2025년에도 ${kept.lift_above_1 === kept.n ? "모두" : kept.lift_above_1 + "개가"} 평균보다 위험했다.`,
-      `지도 점수의 재산피해 AUC는 ${T.prop.methods.map.auc.toFixed(3)}으로 조건 하나(${T.prop.methods.single.auc.toFixed(3)}), 결정 트리(${T.prop.methods.tree.auc.toFixed(3)}), 예전 배점(${T.prop.methods.team.auc.toFixed(3)})보다 높다. 인명피해는 ${T.cas.methods.map.auc.toFixed(3)}으로 어느 방법도 잘 맞히지 못한다.`,
+      `지도 점수의 재산피해 AUC(${T.prop.methods.map.auc.toFixed(3)})는 조건 하나(${T.prop.methods.single.auc.toFixed(3)}), 결정 트리(${T.prop.methods.tree.auc.toFixed(3)}), 예전 배점(${T.prop.methods.team.auc.toFixed(3)})보다 높다. 인명피해는 어느 방법도 잘 맞히지 못한다 (AUC ${T.cas.methods.map.auc.toFixed(3)}).`,
       `점수는 불이 났을 때 피해가 커질 가능성의 순위다. 불이 날 확률이나 공식 안전등급이 아니다.`
     ].map(s => `<li>${s}</li>`).join(""));
 
@@ -47,9 +47,14 @@
       m.details.map(r => [`${r.label}<br><small>${fmt(r.items)}종</small>`, pct(r.support), fmt(r.possible_pairs), fmt(r.pcy_candidates), kb(r.apriori_bytes), kb(r.pcy_bytes), sec(r.seconds.apriori), sec(r.seconds.pcy)]));
 
     // 3
-    html("testing", `건축물 화재에서 1% 이상 나온 쌍 ${fmt(meta.n_pairs)}개를 피해 세 가지로 검정하면 ${fmt(meta.n_tests)}번이다. 이렇게 많이 검정하면 우연히 유의해 보이는 쌍이 나오므로 유의수준을 0.05 ÷ ${fmt(meta.n_tests)} = ${meta.alpha_adjusted.toExponential(2)}로 낮췄다. 어떤 쌍을 검정할지는 피해를 보지 않고 정했다.`);
+    html("testing", `건축물 화재에서 1% 이상 나온 쌍 ${fmt(meta.n_pairs)}개를 피해 세 가지로 검정하면 ${fmt(meta.n_tests)}번이다. 이렇게 많이 검정하면 우연히 유의해 보이는 쌍이 나오므로 유의수준을 0.05 ÷ ${fmt(meta.n_tests)}까지 낮췄다 (${meta.alpha_adjusted.toExponential(2)}). 어떤 쌍을 검정할지는 피해를 보지 않고 정했다. 전체 평균과 견준 피셔 검정과, 같은 해·같은 시도의 화재끼리 견준 층화 검정을 모두 통과해야 규칙으로 쓴다.`);
     table("rules-future", ["2020–2023년 검정", "쌍", "2024–2025년에도 평균 이상", "다시 유의", "평균 향상도"],
       TARGETS.flatMap(t => [["passed", "통과"], ["rejected", "기각"]].map(([k, label]) => {const r = T[t].retention[k]; return [`${NAMES[t]} ${label}`, r.n, `${r.lift_above_1} (${pct(r.lift_above_1 / r.n, 0)})`, r.significant_again, `${r.mean_lift_train.toFixed(2)} → ${r.mean_lift_test.toFixed(2)}`];})));
+    const sf = pairs.shuffled, f1 = sf.fisher.targets.prop, both = sf.both;
+    html("shuffled", `시도마다 건물의 구성과 피해 비율이 함께 다르다. 그래서 전체 평균과만 견주면 건물 조건과 관계가 없어도 통과하는 쌍이 생긴다. 이를 확인하려고 같은 해·같은 시도 안에서 피해를 무작위로 섞고 똑같은 검정을 ${fmt(sf.repeats)}번 되풀이했다. 피셔 검정만 쓰면 섞은 자료에서도 재산피해 규칙이 평균 ${f1.mean.toFixed(0)}개, 많으면 ${f1.max}개 통과했다. 층화 검정을 더하면 세 피해를 합쳐 하나라도 통과한 것이 ${fmt(sf.repeats)}번 가운데 ${fmt(Math.round(both.all.share_with_any * sf.repeats))}번뿐이다. 실제 자료에서는 ${TARGETS.map(t => `${NAMES[t]} ${both.targets[t].observed}개`).join(", ")}가 통과했다. 층화 검정에서 ${TARGETS.map(t => meta.tally[t].only_by_region).reduce((a, b) => a + b)}개가 지역 차이로 걸러졌다.`);
+    const together = rules.pairs.find(r => r.items.includes("구조(기둥벽):철골조") && r.items.includes("시간대:심야(00-06)"));
+    table("together", ["피해", "규칙", "조건 하나일 때 각각보다 높음", "연도·시도·연면적·용도를 맞춰도 높음"], TARGETS.map(t => {const r = pairs.matched.targets[t]; return [NAMES[t], r.rules, `${r.above_each} (${pct(r.above_each / r.rules, 0)})`, `${r.above_each_matched} (${pct(r.above_each_matched / r.rules, 0)})`];}));
+    html("together-note", `향상도는 전체 평균과 견준 값이라, 한 조건만으로 이미 위험하면 그 조건이 든 쌍도 높게 나온다. 두 조건이 함께일 때가 각각일 때보다 뚜렷하게 높은 규칙은 일부다. 철골조와 심야가 그런 예다. 둘 다 맞으면 ${pct(together.rate_prop)}, ${together.items.map((x, k) => `${esc(x.slice(x.indexOf(":") + 1).replace("(00-06)", ""))}만 맞으면 ${pct(together.alone_prop[k])}`).join(", ")}다. 나머지 규칙은 한 조건의 효과가 이어진 것으로 읽어야 한다.`);
     table("reproduce", ["실험 조건", "후보 쌍", "통과", "유지 (향상도 1.15 이상)", "다시 유의", "기각한 쌍의 유지"],
       Object.values(sub.steps).map(s => [s.label, s.pairs, s.passed, `${s.passed_kept}/${s.passed}`, s.passed_significant_again, `${s.rejected_kept}/${s.rejected}`]), {now: [0]});
 
@@ -95,7 +100,7 @@
     table("sensitivity", ["바꿔 본 설정 (2020–2023년 교차검증 AUC)", "재산피해", "인명피해", "확산"], [
       ["<b>지금 방식</b>", ...[sp, sc, sb].map(x => `<b>${x.now.toFixed(3)}</b>`)],
       ["최소 지지도 0.5–5%", ...[sp, sc, sb].map(x => spread(x.support))],
-      ["유의수준 0.01–0.1, 보정 안 함, 검정 안 함", ...[sp, sc, sb].map(x => spread(x.alpha))],
+      ["유의수준 0.01–0.1, 층화 검정·보정·검정을 뺀 경우", ...[sp, sc, sb].map(x => spread(x.alpha))],
       ["예전 배점의 PCY 비중 0–100%", ...[sp, sc, sb].map(x => spread(x.weight))],
       ["예전 배점의 로그 계수 10–40", ...[sp, sc, sb].map(x => spread(x.coef))],
       ["시도를 조건으로 더함", ...[sp, sc, sb].map(x => x.with_sido.toFixed(3))]
@@ -125,21 +130,28 @@
     html("limits", [
       "불이 날 확률은 알 수 없다. 불이 나지 않은 건물의 자료가 없다.",
       "조건과 피해의 관계는 상관이다. 조건을 바꾸면 피해가 준다는 뜻이 아니다.",
-      `인명피해는 AUC ${T.cas.methods.map.auc.toFixed(3)}으로 예측이 약하다. 거주자의 나이나 대피 여건처럼 중요한 값이 자료에 없다.`,
+      `인명피해는 예측이 약하다 (AUC ${T.cas.methods.map.auc.toFixed(3)}). 거주자의 나이나 대피 여건처럼 중요한 값이 자료에 없다.`,
       `같은 용도끼리만 견주면 성능이 낮아진다. 재산피해 AUC가 공장 안에서는 ${(T.prop.groups.use.rows.find(r => r.group === "공장시설") || {auc: NaN}).auc.toFixed(3)}, 공동주택 안에서는 ${(T.prop.groups.use.rows.find(r => r.group === "공동주택") || {auc: NaN}).auc.toFixed(3)}이다.`,
+      "2024–2025년 화재는 여러 판을 견주느라 되풀이해 썼다. 설정은 그 전 화재로만 골랐지만 처음 보는 자료라고 할 수는 없다. 2026년 자료가 나오면 다시 확인해야 한다.",
       "재산피해는 소방서가 추정한 값이라 시장 가격이나 보험금과 다르다.",
       "노후도, 건물 간격, 소방시설 작동 여부는 화재 기록에 없어 효과를 확인하지 못했다. 지도에는 참고 정보로만 보여 준다.",
       "실제 API 키로 전국을 조회하는 점검은 키가 있는 컴퓨터에서 python check_live.py로 해야 한다."
     ].map(x => `<li>${x}</li>`).join(""));
 
+    // 4 (해마다)
+    table("yearly", ["배운 해", "맞힌 해", "재산피해 AUC", "상위 10%", "규칙 유지", "인명피해 AUC", "상위 10%", "확산 AUC", "상위 10%"],
+      v.yearly.map(y => [y.train_years.join("–"), y.test_year, ...["prop", "cas", "burn"].flatMap(t => {const r = y.targets[t]; return [r.map.auc.toFixed(3), pct(r.map.top10_rate), ...(t === "prop" ? [`${r.rules.lift_above_1}/${r.rules.n}`] : [])];})]));
+
     // 9
-    html("explore-note", `2020–2025년 화재 전체로 검정한 ${fmt(rules.pairs.length)}쌍이다. 향상도는 그 조건의 피해 비율을 전체 평균으로 나눈 값이다. ‘기각’은 관계가 없다는 증명이 아니라 우연과 구별하지 못했다는 뜻이다.`);
+    html("explore-note", `2020–2025년 화재 전체로 검정한 ${fmt(rules.pairs.length)}쌍이다. 향상도는 그 조건의 피해 비율을 전체 평균으로 나눈 값이다. ‘기각’은 관계가 없다는 증명이 아니라 우연과 구별하지 못했다는 뜻이고, ‘지역 차이’는 같은 해·시도끼리 견주면 뚜렷하지 않다는 뜻이다.`);
     let page = 0, found = [];
-    const SIZE = 15, HEAD = ["조건 쌍", "피해 / 전체", "피해 비율", "향상도", "p", "결과", "가장 많은 발화요인"];
+    const SIZE = 15, HEAD = ["조건 쌍", "피해 / 전체", "피해 비율", "첫째만 / 둘째만", "향상도", "p", "결과", "가장 많은 발화요인"];
+    const alone = (r, t) => r["alone_" + t].map(x => x == null ? "–" : pct(x)).join(" / ");
+    const verdict = (r, t) => r["pass_" + t] ? (r["above_each_" + t] ? "통과 · 함께일 때 더 높음" : "통과") : r["lift_" + t] > 1 && r["p_" + t] < meta.alpha_adjusted ? "기각 (지역 차이)" : "기각";
     const render = () => {
       const t = $("target").value, want = $("passed").value, words = $("query").value.trim().split(/\s+/);
-      found = rules.pairs.filter(r => (want === "all" || r["pass_" + t] === (want === "yes")) && words.every(w => r.items.join(" ").includes(w))).sort((a, b) => b["lift_" + t] - a["lift_" + t])
-        .map(r => [esc(r.items.map(i => i.slice(i.indexOf(":") + 1)).join(" + ")), `${fmt(r["count_" + t])} / ${fmt(r.total_fires)}`, pct(r["rate_" + t]), r["lift_" + t].toFixed(2), r["p_" + t] < 1e-16 ? "&lt; 1e-16" : r["p_" + t].toExponential(1), r["pass_" + t] ? "통과" : "기각", esc(r.top_cause)]);
+      found = rules.pairs.filter(r => (want === "all" || (want === "each" ? r["above_each_" + t] : r["pass_" + t] === (want === "yes"))) && words.every(w => r.items.join(" ").includes(w))).sort((a, b) => b["lift_" + t] - a["lift_" + t])
+        .map(r => [esc(r.items.map(i => i.slice(i.indexOf(":") + 1)).join(" + ")), `${fmt(r["count_" + t])} / ${fmt(r.total_fires)}`, pct(r["rate_" + t]), alone(r, t), r["lift_" + t].toFixed(2), r["p_" + t] < 1e-16 ? "&lt; 1e-16" : r["p_" + t].toExponential(1), verdict(r, t), esc(r.top_cause)]);
       page = Math.min(page, Math.max(0, Math.ceil(found.length / SIZE) - 1));
       html("count", `${NAMES[t]} ${found.length}쌍, ${page + 1}/${Math.max(1, Math.ceil(found.length / SIZE))}쪽`);
       table("rules", HEAD, found.slice(page * SIZE, page * SIZE + SIZE));
