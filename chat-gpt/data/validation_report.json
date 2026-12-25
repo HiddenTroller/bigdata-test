@@ -1,0 +1,1162 @@
+{
+  "method": "시간 분할 검증: 2020-2023 화재로 규칙·트리를 만들고 2024-2025 건축물 화재에서 대형 피해를 맞히는지 측정",
+  "train_years": [
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "test_years": [
+    2024,
+    2025
+  ],
+  "n_train": 99472,
+  "n_test": 48865,
+  "p95_property_damage_thousand_krw_train": 35492,
+  "rule_count_train": 183,
+  "pcy_matched_share_test": 0.551,
+  "candidate_count": 438,
+  "top10_prop_minus_single": {
+    "difference": 0.02798,
+    "repeats": 500,
+    "ci95": [
+      0.01963,
+      0.03682
+    ]
+  },
+  "weight_tuning": {
+    "train_years": [
+      2020,
+      2021,
+      2022
+    ],
+    "valid_years": [
+      2023
+    ],
+    "auc_by_pcy_weight": {
+      "0.0": 0.6759,
+      "0.1": 0.7095,
+      "0.2": 0.7106,
+      "0.3": 0.7158,
+      "0.4": 0.7214,
+      "0.5": 0.7277,
+      "0.6": 0.7363,
+      "0.7": 0.7402,
+      "0.8": 0.7444,
+      "0.9": 0.7454,
+      "1.0": 0.7445
+    },
+    "chosen_pcy_weight": 0.9
+  },
+  "not_validated": "지도 물리·공간 40점 중 노후도·20m 인접 밀집도·입점 화기 업소(30점)는 화재 기록에 값이 없어 검증하지 못함",
+  "metrics_note": "AUC 0.5는 무작위, 1.0은 완벽. 구간은 Hanley-McNeil 95%. 상위 10% 적중률은 점수 상위 10% 화재 중 실제 피해 비율",
+  "targets": {
+    "property": {
+      "name": "대형 재산피해",
+      "n_test_positive": 3743,
+      "base_rate_test": 0.0766,
+      "groups": {
+        "region/강원특별자치도": {
+          "n": 2251,
+          "positive": 219,
+          "auc": 0.6629,
+          "auc_ci95": [
+            0.622,
+            0.7038
+          ],
+          "top10_hit_rate": 0.2483,
+          "top10_vs_base": 2.55,
+          "distinct_scores": 36
+        },
+        "region/경기도": {
+          "n": 10868,
+          "positive": 1432,
+          "auc": 0.7312,
+          "auc_ci95": [
+            0.7157,
+            0.7467
+          ],
+          "top10_hit_rate": 0.3716,
+          "top10_vs_base": 2.82,
+          "distinct_scores": 35
+        },
+        "region/경상남도": {
+          "n": 3926,
+          "positive": 256,
+          "auc": 0.7146,
+          "auc_ci95": [
+            0.6783,
+            0.751
+          ],
+          "top10_hit_rate": 0.1788,
+          "top10_vs_base": 2.74,
+          "distinct_scores": 35
+        },
+        "region/경상북도": {
+          "n": 3453,
+          "positive": 366,
+          "auc": 0.6995,
+          "auc_ci95": [
+            0.6684,
+            0.7306
+          ],
+          "top10_hit_rate": 0.2677,
+          "top10_vs_base": 2.53,
+          "distinct_scores": 35
+        },
+        "region/광주광역시": {
+          "n": 1059,
+          "positive": 42,
+          "auc": 0.6659,
+          "auc_ci95": [
+            0.5746,
+            0.7573
+          ],
+          "top10_hit_rate": 0.1167,
+          "top10_vs_base": 2.94,
+          "distinct_scores": 31
+        },
+        "region/대구광역시": {
+          "n": 1744,
+          "positive": 67,
+          "auc": 0.748,
+          "auc_ci95": [
+            0.6793,
+            0.8166
+          ],
+          "top10_hit_rate": 0.1451,
+          "top10_vs_base": 3.78,
+          "distinct_scores": 32
+        },
+        "region/대전광역시": {
+          "n": 1078,
+          "positive": 47,
+          "auc": 0.6843,
+          "auc_ci95": [
+            0.5984,
+            0.7702
+          ],
+          "top10_hit_rate": 0.1776,
+          "top10_vs_base": 4.07,
+          "distinct_scores": 29
+        },
+        "region/부산광역시": {
+          "n": 3091,
+          "positive": 37,
+          "auc": 0.7975,
+          "auc_ci95": [
+            0.711,
+            0.884
+          ],
+          "top10_hit_rate": 0.0694,
+          "top10_vs_base": 5.8,
+          "distinct_scores": 34
+        },
+        "region/서울특별시": {
+          "n": 8542,
+          "positive": 187,
+          "auc": 0.6028,
+          "auc_ci95": [
+            0.5595,
+            0.6462
+          ],
+          "top10_hit_rate": 0.0578,
+          "top10_vs_base": 2.64,
+          "distinct_scores": 34
+        },
+        "region/울산광역시": {
+          "n": 926,
+          "positive": 50,
+          "auc": 0.7243,
+          "auc_ci95": [
+            0.6428,
+            0.8058
+          ],
+          "top10_hit_rate": 0.2118,
+          "top10_vs_base": 3.92,
+          "distinct_scores": 33
+        },
+        "region/인천광역시": {
+          "n": 1853,
+          "positive": 100,
+          "auc": 0.7861,
+          "auc_ci95": [
+            0.7322,
+            0.8401
+          ],
+          "top10_hit_rate": 0.2287,
+          "top10_vs_base": 4.24,
+          "distinct_scores": 33
+        },
+        "region/전라남도": {
+          "n": 2273,
+          "positive": 209,
+          "auc": 0.7102,
+          "auc_ci95": [
+            0.6695,
+            0.7509
+          ],
+          "top10_hit_rate": 0.2491,
+          "top10_vs_base": 2.71,
+          "distinct_scores": 33
+        },
+        "region/전북특별자치도": {
+          "n": 2316,
+          "positive": 151,
+          "auc": 0.7492,
+          "auc_ci95": [
+            0.7032,
+            0.7952
+          ],
+          "top10_hit_rate": 0.2003,
+          "top10_vs_base": 3.07,
+          "distinct_scores": 34
+        },
+        "region/제주특별자치도": {
+          "n": 717,
+          "positive": 57,
+          "auc": 0.6783,
+          "auc_ci95": [
+            0.5991,
+            0.7574
+          ],
+          "top10_hit_rate": 0.2151,
+          "top10_vs_base": 2.71,
+          "distinct_scores": 26
+        },
+        "region/충청남도": {
+          "n": 2772,
+          "positive": 278,
+          "auc": 0.6416,
+          "auc_ci95": [
+            0.6051,
+            0.6782
+          ],
+          "top10_hit_rate": 0.1706,
+          "top10_vs_base": 1.7,
+          "distinct_scores": 35
+        },
+        "region/충청북도": {
+          "n": 1710,
+          "positive": 221,
+          "auc": 0.7438,
+          "auc_ci95": [
+            0.7049,
+            0.7827
+          ],
+          "top10_hit_rate": 0.3492,
+          "top10_vs_base": 2.7,
+          "distinct_scores": 35
+        },
+        "usage/공동주택": {
+          "n": 9921,
+          "positive": 318,
+          "auc": 0.4989,
+          "auc_ci95": [
+            0.4667,
+            0.5311
+          ],
+          "top10_hit_rate": 0.0313,
+          "top10_vs_base": 0.98,
+          "distinct_scores": 22
+        },
+        "usage/공장시설": {
+          "n": 4093,
+          "positive": 860,
+          "auc": 0.6203,
+          "auc_ci95": [
+            0.5984,
+            0.6422
+          ],
+          "top10_hit_rate": 0.4076,
+          "top10_vs_base": 1.94,
+          "distinct_scores": 9
+        },
+        "usage/기타건축물": {
+          "n": 3506,
+          "positive": 119,
+          "auc": 0.6074,
+          "auc_ci95": [
+            0.5527,
+            0.662
+          ],
+          "top10_hit_rate": 0.0898,
+          "top10_vs_base": 2.65,
+          "distinct_scores": 25
+        },
+        "usage/기타주택": {
+          "n": 891,
+          "positive": 39,
+          "auc": 0.653,
+          "auc_ci95": [
+            0.5576,
+            0.7483
+          ],
+          "top10_hit_rate": 0.0936,
+          "top10_vs_base": 2.14,
+          "distinct_scores": 25
+        },
+        "usage/단독주택": {
+          "n": 10214,
+          "positive": 680,
+          "auc": 0.654,
+          "auc_ci95": [
+            0.631,
+            0.677
+          ],
+          "top10_hit_rate": 0.1803,
+          "top10_vs_base": 2.71,
+          "distinct_scores": 26
+        },
+        "usage/동식물시설": {
+          "n": 1774,
+          "positive": 377,
+          "auc": 0.6616,
+          "auc_ci95": [
+            0.6289,
+            0.6942
+          ],
+          "top10_hit_rate": 0.405,
+          "top10_vs_base": 1.91,
+          "distinct_scores": 9
+        },
+        "usage/숙박시설": {
+          "n": 748,
+          "positive": 40,
+          "auc": 0.6449,
+          "auc_ci95": [
+            0.5502,
+            0.7396
+          ],
+          "top10_hit_rate": 0.1521,
+          "top10_vs_base": 2.84,
+          "distinct_scores": 16
+        },
+        "usage/위생시설": {
+          "n": 342,
+          "positive": 82,
+          "auc": 0.6046,
+          "auc_ci95": [
+            0.5323,
+            0.677
+          ],
+          "top10_hit_rate": 0.381,
+          "top10_vs_base": 1.59,
+          "distinct_scores": 10
+        },
+        "usage/음식점": {
+          "n": 5036,
+          "positive": 171,
+          "auc": 0.6739,
+          "auc_ci95": [
+            0.6288,
+            0.7189
+          ],
+          "top10_hit_rate": 0.0854,
+          "top10_vs_base": 2.51,
+          "distinct_scores": 26
+        },
+        "usage/의료시설": {
+          "n": 331,
+          "positive": 19,
+          "auc": 0.4618,
+          "auc_ci95": [
+            0.3314,
+            0.5922
+          ],
+          "top10_hit_rate": 0.0302,
+          "top10_vs_base": 0.53,
+          "distinct_scores": 13
+        },
+        "usage/일반업무": {
+          "n": 2199,
+          "positive": 61,
+          "auc": 0.6547,
+          "auc_ci95": [
+            0.5789,
+            0.7305
+          ],
+          "top10_hit_rate": 0.0969,
+          "top10_vs_base": 3.49,
+          "distinct_scores": 16
+        },
+        "usage/일상서비스": {
+          "n": 1607,
+          "positive": 77,
+          "auc": 0.6913,
+          "auc_ci95": [
+            0.6244,
+            0.7582
+          ],
+          "top10_hit_rate": 0.1971,
+          "top10_vs_base": 4.11,
+          "distinct_scores": 23
+        },
+        "usage/자동차시설": {
+          "n": 462,
+          "positive": 88,
+          "auc": 0.5448,
+          "auc_ci95": [
+            0.4768,
+            0.6128
+          ],
+          "top10_hit_rate": 0.17,
+          "top10_vs_base": 0.89,
+          "distinct_scores": 22
+        },
+        "usage/작업장": {
+          "n": 572,
+          "positive": 97,
+          "auc": 0.6669,
+          "auc_ci95": [
+            0.6039,
+            0.73
+          ],
+          "top10_hit_rate": 0.3342,
+          "top10_vs_base": 1.97,
+          "distinct_scores": 10
+        },
+        "usage/종교시설": {
+          "n": 352,
+          "positive": 45,
+          "auc": 0.7214,
+          "auc_ci95": [
+            0.6333,
+            0.8095
+          ],
+          "top10_hit_rate": 0.1705,
+          "top10_vs_base": 1.33,
+          "distinct_scores": 23
+        },
+        "usage/창고시설": {
+          "n": 2579,
+          "positive": 411,
+          "auc": 0.6387,
+          "auc_ci95": [
+            0.6079,
+            0.6695
+          ],
+          "top10_hit_rate": 0.2844,
+          "top10_vs_base": 1.78,
+          "distinct_scores": 11
+        },
+        "usage/판매시설": {
+          "n": 1939,
+          "positive": 131,
+          "auc": 0.7307,
+          "auc_ci95": [
+            0.6805,
+            0.781
+          ],
+          "top10_hit_rate": 0.2156,
+          "top10_vs_base": 3.19,
+          "distinct_scores": 18
+        },
+        "usage/학교": {
+          "n": 353,
+          "positive": 17,
+          "auc": 0.4982,
+          "auc_ci95": [
+            0.3575,
+            0.639
+          ],
+          "top10_hit_rate": 0.0724,
+          "top10_vs_base": 1.5,
+          "distinct_scores": 15
+        },
+        "year/2024": {
+          "n": 24411,
+          "positive": 1802,
+          "auc": 0.741,
+          "auc_ci95": [
+            0.7276,
+            0.7545
+          ],
+          "top10_hit_rate": 0.252,
+          "top10_vs_base": 3.41,
+          "distinct_scores": 36
+        },
+        "year/2025": {
+          "n": 24454,
+          "positive": 1941,
+          "auc": 0.7371,
+          "auc_ci95": [
+            0.7241,
+            0.7501
+          ],
+          "top10_hit_rate": 0.2571,
+          "top10_vs_base": 3.24,
+          "distinct_scores": 36
+        }
+      },
+      "methods": {
+        "pcy_target_only": {
+          "label": "PCY 점수 (이 피해 종류의 향상도만)",
+          "auc": 0.7389,
+          "auc_ci95": [
+            0.7296,
+            0.7483
+          ],
+          "top10_hit_rate": 0.2545,
+          "top10_vs_base": 3.32,
+          "distinct_scores": 36
+        },
+        "pcy_plus_weather": {
+          "label": "PCY 점수 + 기상 보정",
+          "auc": 0.7346,
+          "auc_ci95": [
+            0.7253,
+            0.744
+          ],
+          "top10_hit_rate": 0.2475,
+          "top10_vs_base": 3.23,
+          "distinct_scores": 70
+        },
+        "mix_current": {
+          "label": "PCY 60 : 구조 40",
+          "auc": 0.7326,
+          "auc_ci95": [
+            0.7232,
+            0.742
+          ],
+          "top10_hit_rate": 0.2252,
+          "top10_vs_base": 2.94,
+          "distinct_scores": 81
+        },
+        "mix_tuned": {
+          "label": "PCY 90 : 구조 10 (2023으로 고른 비율)",
+          "auc": 0.7395,
+          "auc_ci95": [
+            0.7302,
+            0.7489
+          ],
+          "top10_hit_rate": 0.2507,
+          "top10_vs_base": 3.27,
+          "distinct_scores": 94
+        },
+        "baseline_struct": {
+          "label": "단순 기준: 구조 가연성 점수만",
+          "auc": 0.674,
+          "auc_ci95": [
+            0.6643,
+            0.6838
+          ],
+          "top10_hit_rate": 0.1433,
+          "top10_vs_base": 1.87,
+          "distinct_scores": 5
+        },
+        "baseline_night": {
+          "label": "단순 기준: 심야(00-06) 화재냐",
+          "auc": 0.5451,
+          "auc_ci95": [
+            0.5353,
+            0.5549
+          ],
+          "top10_hit_rate": 0.1189,
+          "top10_vs_base": 1.55,
+          "distinct_scores": 2
+        },
+        "baseline_single_item": {
+          "label": "단순 기준: 단일 품목 최고 향상도 (쌍 없이)",
+          "auc": 0.7355,
+          "auc_ci95": [
+            0.7261,
+            0.7449
+          ],
+          "top10_hit_rate": 0.2265,
+          "top10_vs_base": 2.96,
+          "distinct_scores": 18
+        },
+        "tree": {
+          "label": "결정 트리 (깊이 4)",
+          "auc": 0.7429,
+          "auc_ci95": [
+            0.7336,
+            0.7523
+          ],
+          "top10_hit_rate": 0.2609,
+          "top10_vs_base": 3.41,
+          "distinct_scores": 16
+        }
+      }
+    },
+    "casualty": {
+      "name": "인명피해",
+      "n_test_positive": 2825,
+      "base_rate_test": 0.0578,
+      "groups": {
+        "region/강원특별자치도": {
+          "n": 2251,
+          "positive": 172,
+          "auc": 0.6001,
+          "auc_ci95": [
+            0.5539,
+            0.6464
+          ],
+          "top10_hit_rate": 0.1349,
+          "top10_vs_base": 1.77,
+          "distinct_scores": 51
+        },
+        "region/경기도": {
+          "n": 10868,
+          "positive": 655,
+          "auc": 0.6212,
+          "auc_ci95": [
+            0.5977,
+            0.6448
+          ],
+          "top10_hit_rate": 0.1106,
+          "top10_vs_base": 1.84,
+          "distinct_scores": 51
+        },
+        "region/경상남도": {
+          "n": 3926,
+          "positive": 219,
+          "auc": 0.6606,
+          "auc_ci95": [
+            0.6203,
+            0.7009
+          ],
+          "top10_hit_rate": 0.1143,
+          "top10_vs_base": 2.05,
+          "distinct_scores": 51
+        },
+        "region/경상북도": {
+          "n": 3453,
+          "positive": 232,
+          "auc": 0.6316,
+          "auc_ci95": [
+            0.5921,
+            0.6712
+          ],
+          "top10_hit_rate": 0.1308,
+          "top10_vs_base": 1.95,
+          "distinct_scores": 51
+        },
+        "region/광주광역시": {
+          "n": 1059,
+          "positive": 75,
+          "auc": 0.6706,
+          "auc_ci95": [
+            0.6016,
+            0.7395
+          ],
+          "top10_hit_rate": 0.1473,
+          "top10_vs_base": 2.08,
+          "distinct_scores": 44
+        },
+        "region/대구광역시": {
+          "n": 1744,
+          "positive": 134,
+          "auc": 0.603,
+          "auc_ci95": [
+            0.5506,
+            0.6554
+          ],
+          "top10_hit_rate": 0.1711,
+          "top10_vs_base": 2.23,
+          "distinct_scores": 51
+        },
+        "region/대전광역시": {
+          "n": 1078,
+          "positive": 68,
+          "auc": 0.6074,
+          "auc_ci95": [
+            0.5342,
+            0.6805
+          ],
+          "top10_hit_rate": 0.1302,
+          "top10_vs_base": 2.06,
+          "distinct_scores": 45
+        },
+        "region/부산광역시": {
+          "n": 3091,
+          "positive": 153,
+          "auc": 0.6501,
+          "auc_ci95": [
+            0.6019,
+            0.6984
+          ],
+          "top10_hit_rate": 0.1043,
+          "top10_vs_base": 2.11,
+          "distinct_scores": 51
+        },
+        "region/서울특별시": {
+          "n": 8542,
+          "positive": 408,
+          "auc": 0.6047,
+          "auc_ci95": [
+            0.575,
+            0.6343
+          ],
+          "top10_hit_rate": 0.0868,
+          "top10_vs_base": 1.82,
+          "distinct_scores": 49
+        },
+        "region/울산광역시": {
+          "n": 926,
+          "positive": 63,
+          "auc": 0.5898,
+          "auc_ci95": [
+            0.5137,
+            0.6659
+          ],
+          "top10_hit_rate": 0.1452,
+          "top10_vs_base": 2.13,
+          "distinct_scores": 49
+        },
+        "region/인천광역시": {
+          "n": 1853,
+          "positive": 149,
+          "auc": 0.6031,
+          "auc_ci95": [
+            0.5534,
+            0.6529
+          ],
+          "top10_hit_rate": 0.1693,
+          "top10_vs_base": 2.1,
+          "distinct_scores": 49
+        },
+        "region/전라남도": {
+          "n": 2273,
+          "positive": 110,
+          "auc": 0.6324,
+          "auc_ci95": [
+            0.5753,
+            0.6894
+          ],
+          "top10_hit_rate": 0.1076,
+          "top10_vs_base": 2.22,
+          "distinct_scores": 51
+        },
+        "region/전북특별자치도": {
+          "n": 2316,
+          "positive": 99,
+          "auc": 0.6397,
+          "auc_ci95": [
+            0.5798,
+            0.6997
+          ],
+          "top10_hit_rate": 0.1076,
+          "top10_vs_base": 2.52,
+          "distinct_scores": 51
+        },
+        "region/제주특별자치도": {
+          "n": 717,
+          "positive": 42,
+          "auc": 0.6178,
+          "auc_ci95": [
+            0.525,
+            0.7107
+          ],
+          "top10_hit_rate": 0.1604,
+          "top10_vs_base": 2.74,
+          "distinct_scores": 48
+        },
+        "region/충청남도": {
+          "n": 2772,
+          "positive": 105,
+          "auc": 0.6882,
+          "auc_ci95": [
+            0.631,
+            0.7454
+          ],
+          "top10_hit_rate": 0.0943,
+          "top10_vs_base": 2.49,
+          "distinct_scores": 51
+        },
+        "region/충청북도": {
+          "n": 1710,
+          "positive": 121,
+          "auc": 0.6868,
+          "auc_ci95": [
+            0.6329,
+            0.7407
+          ],
+          "top10_hit_rate": 0.1731,
+          "top10_vs_base": 2.45,
+          "distinct_scores": 51
+        },
+        "usage/공동주택": {
+          "n": 9921,
+          "positive": 709,
+          "auc": 0.583,
+          "auc_ci95": [
+            0.5603,
+            0.6057
+          ],
+          "top10_hit_rate": 0.1256,
+          "top10_vs_base": 1.76,
+          "distinct_scores": 22
+        },
+        "usage/공장시설": {
+          "n": 4093,
+          "positive": 250,
+          "auc": 0.5513,
+          "auc_ci95": [
+            0.5135,
+            0.5891
+          ],
+          "top10_hit_rate": 0.0649,
+          "top10_vs_base": 1.06,
+          "distinct_scores": 17
+        },
+        "usage/기타건축물": {
+          "n": 3506,
+          "positive": 115,
+          "auc": 0.514,
+          "auc_ci95": [
+            0.4599,
+            0.5681
+          ],
+          "top10_hit_rate": 0.0342,
+          "top10_vs_base": 1.04,
+          "distinct_scores": 14
+        },
+        "usage/기타주택": {
+          "n": 891,
+          "positive": 65,
+          "auc": 0.5269,
+          "auc_ci95": [
+            0.453,
+            0.6008
+          ],
+          "top10_hit_rate": 0.0872,
+          "top10_vs_base": 1.2,
+          "distinct_scores": 21
+        },
+        "usage/단독주택": {
+          "n": 10214,
+          "positive": 877,
+          "auc": 0.5794,
+          "auc_ci95": [
+            0.5588,
+            0.5999
+          ],
+          "top10_hit_rate": 0.1414,
+          "top10_vs_base": 1.65,
+          "distinct_scores": 21
+        },
+        "usage/동식물시설": {
+          "n": 1774,
+          "positive": 52,
+          "auc": 0.5838,
+          "auc_ci95": [
+            0.5015,
+            0.6662
+          ],
+          "top10_hit_rate": 0.035,
+          "top10_vs_base": 1.19,
+          "distinct_scores": 13
+        },
+        "usage/숙박시설": {
+          "n": 748,
+          "positive": 89,
+          "auc": 0.545,
+          "auc_ci95": [
+            0.4799,
+            0.6101
+          ],
+          "top10_hit_rate": 0.1343,
+          "top10_vs_base": 1.13,
+          "distinct_scores": 10
+        },
+        "usage/위생시설": {
+          "n": 342,
+          "positive": 17,
+          "auc": 0.5538,
+          "auc_ci95": [
+            0.4093,
+            0.6982
+          ],
+          "top10_hit_rate": 0.0485,
+          "top10_vs_base": 0.98,
+          "distinct_scores": 10
+        },
+        "usage/음식점": {
+          "n": 5036,
+          "positive": 185,
+          "auc": 0.5711,
+          "auc_ci95": [
+            0.5275,
+            0.6148
+          ],
+          "top10_hit_rate": 0.0469,
+          "top10_vs_base": 1.28,
+          "distinct_scores": 14
+        },
+        "usage/의료시설": {
+          "n": 331,
+          "positive": 13,
+          "auc": 0.5104,
+          "auc_ci95": [
+            0.3491,
+            0.6717
+          ],
+          "top10_hit_rate": 0.0415,
+          "top10_vs_base": 1.06,
+          "distinct_scores": 6
+        },
+        "usage/일반업무": {
+          "n": 2199,
+          "positive": 72,
+          "auc": 0.5118,
+          "auc_ci95": [
+            0.4436,
+            0.5801
+          ],
+          "top10_hit_rate": 0.037,
+          "top10_vs_base": 1.13,
+          "distinct_scores": 13
+        },
+        "usage/일상서비스": {
+          "n": 1607,
+          "positive": 62,
+          "auc": 0.5411,
+          "auc_ci95": [
+            0.4663,
+            0.616
+          ],
+          "top10_hit_rate": 0.0443,
+          "top10_vs_base": 1.15,
+          "distinct_scores": 14
+        },
+        "usage/자동차시설": {
+          "n": 462,
+          "positive": 24,
+          "auc": 0.5323,
+          "auc_ci95": [
+            0.4116,
+            0.6531
+          ],
+          "top10_hit_rate": 0.0585,
+          "top10_vs_base": 1.13,
+          "distinct_scores": 13
+        },
+        "usage/작업장": {
+          "n": 572,
+          "positive": 40,
+          "auc": 0.517,
+          "auc_ci95": [
+            0.4234,
+            0.6107
+          ],
+          "top10_hit_rate": 0.0619,
+          "top10_vs_base": 0.88,
+          "distinct_scores": 14
+        },
+        "usage/종교시설": {
+          "n": 352,
+          "positive": 16,
+          "auc": 0.5095,
+          "auc_ci95": [
+            0.3637,
+            0.6553
+          ],
+          "top10_hit_rate": 0.0458,
+          "top10_vs_base": 1.01,
+          "distinct_scores": 14
+        },
+        "usage/창고시설": {
+          "n": 2579,
+          "positive": 89,
+          "auc": 0.5883,
+          "auc_ci95": [
+            0.5252,
+            0.6514
+          ],
+          "top10_hit_rate": 0.0496,
+          "top10_vs_base": 1.44,
+          "distinct_scores": 12
+        },
+        "usage/판매시설": {
+          "n": 1939,
+          "positive": 60,
+          "auc": 0.4921,
+          "auc_ci95": [
+            0.4182,
+            0.5659
+          ],
+          "top10_hit_rate": 0.0301,
+          "top10_vs_base": 0.97,
+          "distinct_scores": 11
+        },
+        "usage/학교": {
+          "n": 353,
+          "positive": 21,
+          "auc": 0.5543,
+          "auc_ci95": [
+            0.4237,
+            0.6848
+          ],
+          "top10_hit_rate": 0.0693,
+          "top10_vs_base": 1.16,
+          "distinct_scores": 9
+        },
+        "year/2024": {
+          "n": 24411,
+          "positive": 1397,
+          "auc": 0.6199,
+          "auc_ci95": [
+            0.6038,
+            0.636
+          ],
+          "top10_hit_rate": 0.1043,
+          "top10_vs_base": 1.82,
+          "distinct_scores": 51
+        },
+        "year/2025": {
+          "n": 24454,
+          "positive": 1428,
+          "auc": 0.6347,
+          "auc_ci95": [
+            0.6188,
+            0.6506
+          ],
+          "top10_hit_rate": 0.1267,
+          "top10_vs_base": 2.17,
+          "distinct_scores": 51
+        }
+      },
+      "methods": {
+        "pcy_target_only": {
+          "label": "PCY 점수 (이 피해 종류의 향상도만)",
+          "auc": 0.6009,
+          "auc_ci95": [
+            0.5895,
+            0.6122
+          ],
+          "top10_hit_rate": 0.1063,
+          "top10_vs_base": 1.84,
+          "distinct_scores": 22
+        },
+        "pcy_plus_weather": {
+          "label": "PCY 점수 + 기상 보정",
+          "auc": 0.6034,
+          "auc_ci95": [
+            0.5921,
+            0.6148
+          ],
+          "top10_hit_rate": 0.1078,
+          "top10_vs_base": 1.86,
+          "distinct_scores": 50
+        },
+        "mix_current": {
+          "label": "PCY 60 : 구조 40",
+          "auc": 0.5939,
+          "auc_ci95": [
+            0.5826,
+            0.6052
+          ],
+          "top10_hit_rate": 0.0758,
+          "top10_vs_base": 1.31,
+          "distinct_scores": 55
+        },
+        "mix_tuned": {
+          "label": "PCY 90 : 구조 10 (2023으로 고른 비율)",
+          "auc": 0.6045,
+          "auc_ci95": [
+            0.5931,
+            0.6158
+          ],
+          "top10_hit_rate": 0.1042,
+          "top10_vs_base": 1.8,
+          "distinct_scores": 68
+        },
+        "baseline_struct": {
+          "label": "단순 기준: 구조 가연성 점수만",
+          "auc": 0.5053,
+          "auc_ci95": [
+            0.4943,
+            0.5163
+          ],
+          "top10_hit_rate": 0.0592,
+          "top10_vs_base": 1.02,
+          "distinct_scores": 5
+        },
+        "baseline_night": {
+          "label": "단순 기준: 심야(00-06) 화재냐",
+          "auc": 0.5234,
+          "auc_ci95": [
+            0.5123,
+            0.5345
+          ],
+          "top10_hit_rate": 0.0747,
+          "top10_vs_base": 1.29,
+          "distinct_scores": 2
+        },
+        "baseline_single_item": {
+          "label": "단순 기준: 단일 품목 최고 향상도 (쌍 없이)",
+          "auc": 0.5895,
+          "auc_ci95": [
+            0.5782,
+            0.6008
+          ],
+          "top10_hit_rate": 0.0859,
+          "top10_vs_base": 1.49,
+          "distinct_scores": 19
+        },
+        "tree": {
+          "label": "결정 트리 (깊이 6, 연면적 포함)",
+          "auc": 0.6274,
+          "auc_ci95": [
+            0.6161,
+            0.6387
+          ],
+          "top10_hit_rate": 0.1155,
+          "top10_vs_base": 2.0,
+          "distinct_scores": 51
+        },
+        "display": {
+          "label": "인명 표시 점수 (3배에서 상한)",
+          "auc": 0.6273,
+          "auc_ci95": [
+            0.616,
+            0.6387
+          ],
+          "top10_hit_rate": 0.1155,
+          "top10_vs_base": 2.0,
+          "distinct_scores": 37
+        }
+      }
+    }
+  },
+  "retention": {
+    "2024": {
+      "prop": {
+        "total": 120,
+        "maintained": 118,
+        "unobserved": 0
+      },
+      "cas": {
+        "total": 63,
+        "maintained": 55,
+        "unobserved": 0
+      }
+    },
+    "2025": {
+      "prop": {
+        "total": 120,
+        "maintained": 119,
+        "unobserved": 0
+      },
+      "cas": {
+        "total": 63,
+        "maintained": 59,
+        "unobserved": 0
+      }
+    },
+    "combined": {
+      "prop": {
+        "total": 120,
+        "maintained": 120,
+        "unobserved": 0
+      },
+      "cas": {
+        "total": 63,
+        "maintained": 59,
+        "unobserved": 0
+      }
+    }
+  }
+}

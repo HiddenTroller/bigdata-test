@@ -1,0 +1,280 @@
+{
+  "method": "시간 분할 검증: 2020-2023 화재로 규칙·트리를 만들고 2024-2025 건축물 화재에서 대형 피해를 맞히는지 측정",
+  "train_years": [
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "test_years": [
+    2024,
+    2025
+  ],
+  "n_train": 101220,
+  "n_test": 49673,
+  "p95_property_damage_krw_train": 35492,
+  "rule_count_train": 125,
+  "pcy_matched_share_test": 0.6816,
+  "weight_tuning": {
+    "train_years": [
+      2020,
+      2021,
+      2022
+    ],
+    "valid_years": [
+      2023
+    ],
+    "auc_by_pcy_weight": {
+      "0.0": 0.6748,
+      "0.1": 0.7084,
+      "0.2": 0.7107,
+      "0.3": 0.7164,
+      "0.4": 0.7223,
+      "0.5": 0.7247,
+      "0.6": 0.7317,
+      "0.7": 0.7348,
+      "0.8": 0.7371,
+      "0.9": 0.7388,
+      "1.0": 0.7361
+    },
+    "chosen_pcy_weight": 0.9
+  },
+  "not_validated": "지도 물리·공간 40점 중 노후도·20m 인접 밀집도·입점 화기 업소(30점)는 화재 기록에 값이 없어 검증하지 못함",
+  "metrics_note": "AUC 0.5는 무작위, 1.0은 완벽. 구간은 Hanley-McNeil 95%. 상위 10% 적중률은 점수 상위 10% 화재 중 실제 피해 비율",
+  "targets": {
+    "property": {
+      "name": "대형 재산피해",
+      "n_test_positive": 3793,
+      "base_rate_test": 0.0764,
+      "methods": {
+        "pcy_lift": {
+          "label": "지도 PCY 점수 (향상도 기준, 현재)",
+          "auc": 0.7319,
+          "auc_ci95": [
+            0.7225,
+            0.7412
+          ],
+          "top10_hit_rate": 0.2579,
+          "top10_vs_base": 3.38,
+          "distinct_scores": 34
+        },
+        "pcy_ratio": {
+          "label": "지도 PCY 점수 (비율 배수 기준, 12/18 main)",
+          "auc": 0.7319,
+          "auc_ci95": [
+            0.7225,
+            0.7412
+          ],
+          "top10_hit_rate": 0.2579,
+          "top10_vs_base": 3.38,
+          "distinct_scores": 36
+        },
+        "pcy_target_only": {
+          "label": "PCY 점수 (이 피해 종류의 향상도만)",
+          "auc": 0.7373,
+          "auc_ci95": [
+            0.728,
+            0.7466
+          ],
+          "top10_hit_rate": 0.2579,
+          "top10_vs_base": 3.38,
+          "distinct_scores": 30
+        },
+        "pcy_plus_weather": {
+          "label": "PCY 점수 + 기상 보정",
+          "auc": 0.7259,
+          "auc_ci95": [
+            0.7165,
+            0.7353
+          ],
+          "top10_hit_rate": 0.2388,
+          "top10_vs_base": 3.13,
+          "distinct_scores": 82
+        },
+        "mix_current": {
+          "label": "PCY 60 : 구조 40",
+          "auc": 0.7326,
+          "auc_ci95": [
+            0.7233,
+            0.742
+          ],
+          "top10_hit_rate": 0.2318,
+          "top10_vs_base": 3.04,
+          "distinct_scores": 108
+        },
+        "mix_tuned": {
+          "label": "PCY 90 : 구조 10 (2023으로 고른 비율)",
+          "auc": 0.7351,
+          "auc_ci95": [
+            0.7258,
+            0.7444
+          ],
+          "top10_hit_rate": 0.252,
+          "top10_vs_base": 3.3,
+          "distinct_scores": 108
+        },
+        "baseline_struct": {
+          "label": "단순 기준: 구조 가연성 점수만",
+          "auc": 0.673,
+          "auc_ci95": [
+            0.6633,
+            0.6828
+          ],
+          "top10_hit_rate": 0.1449,
+          "top10_vs_base": 1.9,
+          "distinct_scores": 5
+        },
+        "baseline_night": {
+          "label": "단순 기준: 심야(00-06) 화재냐",
+          "auc": 0.5446,
+          "auc_ci95": [
+            0.5349,
+            0.5544
+          ],
+          "top10_hit_rate": 0.1183,
+          "top10_vs_base": 1.55,
+          "distinct_scores": 2
+        },
+        "baseline_single_item": {
+          "label": "단순 기준: 단일 품목 최고 향상도 (쌍 없이)",
+          "auc": 0.7344,
+          "auc_ci95": [
+            0.7251,
+            0.7437
+          ],
+          "top10_hit_rate": 0.2276,
+          "top10_vs_base": 2.98,
+          "distinct_scores": 19
+        },
+        "tree": {
+          "label": "결정 트리 (깊이 4)",
+          "auc": 0.7351,
+          "auc_ci95": [
+            0.7258,
+            0.7444
+          ],
+          "top10_hit_rate": 0.2655,
+          "top10_vs_base": 3.48,
+          "distinct_scores": 16
+        }
+      }
+    },
+    "casualty": {
+      "name": "인명피해",
+      "n_test_positive": 2864,
+      "base_rate_test": 0.0577,
+      "methods": {
+        "pcy_lift": {
+          "label": "지도 PCY 점수 (향상도 기준, 현재)",
+          "auc": 0.5424,
+          "auc_ci95": [
+            0.5313,
+            0.5535
+          ],
+          "top10_hit_rate": 0.0557,
+          "top10_vs_base": 0.97,
+          "distinct_scores": 34
+        },
+        "pcy_ratio": {
+          "label": "지도 PCY 점수 (비율 배수 기준, 12/18 main)",
+          "auc": 0.543,
+          "auc_ci95": [
+            0.5319,
+            0.5541
+          ],
+          "top10_hit_rate": 0.0555,
+          "top10_vs_base": 0.96,
+          "distinct_scores": 36
+        },
+        "pcy_target_only": {
+          "label": "PCY 점수 (이 피해 종류의 향상도만)",
+          "auc": 0.6041,
+          "auc_ci95": [
+            0.5929,
+            0.6154
+          ],
+          "top10_hit_rate": 0.1073,
+          "top10_vs_base": 1.86,
+          "distinct_scores": 18
+        },
+        "pcy_plus_weather": {
+          "label": "PCY 점수 + 기상 보정",
+          "auc": 0.542,
+          "auc_ci95": [
+            0.5308,
+            0.5531
+          ],
+          "top10_hit_rate": 0.0573,
+          "top10_vs_base": 0.99,
+          "distinct_scores": 82
+        },
+        "mix_current": {
+          "label": "PCY 60 : 구조 40",
+          "auc": 0.5425,
+          "auc_ci95": [
+            0.5314,
+            0.5536
+          ],
+          "top10_hit_rate": 0.0575,
+          "top10_vs_base": 1.0,
+          "distinct_scores": 108
+        },
+        "mix_tuned": {
+          "label": "PCY 90 : 구조 10 (2023으로 고른 비율)",
+          "auc": 0.5422,
+          "auc_ci95": [
+            0.5311,
+            0.5534
+          ],
+          "top10_hit_rate": 0.0536,
+          "top10_vs_base": 0.93,
+          "distinct_scores": 108
+        },
+        "baseline_struct": {
+          "label": "단순 기준: 구조 가연성 점수만",
+          "auc": 0.5042,
+          "auc_ci95": [
+            0.4933,
+            0.5151
+          ],
+          "top10_hit_rate": 0.0593,
+          "top10_vs_base": 1.03,
+          "distinct_scores": 5
+        },
+        "baseline_night": {
+          "label": "단순 기준: 심야(00-06) 화재냐",
+          "auc": 0.5231,
+          "auc_ci95": [
+            0.512,
+            0.5341
+          ],
+          "top10_hit_rate": 0.0743,
+          "top10_vs_base": 1.29,
+          "distinct_scores": 2
+        },
+        "baseline_single_item": {
+          "label": "단순 기준: 단일 품목 최고 향상도 (쌍 없이)",
+          "auc": 0.5891,
+          "auc_ci95": [
+            0.5779,
+            0.6003
+          ],
+          "top10_hit_rate": 0.0859,
+          "top10_vs_base": 1.49,
+          "distinct_scores": 19
+        },
+        "tree": {
+          "label": "결정 트리 (깊이 6, 연면적 포함)",
+          "auc": 0.6257,
+          "auc_ci95": [
+            0.6145,
+            0.6369
+          ],
+          "top10_hit_rate": 0.1137,
+          "top10_vs_base": 1.97,
+          "distinct_scores": 50
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "all": {
+    "n": 230071,
+    "min_count": 2300,
+    "observed": 2814,
+    "frequent": 1267,
+    "apriori": {
+      "candidates": 3321,
+      "peak_bytes": 795480,
+      "seconds": 27.75
+    },
+    "pcy": {
+      "candidates": 1267,
+      "peak_bytes": 1091800,
+      "seconds": 56.527
+    }
+  },
+  "submission": {
+    "n": 150893,
+    "min_count": 1508,
+    "observed": 564,
+    "frequent": 390,
+    "apriori": {
+      "candidates": 666,
+      "peak_bytes": 182664,
+      "seconds": 7.832
+    },
+    "pcy": {
+      "candidates": 390,
+      "peak_bytes": 709480,
+      "seconds": 15.158
+    },
+    "steel_night": {
+      "heavy": 9878,
+      "pair": 3223,
+      "hits": 1061
+    }
+  },
+  "map": {
+    "n": 148337,
+    "min_count": 1484,
+    "observed": 494,
+    "frequent": 326,
+    "apriori": {
+      "candidates": 595,
+      "peak_bytes": 162984,
+      "seconds": 6.128
+    },
+    "pcy": {
+      "candidates": 326,
+      "peak_bytes": 679272,
+      "seconds": 11.715
+    },
+    "steel_night": {
+      "heavy": 9745,
+      "pair": 3218,
+      "hits": 1058
+    }
+  }
+}

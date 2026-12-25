@@ -1,0 +1,8 @@
+*.gz binary
+*.mp4 binary
+*.pdf binary
+*.py text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.css text eol=lf
