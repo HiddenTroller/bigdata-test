@@ -26,7 +26,7 @@ python server_lsh.py
 | [docs/보고서.md](docs/보고서.md) | 수정 전후 비교, 찾은 오류, 영상·PDF에서 바꿀 곳, 해결하지 못한 것 |
 | [docs/가중치_근거.md](docs/가중치_근거.md) | 점수의 가중치를 정한 방법, 없앤 배점, 공식 기준 대응표 |
 | [docs/성능_비교.md](docs/성능_비교.md) | A-Priori와 PCY, LSH, 예측 방법들의 성능 |
-| [docs/검증.md](docs/검증.md) | 자료 점검, 시간 분할 검증, 제출 실험 재현 |
+| [docs/검증.md](docs/검증.md) | 자료 점검, 시간 분할 검증, 해마다 다시 배우기, 무작위 대조, 제출 실험 재현 |
 | [docs/테스트_결과.md](docs/테스트_결과.md) | 자동화 테스트 결과 |
 | [docs/Team01-revised.pdf](docs/Team01-revised.pdf) | 화면의 분석 보고서를 인쇄한 것 |
 
@@ -64,7 +64,8 @@ python build_app.py                        # dist/FireRiskMap.exe를 만들고 �
 | --- | --- |
 | `scripts/fire_data.py` | 원자료 읽기, 건축물 화재의 정의, 조건 만들기. 모든 단계가 함께 씁니다 |
 | `scripts/mining.py` | A-Priori, PCY |
-| `scripts/mine_pcy_bonferroni_rules.py` | PCY → 본페로니 → `data/pcy_rules.json` |
+| `scripts/mine_pcy_bonferroni_rules.py`, `pair_groups.py` | PCY → 피셔·층화 검정과 본페로니 → `data/pcy_rules.json` |
+| `scripts/pair_checks.py` | 규칙 따져 보기: 피해를 섞은 자료, 조건을 맞춘 비교 |
 | `scripts/logistic.py`, `scoring.py`, `build_model.py` | 가중치 추정, 점수, 지도용 모형 |
 | `static/score.js` | 화면의 점수 계산 (파이썬과 같은 계산) |
 | `scripts/validate_scores.py`, `metrics.py`, `baselines.py`, `decision_tree.py` | 시간 분할 검증과 비교 방법 |
@@ -79,4 +80,4 @@ python build_app.py                        # dist/FireRiskMap.exe를 만들고 �
 
 소방청 화재현황 2020–2025년 · 브이월드와 건축HUB(국토교통부) · Open-Meteo · 행정구역 경계 통계청 2018년([설명](static/geo/README.md)) · Leaflet 1.9.4([고지](static/leaflet/LICENSE.txt))
 
-고치기 전 원본은 [minkipper/apriori-solar-fire-mining의 final](https://github.com/minkipper/apriori-solar-fire-mining/tree/339dd8506e3b79610dbc18d044ca71686f0e3599/final)입니다. `docs/submission/`에는 비교용으로 제출 당시 문서를 두었고, `docs/Team01-revised.mp4`는 이 폴더의 예전 판을 찍은 영상이라 지금 화면·숫자와 다릅니다.
+고치기 전 원본은 [minkipper/apriori-solar-fire-mining의 final](https://github.com/minkipper/apriori-solar-fire-mining/tree/339dd8506e3b79610dbc18d044ca71686f0e3599/final)입니다. 연속지적도로 대장을 잇는 방법, 해마다 다시 배우는 검증, 무작위 대조는 팀원 저장소 [seenos/fire-damage-analysis](https://github.com/seenos/fire-damage-analysis)에서 배웠고, `tests/jochiwon_codes.json`은 그 저장소의 조회 기록입니다. `docs/submission/`에는 비교용으로 제출 당시 문서를 두었고, `docs/Team01-revised.mp4`는 이 폴더의 예전 판을 찍은 영상이라 지금 화면·숫자와 다릅니다.
