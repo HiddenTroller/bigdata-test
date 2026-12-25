@@ -1,0 +1,232 @@
+{
+ "rows": 230071,
+ "building_fires": 148338,
+ "repeated_ids": 0,
+ "same_content_different_id": 1,
+ "same_content_across_split": 0,
+ "ids_in_train_and_test": 0,
+ "columns_used": [
+  "BLDG_GFA",
+  "BLDG_SRTRF_NM",
+  "BLDG_STRCTR_NM",
+  "FCLT_PLC_LCLSF_NM",
+  "FCLT_PLC_MCLSF_NM",
+  "FIRE_TYPE_NM",
+  "GRND_NOFL",
+  "HR_UNIT_HUM",
+  "HR_UNIT_WSPD_INFO",
+  "RCPT_DT",
+  "SPFPTG_NM"
+ ],
+ "after_fire_columns_used": [],
+ "after_fire_columns": {
+  "GRNDS_ARVL_DT": "현장 도착 시각",
+  "BGNN_POTFR_DT": "초진 시각",
+  "PRFECT_POTFR_DT": "완진 시각",
+  "FIRE_SUPESN_HR": "진압 시간",
+  "DSPT_REQ_HR": "출동 소요 시간",
+  "IGTN_DMNT_LCLSF_NM": "발화요인",
+  "IGTN_HTSRC_NM": "발화열원",
+  "FRST_IGOBJ_LCLSF_NM": "최초착화물",
+  "IGTN_ISTR_LCLSF_NM": "발화기기",
+  "CMBS_EXPOBJ_LCLSF_NM": "연소확대물",
+  "IGTN_FLR_NM": "발화층",
+  "SO_AREA": "소실면적",
+  "PRPT_DAM_AMT": "재산피해",
+  "DTH_CNT": "사망",
+  "INJPSN_CNT": "부상"
+ },
+ "by_year": [
+  {
+   "year": 2020,
+   "fires": 24929,
+   "own_limit_prop": 43649.0,
+   "own_limit_burn": 72.0,
+   "prop": 0.0421,
+   "cas": 0.0507,
+   "burn": 0.0525
+  },
+  {
+   "year": 2021,
+   "fires": 23997,
+   "own_limit_prop": 47477.0,
+   "own_limit_burn": 80.0,
+   "prop": 0.0468,
+   "cas": 0.0533,
+   "burn": 0.0554
+  },
+  {
+   "year": 2022,
+   "fires": 25439,
+   "own_limit_prop": 53384.0,
+   "own_limit_burn": 73.0,
+   "prop": 0.0511,
+   "cas": 0.0578,
+   "burn": 0.0528
+  },
+  {
+   "year": 2023,
+   "fires": 25108,
+   "own_limit_prop": 52730.0,
+   "own_limit_burn": 70.0,
+   "prop": 0.0507,
+   "cas": 0.0546,
+   "burn": 0.0505
+  },
+  {
+   "year": 2024,
+   "fires": 24411,
+   "own_limit_prop": 55509.0,
+   "own_limit_burn": 66.0,
+   "prop": 0.0531,
+   "cas": 0.0572,
+   "burn": 0.0489
+  },
+  {
+   "year": 2025,
+   "fires": 24454,
+   "own_limit_prop": 59594.0,
+   "own_limit_burn": 65.0,
+   "prop": 0.0563,
+   "cas": 0.0584,
+   "burn": 0.0481
+  }
+ ],
+ "missing": {
+  "용도": {
+   "share": 0.0711,
+   "prop": 0.0159,
+   "cas": 0.0273,
+   "burn": 0.0165
+  },
+  "구조": {
+   "share": 0.082,
+   "prop": 0.046,
+   "cas": 0.0373,
+   "burn": 0.0314
+  },
+  "지붕": {
+   "share": 0.136,
+   "prop": 0.0692,
+   "cas": 0.0468,
+   "burn": 0.0495
+  },
+  "층수": {
+   "share": 0.0036,
+   "prop": 0.0304,
+   "cas": 0.0266,
+   "burn": 0.0436
+  },
+  "연면적": {
+   "share": 0.0111,
+   "prop": 0.025,
+   "cas": 0.036,
+   "burn": 0.0225
+  },
+  "습도": {
+   "share": 0.0451,
+   "prop": 0.0277,
+   "cas": 0.0471,
+   "burn": 0.0399
+  }
+ },
+ "weather": {
+  "humidity_over_100": 37,
+  "humidity_zero_or_less": 6649,
+  "wind_values": {
+   "0~4 m/s": 131638,
+   "NONE": 8039,
+   "5~8 m/s": 7453,
+   "9~12 m/s": 818,
+   "13~17 m/s": 277,
+   "18 m/s 이상": 113
+  }
+ },
+ "recording_by_sido": {
+  "강원특별자치도": {
+   "fires": 6564,
+   "zero_burnt_area": 0.656,
+   "damage_per_m2_thousand_krw": 130.0
+  },
+  "경기도": {
+   "fires": 33888,
+   "zero_burnt_area": 0.587,
+   "damage_per_m2_thousand_krw": 132.8
+  },
+  "경상남도": {
+   "fires": 11417,
+   "zero_burnt_area": 0.685,
+   "damage_per_m2_thousand_krw": 119.1
+  },
+  "경상북도": {
+   "fires": 10156,
+   "zero_burnt_area": 0.707,
+   "damage_per_m2_thousand_krw": 99.4
+  },
+  "광주광역시": {
+   "fires": 3272,
+   "zero_burnt_area": 0.359,
+   "damage_per_m2_thousand_krw": 95.9
+  },
+  "대구광역시": {
+   "fires": 5320,
+   "zero_burnt_area": 0.575,
+   "damage_per_m2_thousand_krw": 124.3
+  },
+  "대전광역시": {
+   "fires": 3508,
+   "zero_burnt_area": 0.471,
+   "damage_per_m2_thousand_krw": 137.3
+  },
+  "부산광역시": {
+   "fires": 9643,
+   "zero_burnt_area": 0.68,
+   "damage_per_m2_thousand_krw": 89.3
+  },
+  "서울특별시": {
+   "fires": 24721,
+   "zero_burnt_area": 0.633,
+   "damage_per_m2_thousand_krw": 171.7
+  },
+  "세종특별자치시": {
+   "fires": 840,
+   "zero_burnt_area": 0.605,
+   "damage_per_m2_thousand_krw": 110.5
+  },
+  "울산광역시": {
+   "fires": 2770,
+   "zero_burnt_area": 0.668,
+   "damage_per_m2_thousand_krw": 132.1
+  },
+  "인천광역시": {
+   "fires": 5678,
+   "zero_burnt_area": 0.459,
+   "damage_per_m2_thousand_krw": 120.9
+  },
+  "전라남도": {
+   "fires": 7564,
+   "zero_burnt_area": 0.699,
+   "damage_per_m2_thousand_krw": 117.3
+  },
+  "전북특별자치도": {
+   "fires": 7188,
+   "zero_burnt_area": 0.666,
+   "damage_per_m2_thousand_krw": 80.8
+  },
+  "제주특별자치도": {
+   "fires": 2131,
+   "zero_burnt_area": 0.604,
+   "damage_per_m2_thousand_krw": 127.5
+  },
+  "충청남도": {
+   "fires": 8280,
+   "zero_burnt_area": 0.652,
+   "damage_per_m2_thousand_krw": 105.1
+  },
+  "충청북도": {
+   "fires": 5397,
+   "zero_burnt_area": 0.714,
+   "damage_per_m2_thousand_krw": 111.9
+  }
+ }
+}

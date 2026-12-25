@@ -1,0 +1,162 @@
+"""평가 지표. 점수가 같은 화재는 한 묶음으로 다뤄서, 자료가 놓인 순서에 따라 값이 달라지지 않게 한다."""
+
+from __future__ import annotations
+
+import math
+from bisect import bisect_left, bisect_right
+from collections import Counter
+from collections.abc import Hashable, Sequence
+from typing import Any
+
+Group = tuple[float, int, int]  # (점수, 피해 수, 비피해 수). 점수 내림차순
+
+
+def groups(scores: Sequence[float], labels: Sequence[bool]) -> list[Group]:
+    pos: Counter[float] = Counter()
+    neg: Counter[float] = Counter()
+    for (s, y), n in Counter(zip(scores, labels)).items():
+        (pos if y else neg)[s] += n
+    return [(s, pos[s], neg[s]) for s in sorted(pos.keys() | neg.keys(), reverse=True)]
+
+
+def roc_auc(gs: Sequence[Group]) -> float:
+    n_pos, n_neg = sum(g[1] for g in gs), sum(g[2] for g in gs)
+    wins, seen = 0.0, 0
+    for _, p, q in gs:
+        wins += p * (n_neg - seen - q) + 0.5 * p * q
+        seen += q
+    return wins / (n_pos * n_neg)
+
+
+def pr_auc(gs: Sequence[Group]) -> float:
+    n_pos = sum(g[1] for g in gs)
+    tp = seen = 0
+    area = 0.0
+    for _, p, q in gs:
+        tp += p
+        seen += p + q
+        area += (p / n_pos) * (tp / seen)
+    return area
+
+
+def top_rate(gs: Sequence[Group], share: float = 0.10) -> float:
+    """점수 상위 share 화재 중 실제 피해 비율. 경계에 걸친 동점 묶음은 필요한 만큼만 비례로 센다."""
+    want = share * sum(g[1] + g[2] for g in gs)
+    taken = hits = 0.0
+    for _, p, q in gs:
+        use = min(p + q, want - taken)
+        hits += p * use / (p + q)
+        taken += use
+        if taken >= want:
+            break
+    return hits / want
+
+
+def rank_summary(scores: Sequence[float], labels: Sequence[bool]) -> dict[str, Any]:
+    gs = groups(scores, labels)
+    base = sum(labels) / len(labels)
+    top = top_rate(gs)
+    return {
+        "auc": round(roc_auc(gs), 4),
+        "pr_auc": round(pr_auc(gs), 4),
+        "top10_rate": round(top, 4),
+        "top10_vs_base": round(top / base, 2),
+        "distinct_scores": len(gs),
+    }
+
+
+def probability_summary(probs: Sequence[float], labels: Sequence[bool], bins: int = 10) -> dict[str, Any]:
+    """예측 확률이 실제 비율과 맞는지. Brier = 평균 제곱 오차이므로 RMSE는 그 제곱근이다."""
+    n = len(labels)
+    base = sum(labels) / n
+    brier = math.fsum((p - y) ** 2 for p, y in zip(probs, labels)) / n
+    reference = base * (1 - base)  # 모든 화재에 평균 비율을 적어 낸 경우
+    order = sorted(range(n), key=probs.__getitem__)
+    curve, gap = [], 0.0
+    for b in range(bins):
+        part = order[b * n // bins : (b + 1) * n // bins]
+        predicted = math.fsum(probs[i] for i in part) / len(part)
+        observed = sum(labels[i] for i in part) / len(part)
+        curve.append({"predicted": round(predicted, 4), "observed": round(observed, 4), "n": len(part)})
+        gap += len(part) / n * abs(predicted - observed)
+    return {
+        "brier": round(brier, 5),
+        "brier_skill": round(1 - brier / reference, 4),
+        "rmse": round(math.sqrt(brier), 4),
+        "mae": round(math.fsum(abs(p - y) for p, y in zip(probs, labels)) / n, 4),
+        "calibration_error": round(gap, 4),
+        "mean_predicted": round(math.fsum(probs) / n, 4),
+        "observed": round(base, 4),
+        "curve": curve,
+    }
+
+
+def midranks(values: Sequence[float]) -> list[float]:
+    ordered = sorted(values)
+    where = {v: (bisect_left(ordered, v) + bisect_right(ordered, v)) / 2 for v in set(values)}
+    return [where[v] for v in values]
+
+
+def spearman(a: Sequence[float], b: Sequence[float]) -> float:
+    ra, rb = midranks(a), midranks(b)
+    m = len(a) / 2
+    num = math.fsum((x - m) * (y - m) for x, y in zip(ra, rb))
+    return num / math.sqrt(math.fsum((x - m) ** 2 for x in ra) * math.fsum((y - m) ** 2 for y in rb))
+
+
+def wilson(hits: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """비율의 95% 구간."""
+    p, d = hits / n, 1 + z * z / n
+    mid, half = (p + z * z / (2 * n)) / d, z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return mid - half, mid + half
+
+
+def _placements(scores: Sequence[float], labels: Sequence[bool]) -> tuple[float, list[float]]:
+    """(AUC, 화재마다의 자리값). 피해 화재는 '이보다 점수가 낮은 비피해 화재의 비율', 비피해 화재는 '이보다 높은 피해 화재의 비율'."""
+    pos = sorted(s for s, y in zip(scores, labels) if y)
+    neg = sorted(s for s, y in zip(scores, labels) if not y)
+    m, n = len(pos), len(neg)
+    memo = {s: ((bisect_left(neg, s) + bisect_right(neg, s)) / 2 / n, 1 - (bisect_left(pos, s) + bisect_right(pos, s)) / 2 / m) for s in set(scores)}
+    values = [memo[s][0 if y else 1] for s, y in zip(scores, labels)]
+    return math.fsum(v for v, y in zip(values, labels) if y) / m, values
+
+
+def _top_weights(scores: Sequence[float], share: float) -> list[float]:
+    """점수 상위 share에 드는 정도(0~1). 경계의 동점 묶음은 필요한 만큼 나눠 갖는다."""
+    want, taken, weight = share * len(scores), 0.0, {}
+    for s, n in sorted(Counter(scores).items(), reverse=True):
+        weight[s] = max(0.0, min(1.0, (want - taken) / n))
+        taken += n
+    return [weight[s] for s in scores]
+
+
+def compare(a: Sequence[float], b: Sequence[float], labels: Sequence[bool], clusters: Sequence[Hashable] | None = None) -> dict[str, Any]:
+    """a의 AUC와 (a − b) 차이의 95% 구간. 같은 화재에 매긴 두 점수라서 짝지어 비교한다.
+
+    AUC는 DeLong(1988) 방법이고, clusters를 주면 같은 묶음(시군구)의 화재끼리 닮은 만큼 넓히는 Obuchowski(1997) 방법이다.
+    상위 10% 적중률은 경계를 고정하고 같은 방식으로 분산을 구한다.
+    """
+    m = sum(labels)
+    n = len(labels) - m
+    units = clusters or range(len(labels))
+
+    def interval(estimate: float, influence: Sequence[float]) -> dict[str, Any]:
+        sums: dict[Hashable, float] = {}
+        for u, v in zip(units, influence):
+            sums[u] = sums.get(u, 0.0) + v
+        k = len(sums)
+        half = 1.96 * math.sqrt(k / (k - 1) * math.fsum(v * v for v in sums.values()))
+        return {"value": round(estimate, 4), "ci95": [round(estimate - half, 4), round(estimate + half, 4)]}
+
+    auc_a, va = _placements(a, labels)
+    auc_b, vb = _placements(b, labels)
+    part_a = [(v - auc_a) / (m if y else n) for v, y in zip(va, labels)]
+    part_b = [(v - auc_b) / (m if y else n) for v, y in zip(vb, labels)]
+    size = 0.10 * len(labels)
+    gap = [(x - z) * y / size for x, z, y in zip(_top_weights(a, 0.10), _top_weights(b, 0.10), labels)]
+    mean = math.fsum(gap) / len(gap)
+    return {
+        "auc": interval(auc_a, part_a),
+        "auc_diff": interval(auc_a - auc_b, [x - z for x, z in zip(part_a, part_b)]),
+        "top10_diff": interval(math.fsum(gap), [g - mean for g in gap]),
+    }

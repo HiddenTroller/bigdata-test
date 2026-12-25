@@ -1,0 +1,289 @@
+{
+ "train_years": [
+  2020,
+  2021,
+  2022,
+  2023
+ ],
+ "test_years": [
+  2024,
+  2025
+ ],
+ "n_test": 48865,
+ "versions": {
+  "main": {
+   "label": "팀 원본 (minkipper main 339dd85)",
+   "limit": 35492.0,
+   "rules": 125
+  },
+  "chatgpt": {
+   "label": "ChatGPT 수정본 (58af05e)",
+   "limit": 35492.0,
+   "rules": 183
+  },
+  "claude": {
+   "label": "claude 폴더 (a6963bc)",
+   "limit": 48638.0,
+   "rules": 186
+  },
+  "now": {
+   "label": "지금 판",
+   "limit": 48638.0,
+   "rules": 287
+  }
+ },
+ "questions": {
+  "prop_now": {
+   "target": "prop",
+   "label": "재산피해 48,638천원 이상 (건축물 화재의 상위 5%, 지금 기준)",
+   "hits": 2828,
+   "base_rate": 0.0579,
+   "rows": {
+    "main": {
+     "auc": 0.7491,
+     "pr_auc": 0.1662,
+     "top10_rate": 0.1979,
+     "top10_vs_base": 3.42,
+     "distinct_scores": 91,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0531,
+       "ci95": [
+        0.0453,
+        0.0609
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0591,
+       "ci95": [
+        0.0483,
+        0.0699
+       ]
+      }
+     }
+    },
+    "chatgpt": {
+     "auc": 0.7592,
+     "pr_auc": 0.1736,
+     "top10_rate": 0.2101,
+     "top10_vs_base": 3.63,
+     "distinct_scores": 54,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.043,
+       "ci95": [
+        0.0364,
+        0.0496
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0469,
+       "ci95": [
+        0.0382,
+        0.0557
+       ]
+      }
+     }
+    },
+    "claude": {
+     "auc": 0.7607,
+     "pr_auc": 0.1791,
+     "top10_rate": 0.2142,
+     "top10_vs_base": 3.7,
+     "distinct_scores": 51,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0414,
+       "ci95": [
+        0.0348,
+        0.0481
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0429,
+       "ci95": [
+        0.034,
+        0.0518
+       ]
+      }
+     }
+    },
+    "now": {
+     "auc": 0.8022,
+     "pr_auc": 0.2543,
+     "top10_rate": 0.257,
+     "top10_vs_base": 4.44,
+     "distinct_scores": 15633
+    }
+   }
+  },
+  "prop_old": {
+   "target": "prop",
+   "label": "재산피해 35,492천원 이상 (전체 화재의 상위 5%, 예전 기준)",
+   "hits": 3743,
+   "base_rate": 0.0766,
+   "rows": {
+    "main": {
+     "auc": 0.7327,
+     "pr_auc": 0.1984,
+     "top10_rate": 0.2404,
+     "top10_vs_base": 3.14,
+     "distinct_scores": 91,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0412,
+       "ci95": [
+        0.034,
+        0.0485
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0567,
+       "ci95": [
+        0.0447,
+        0.0688
+       ]
+      }
+     }
+    },
+    "chatgpt": {
+     "auc": 0.7393,
+     "pr_auc": 0.2022,
+     "top10_rate": 0.2504,
+     "top10_vs_base": 3.27,
+     "distinct_scores": 54,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0346,
+       "ci95": [
+        0.0284,
+        0.0408
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0468,
+       "ci95": [
+        0.0371,
+        0.0565
+       ]
+      }
+     }
+    },
+    "claude": {
+     "auc": 0.7398,
+     "pr_auc": 0.2062,
+     "top10_rate": 0.2555,
+     "top10_vs_base": 3.34,
+     "distinct_scores": 51,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0342,
+       "ci95": [
+        0.0279,
+        0.0405
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0416,
+       "ci95": [
+        0.0317,
+        0.0515
+       ]
+      }
+     }
+    },
+    "now": {
+     "auc": 0.774,
+     "pr_auc": 0.2741,
+     "top10_rate": 0.2971,
+     "top10_vs_base": 3.88,
+     "distinct_scores": 15633
+    }
+   }
+  },
+  "cas": {
+   "target": "cas",
+   "label": "사상자 1명 이상",
+   "hits": 2825,
+   "base_rate": 0.0578,
+   "rows": {
+    "main": {
+     "auc": 0.6262,
+     "pr_auc": 0.0917,
+     "top10_rate": 0.1142,
+     "top10_vs_base": 1.98,
+     "distinct_scores": 50,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0091,
+       "ci95": [
+        0.0035,
+        0.0147
+       ]
+      },
+      "top10_diff": {
+       "value": 0.001,
+       "ci95": [
+        -0.006,
+        0.008
+       ]
+      }
+     }
+    },
+    "chatgpt": {
+     "auc": 0.6274,
+     "pr_auc": 0.0918,
+     "top10_rate": 0.1155,
+     "top10_vs_base": 2.0,
+     "distinct_scores": 51,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.008,
+       "ci95": [
+        0.0025,
+        0.0134
+       ]
+      },
+      "top10_diff": {
+       "value": -0.0003,
+       "ci95": [
+        -0.0066,
+        0.0061
+       ]
+      }
+     }
+    },
+    "claude": {
+     "auc": 0.6247,
+     "pr_auc": 0.0889,
+     "top10_rate": 0.112,
+     "top10_vs_base": 1.94,
+     "distinct_scores": 45,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0106,
+       "ci95": [
+        0.0058,
+        0.0155
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0032,
+       "ci95": [
+        -0.0034,
+        0.0098
+       ]
+      }
+     }
+    },
+    "now": {
+     "auc": 0.6354,
+     "pr_auc": 0.0956,
+     "top10_rate": 0.1152,
+     "top10_vs_base": 1.99,
+     "distinct_scores": 15054
+    }
+   }
+  }
+ }
+}

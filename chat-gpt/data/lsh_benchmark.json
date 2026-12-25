@@ -1,823 +1,164 @@
 {
-  "n": 148337,
-  "patterns": 10531,
-  "build_sec": 9.944,
-  "first_query_ms": 9.29,
-  "median_ms": 6.719,
-  "exact_median_ms": 21.928,
-  "reduction": 73.94,
-  "recall": 0.9067,
-  "returned_mae": 0.04613,
-  "fallbacks": 4,
-  "queries": [
-    {
-      "query": {
-        "static_basket": [
-          "장소중:공동주택",
-          "구조(기둥벽):철근콘크리트조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "서울특별시 강남구",
-        "usage": "공동주택",
-        "scope": "major",
-        "prefer_casualty": false
-      },
-      "approx": [
-        122076,
-        146130,
-        147888
-      ],
-      "exact": [
-        122076,
-        146130,
-        147888
-      ],
-      "recall": 1.0,
-      "reduction": 78.74,
-      "fallback": false,
-      "ms": 6.719,
-      "exact_ms": 25.341
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:공동주택",
-          "구조(기둥벽):철근콘크리트조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "서울특별시 강남구",
-        "usage": "공동주택",
-        "scope": "major",
-        "prefer_casualty": true
-      },
-      "approx": [
-        79510,
-        123112,
-        146266
-      ],
-      "exact": [
-        79510,
-        123112,
-        146266
-      ],
-      "recall": 1.0,
-      "reduction": 78.74,
-      "fallback": false,
-      "ms": 5.845,
-      "exact_ms": 20.658
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:공동주택",
-          "구조(기둥벽):철근콘크리트조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "서울특별시 강남구",
-        "usage": "공동주택",
-        "scope": "all",
-        "prefer_casualty": false
-      },
-      "approx": [
-        27343,
-        51760,
-        94124
-      ],
-      "exact": [
-        27343,
-        51760,
-        94124
-      ],
-      "recall": 1.0,
-      "reduction": 78.74,
-      "fallback": false,
-      "ms": 6.771,
-      "exact_ms": 21.025
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:공동주택",
-          "구조(기둥벽):철근콘크리트조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "서울특별시 강남구",
-        "usage": "공동주택",
-        "scope": "quick",
-        "prefer_casualty": false
-      },
-      "approx": [
-        51760,
-        53321,
-        76054
-      ],
-      "exact": [
-        51760,
-        53321,
-        76054
-      ],
-      "recall": 1.0,
-      "reduction": 78.74,
-      "fallback": false,
-      "ms": 6.637,
-      "exact_ms": 20.19
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:공장시설",
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "충청남도 천안시",
-        "usage": "창고/공장시설",
-        "scope": "major",
-        "prefer_casualty": false
-      },
-      "approx": [
-        47161,
-        77456,
-        126292
-      ],
-      "exact": [
-        47161,
-        77456,
-        126292
-      ],
-      "recall": 1.0,
-      "reduction": 91.6,
-      "fallback": false,
-      "ms": 8.131,
-      "exact_ms": 23.133
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:공장시설",
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "충청남도 천안시",
-        "usage": "창고/공장시설",
-        "scope": "major",
-        "prefer_casualty": true
-      },
-      "approx": [
-        53111,
-        77456,
-        130903
-      ],
-      "exact": [
-        53111,
-        77456,
-        130903
-      ],
-      "recall": 1.0,
-      "reduction": 91.6,
-      "fallback": false,
-      "ms": 8.968,
-      "exact_ms": 23.611
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:공장시설",
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "충청남도 천안시",
-        "usage": "창고/공장시설",
-        "scope": "all",
-        "prefer_casualty": false
-      },
-      "approx": [
-        47161,
-        52376,
-        126292
-      ],
-      "exact": [
-        47161,
-        52376,
-        126292
-      ],
-      "recall": 1.0,
-      "reduction": 91.6,
-      "fallback": false,
-      "ms": 10.492,
-      "exact_ms": 29.065
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:공장시설",
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "충청남도 천안시",
-        "usage": "창고/공장시설",
-        "scope": "quick",
-        "prefer_casualty": false
-      },
-      "approx": [
-        27995,
-        46576,
-        94548
-      ],
-      "exact": [
-        27995,
-        46576,
-        94548
-      ],
-      "recall": 1.0,
-      "reduction": 91.6,
-      "fallback": false,
-      "ms": 8.812,
-      "exact_ms": 24.814
-    },
-    {
-      "query": {
-        "static_basket": [
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "세종특별자치시 조치원읍",
-        "usage": "역사·터미널",
-        "scope": "major",
-        "prefer_casualty": false
-      },
-      "approx": [
-        68410,
-        69353,
-        72941
-      ],
-      "exact": [
-        68410,
-        69353,
-        72941
-      ],
-      "recall": 1.0,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 52.015,
-      "exact_ms": 52.759
-    },
-    {
-      "query": {
-        "static_basket": [
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "세종특별자치시 조치원읍",
-        "usage": "역사·터미널",
-        "scope": "major",
-        "prefer_casualty": true
-      },
-      "approx": [
-        68410,
-        69353,
-        72941
-      ],
-      "exact": [
-        68410,
-        69353,
-        72941
-      ],
-      "recall": 1.0,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 116.426,
-      "exact_ms": 118.397
-    },
-    {
-      "query": {
-        "static_basket": [
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "세종특별자치시 조치원읍",
-        "usage": "역사·터미널",
-        "scope": "all",
-        "prefer_casualty": false
-      },
-      "approx": [
-        5717,
-        69353,
-        73407
-      ],
-      "exact": [
-        2644,
-        5717,
-        25413
-      ],
-      "recall": 0.3333333333333333,
-      "reduction": 91.87,
-      "fallback": false,
-      "ms": 6.493,
-      "exact_ms": 21.928
-    },
-    {
-      "query": {
-        "static_basket": [
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "세종특별자치시 조치원읍",
-        "usage": "역사·터미널",
-        "scope": "quick",
-        "prefer_casualty": false
-      },
-      "approx": [
-        25413,
-        30729,
-        54029
-      ],
-      "exact": [
-        25413,
-        30729,
-        48744
-      ],
-      "recall": 0.6666666666666666,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 27.491,
-      "exact_ms": 30.9
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:단독주택",
-          "구조(기둥벽):목조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "부산광역시 동구",
-        "usage": "단독주택",
-        "scope": "major",
-        "prefer_casualty": false
-      },
-      "approx": [
-        18399,
-        51865,
-        85899
-      ],
-      "exact": [
-        18399,
-        51865,
-        85899
-      ],
-      "recall": 1.0,
-      "reduction": 87.99,
-      "fallback": false,
-      "ms": 5.426,
-      "exact_ms": 19.234
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:단독주택",
-          "구조(기둥벽):목조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "부산광역시 동구",
-        "usage": "단독주택",
-        "scope": "major",
-        "prefer_casualty": true
-      },
-      "approx": [
-        18399,
-        24346,
-        51865
-      ],
-      "exact": [
-        18399,
-        24346,
-        51865
-      ],
-      "recall": 1.0,
-      "reduction": 87.99,
-      "fallback": false,
-      "ms": 4.917,
-      "exact_ms": 18.816
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:단독주택",
-          "구조(기둥벽):목조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "부산광역시 동구",
-        "usage": "단독주택",
-        "scope": "all",
-        "prefer_casualty": false
-      },
-      "approx": [
-        11360,
-        25711,
-        25768
-      ],
-      "exact": [
-        11360,
-        25711,
-        25768
-      ],
-      "recall": 1.0,
-      "reduction": 87.99,
-      "fallback": false,
-      "ms": 4.991,
-      "exact_ms": 19.298
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:단독주택",
-          "구조(기둥벽):목조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "부산광역시 동구",
-        "usage": "단독주택",
-        "scope": "quick",
-        "prefer_casualty": false
-      },
-      "approx": [
-        286,
-        74411,
-        100506
-      ],
-      "exact": [
-        286,
-        74411,
-        100506
-      ],
-      "recall": 1.0,
-      "reduction": 87.99,
-      "fallback": false,
-      "ms": 6.211,
-      "exact_ms": 21.577
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:교육시설",
-          "구조(기둥벽):벽돌조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "광주광역시 북구",
-        "usage": "교육연구시설",
-        "scope": "major",
-        "prefer_casualty": false
-      },
-      "approx": [
-        16485,
-        142516,
-        147672
-      ],
-      "exact": [
-        16485,
-        46571,
-        147672
-      ],
-      "recall": 0.6666666666666666,
-      "reduction": 89.2,
-      "fallback": false,
-      "ms": 7.699,
-      "exact_ms": 20.546
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:교육시설",
-          "구조(기둥벽):벽돌조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "광주광역시 북구",
-        "usage": "교육연구시설",
-        "scope": "major",
-        "prefer_casualty": true
-      },
-      "approx": [
-        84127,
-        101668,
-        147672
-      ],
-      "exact": [
-        16645,
-        51377,
-        147672
-      ],
-      "recall": 0.3333333333333333,
-      "reduction": 89.2,
-      "fallback": false,
-      "ms": 12.981,
-      "exact_ms": 23.778
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:교육시설",
-          "구조(기둥벽):벽돌조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "광주광역시 북구",
-        "usage": "교육연구시설",
-        "scope": "all",
-        "prefer_casualty": false
-      },
-      "approx": [
-        16485,
-        86669,
-        103283
-      ],
-      "exact": [
-        16485,
-        55077,
-        103283
-      ],
-      "recall": 0.6666666666666666,
-      "reduction": 89.2,
-      "fallback": false,
-      "ms": 5.591,
-      "exact_ms": 19.733
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:교육시설",
-          "구조(기둥벽):벽돌조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "광주광역시 북구",
-        "usage": "교육연구시설",
-        "scope": "quick",
-        "prefer_casualty": false
-      },
-      "approx": [
-        74858,
-        79883,
-        103283
-      ],
-      "exact": [
-        74858,
-        79883,
-        103283
-      ],
-      "recall": 1.0,
-      "reduction": 89.2,
-      "fallback": false,
-      "ms": 6.816,
-      "exact_ms": 22.884
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:판매시설",
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "서울특별시 종로구",
-        "usage": "전통시장/상점가",
-        "scope": "major",
-        "prefer_casualty": false
-      },
-      "approx": [
-        122851,
-        123146,
-        127431
-      ],
-      "exact": [
-        122851,
-        123146,
-        127431
-      ],
-      "recall": 1.0,
-      "reduction": 91.63,
-      "fallback": false,
-      "ms": 4.955,
-      "exact_ms": 20.704
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:판매시설",
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "서울특별시 종로구",
-        "usage": "전통시장/상점가",
-        "scope": "major",
-        "prefer_casualty": true
-      },
-      "approx": [
-        67142,
-        72507,
-        122478
-      ],
-      "exact": [
-        67142,
-        72507,
-        122478
-      ],
-      "recall": 1.0,
-      "reduction": 91.63,
-      "fallback": false,
-      "ms": 5.436,
-      "exact_ms": 21.704
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:판매시설",
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "서울특별시 종로구",
-        "usage": "전통시장/상점가",
-        "scope": "all",
-        "prefer_casualty": false
-      },
-      "approx": [
-        26809,
-        82495,
-        127431
-      ],
-      "exact": [
-        26809,
-        82495,
-        127431
-      ],
-      "recall": 1.0,
-      "reduction": 91.63,
-      "fallback": false,
-      "ms": 5.162,
-      "exact_ms": 22.569
-    },
-    {
-      "query": {
-        "static_basket": [
-          "장소중:판매시설",
-          "구조(기둥벽):철골조",
-          "건물규모:저층(1~2)"
-        ],
-        "env_items": [
-          "시간대:심야(00-06)",
-          "계절:겨울",
-          "습도:건조(<30)"
-        ],
-        "address": "서울특별시 종로구",
-        "usage": "전통시장/상점가",
-        "scope": "quick",
-        "prefer_casualty": false
-      },
-      "approx": [
-        99813,
-        103485,
-        125989
-      ],
-      "exact": [
-        99813,
-        103485,
-        125989
-      ],
-      "recall": 1.0,
-      "reduction": 91.63,
-      "fallback": false,
-      "ms": 4.815,
-      "exact_ms": 23.541
-    },
-    {
-      "query": {
-        "static_basket": [],
-        "env_items": []
-      },
-      "approx": [
-        89296,
-        139065,
-        139388
-      ],
-      "exact": [
-        89296,
-        139065,
-        139388
-      ],
-      "recall": 1.0,
-      "reduction": 0.0,
-      "fallback": true,
-      "ms": 18.208,
-      "exact_ms": 17.172
-    }
-  ]
+ "n_fires": 148338,
+ "distinct_sets": 33859,
+ "build_seconds": 10.7,
+ "n_queries": 270,
+ "uses": [
+  "근린생활시설",
+  "공동주택",
+  "공장시설",
+  "단독주택",
+  "동식물시설",
+  "음식점",
+  "일반업무",
+  "창고시설",
+  "판매시설"
+ ],
+ "exact": {
+  "median_ms": 2.027,
+  "mean_ms": 2.414
+ },
+ "exact_without_use_ms": 18.77,
+ "grid": [
+  {
+   "bands": 20,
+   "rows": 2,
+   "hashes": 40,
+   "threshold": 0.224,
+   "recall": 1.0,
+   "candidate_share": 0.8285,
+   "median_ms": 3.038,
+   "mean_ms": 3.314
+  },
+  {
+   "bands": 10,
+   "rows": 3,
+   "hashes": 30,
+   "threshold": 0.464,
+   "recall": 0.9938,
+   "candidate_share": 0.374,
+   "median_ms": 1.222,
+   "mean_ms": 1.291
+  },
+  {
+   "bands": 13,
+   "rows": 3,
+   "hashes": 39,
+   "threshold": 0.425,
+   "recall": 0.9951,
+   "candidate_share": 0.4545,
+   "median_ms": 1.413,
+   "mean_ms": 1.539
+  },
+  {
+   "bands": 20,
+   "rows": 3,
+   "hashes": 60,
+   "threshold": 0.368,
+   "recall": 1.0,
+   "candidate_share": 0.5129,
+   "median_ms": 1.656,
+   "mean_ms": 1.828
+  },
+  {
+   "bands": 10,
+   "rows": 4,
+   "hashes": 40,
+   "threshold": 0.562,
+   "recall": 0.9741,
+   "candidate_share": 0.1816,
+   "median_ms": 0.467,
+   "mean_ms": 0.563
+  },
+  {
+   "bands": 15,
+   "rows": 4,
+   "hashes": 60,
+   "threshold": 0.508,
+   "recall": 0.9889,
+   "candidate_share": 0.2112,
+   "median_ms": 0.589,
+   "mean_ms": 0.684
+  },
+  {
+   "bands": 20,
+   "rows": 4,
+   "hashes": 80,
+   "threshold": 0.473,
+   "recall": 0.9901,
+   "candidate_share": 0.2354,
+   "median_ms": 0.71,
+   "mean_ms": 0.79
+  },
+  {
+   "bands": 25,
+   "rows": 4,
+   "hashes": 100,
+   "threshold": 0.447,
+   "recall": 0.9951,
+   "candidate_share": 0.3027,
+   "median_ms": 0.926,
+   "mean_ms": 0.995
+  },
+  {
+   "bands": 15,
+   "rows": 5,
+   "hashes": 75,
+   "threshold": 0.582,
+   "recall": 0.9642,
+   "candidate_share": 0.1117,
+   "median_ms": 0.273,
+   "mean_ms": 0.349
+  },
+  {
+   "bands": 20,
+   "rows": 5,
+   "hashes": 100,
+   "threshold": 0.549,
+   "recall": 0.984,
+   "candidate_share": 0.1508,
+   "median_ms": 0.394,
+   "mean_ms": 0.453
+  }
+ ],
+ "chosen": {
+  "bands": 20,
+  "rows": 4,
+  "hashes": 80,
+  "threshold": 0.473,
+  "recall": 0.9901,
+  "candidate_share": 0.2354,
+  "median_ms": 0.71,
+  "mean_ms": 0.79
+ },
+ "rule": "같은 용도 안 후보 비율 25% 이하 가운데 재현율이 가장 높은 조합",
+ "rule_choice": [
+  20,
+  4
+ ],
+ "previous": [
+  {
+   "bands": 20,
+   "rows": 2,
+   "hashes": 40,
+   "threshold": 0.224,
+   "recall": 1.0,
+   "candidate_share": 0.8285,
+   "median_ms": 3.038,
+   "mean_ms": 3.314
+  },
+  {
+   "bands": 10,
+   "rows": 4,
+   "hashes": 40,
+   "threshold": 0.562,
+   "recall": 0.9741,
+   "candidate_share": 0.1816,
+   "median_ms": 0.467,
+   "mean_ms": 0.563
+  }
+ ],
+ "break_even_sets": 925,
+ "exact_limit": 1000,
+ "environment": "Python 3.13.18 / Linux x86_64"
 }

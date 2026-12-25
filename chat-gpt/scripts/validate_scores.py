@@ -1,9 +1,23 @@
-"""2020–23 학습, 2024–25 시험. 이미 발생한 화재의 조건부 피해 순위만 검증한다."""
+"""지도 점수가 '본 적 없는 미래 화재'에서도 맞는지 시간 분할로 검증한다.
+
+절차 (시험 기간 2024-2025년의 정보는 어떤 결정에도 쓰지 않는다)
+1. 고르기: 로지스틱 회귀의 규제 세기 C, 비교용 트리의 깊이, 모르는 속성을 다루는 방법을 2020-2023년 안에서 고른다.
+   한 해를 빼고 나머지 세 해로 기준·규칙·모형을 만들어 뺀 해를 채점하기를 네 번 되풀이한다.
+2. 본 검증: 2020-2023년 화재로 피해 기준·규칙·모형·점수표를 만들고 2024-2025년 화재에 그대로 적용한다.
+   규칙(derive_rules)과 점수(scoring.Model)는 지도에 쓰는 것과 같은 함수다.
+3. 비교: 조건 하나, 규칙 하나, 결정 트리, 연구팀의 예전 배점, 공식 기준과 같은 화재에서 견준다.
+
+결과: data/validation_report.json   (문서는 scripts/build_docs.py가 만든다)
+실행: python scripts/validate_scores.py   (표준 라이브러리만 사용, 약 3분)
+"""
+
 from __future__ import annotations
 
-import json
-import math
+import os
 import sys
+import time
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -11,360 +25,290 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts.evaluation import groups, paired_top_interval, retention
-from scripts.decision_tree import casualty_basket, fit_tree, predict  # noqa: E402
-from scripts.mine_pcy_bonferroni_rules import (  # noqa: E402
-    DATA_DIR,
-    derive_bonferroni_rules,
-    load_building_records,
-    p95_threshold,
-)
-from scripts.mine_pcy_rules import resolve_nfds_path  # noqa: E402
+from scripts import baselines, decision_tree, fire_data, metrics, official_criteria, scoring  # noqa: E402
+from scripts.fire_data import TARGET_DEFS, TARGET_NAMES, TARGETS, TEST_YEARS, TRAIN_YEARS  # noqa: E402
+from scripts.mine_pcy_bonferroni_rules import ALPHA, derive_rules, fisher_greater, passed_rules  # noqa: E402
 
-TRAIN_YEARS = (2020, 2021, 2022, 2023)
-TEST_YEARS = (2024, 2025)
-# 섞는 비율을 고를 때: 2020-2022로 규칙 → 2023으로 채점
-TUNE_TRAIN_YEARS = (2020, 2021, 2022)
-TUNE_VALID_YEARS = (2023,)
+REPORT_NAME = "validation_report.json"
+C_GRID = (0.01, 0.03, 0.1, 0.3, 1.0, 3.0)
+DEPTHS = range(2, 11)
+MIN_GROUP, MIN_GROUP_HITS = 300, 30
 
-REPORT_OUT = DATA_DIR / "validation_report.json"
-DOC_OUT = ROOT_DIR / "docs" / "validation.md"
-
-# app_lsh.js와 같은 상수
-PCY_LOG_COEF_LIFT = 23.0  # 향상도 기준 (현재)
-# vworld_service.compute_static_score의 구조 가연성 점수 (목조 10 · 샌드위치패널 9 · 철골 5 · 벽돌 3 · RC 1, 그 밖 3)
-STRUCT_POINTS = {
-    "구조(기둥벽):목조": 10,
-    "구조(기둥벽):샌드위치패널조": 9,
-    "구조(기둥벽):철골조": 5,
-    "구조(기둥벽):벽돌조": 3,
-    "구조(기둥벽):철근콘크리트조": 1,
-}
-STRUCT_DEFAULT = 3
-WEIGHT_GRID = [round(i / 10, 1) for i in range(11)]
-CURRENT_WEIGHT = 0.6  # 지도의 PCY 60 : 물리·공간 40
+_FIRES: list[dict[str, Any]] = []
 
 
-# ───────────────────── 평가 지표 ─────────────────────
-def roc_auc(scores: list[float], labels: list[bool]) -> float:
-    """Mann-Whitney 순위합 AUC. 동점은 평균 순위."""
-    order = sorted(range(len(scores)), key=lambda i: scores[i])
-    ranks = [0.0] * len(scores)
-    i = 0
-    while i < len(order):
-        j = i
-        while j + 1 < len(order) and scores[order[j + 1]] == scores[order[i]]:
-            j += 1
-        avg = (i + j) / 2.0 + 1.0
-        for k in range(i, j + 1):
-            ranks[order[k]] = avg
-        i = j + 1
-    n_pos = sum(labels)
-    n_neg = len(labels) - n_pos
-    if n_pos == 0 or n_neg == 0:
-        return float("nan")
-    rank_sum = sum(r for r, y in zip(ranks, labels) if y)
-    return (rank_sum - n_pos * (n_pos + 1) / 2.0) / (n_pos * n_neg)
+def _load() -> list[dict[str, Any]]:
+    if not _FIRES:
+        _FIRES.extend(fire_data.load_building_fires()[1])
+    return _FIRES
 
 
-def auc_ci95(auc: float, n_pos: int, n_neg: int) -> tuple[float, float]:
-    """Hanley-McNeil(1982) 근사 95% 구간."""
-    q1 = auc / (2 - auc)
-    q2 = 2 * auc * auc / (1 + auc)
-    var = (auc * (1 - auc) + (n_pos - 1) * (q1 - auc * auc) + (n_neg - 1) * (q2 - auc * auc)) / (n_pos * n_neg)
-    se = math.sqrt(max(var, 0.0))
-    return auc - 1.96 * se, auc + 1.96 * se
+# ───────────── 1. 고르기 ─────────────
+def cross_validate(held_out: int) -> dict[str, Any]:
+    """한 해를 빼고 만든 모형으로 그 해를 채점한다. 피해마다 C별·깊이별 AUC."""
+    fires = _load()
+    train = fire_data.by_years(fires, [y for y in TRAIN_YEARS if y != held_out])
+    valid = fire_data.by_years(fires, [held_out])
+    limits = fire_data.damage_limits(train)
+    tests, info = derive_rules(train, limits)
+    out: dict[str, Any] = {}
+    for t in TARGETS:
+        y_train, y_valid = fire_data.labels(train, t, limits), fire_data.labels(valid, t, limits)
+        rules, start = passed_rules(tests, t), None
+        by_c = {}
+        for c in C_GRID:
+            model, start = scoring.fit_model(train, y_train, info["frequent_items"], rules, c, start)
+            by_c[c] = metrics.roc_auc(metrics.groups([model.linear(f["basket"]) for f in valid], y_valid))
+        tree = decision_tree.train([f["basket"] for f in train], y_train, max(DEPTHS))
+        paths = [decision_tree.rates_by_depth(tree, f["basket"]) for f in valid]
+        by_depth = {d: metrics.roc_auc(metrics.groups([p[min(d, len(p) - 1)] for p in paths], y_valid)) for d in DEPTHS}
+        out[t] = {"c": by_c, "depth": by_depth}
+    return out
 
 
-def top_share_hit_rate(scores: list[float], labels: list[bool], share: float = 0.10) -> float:
-    """점수 상위 share 화재 중 실제 피해 비율. 경계의 동점 묶음은 비율만큼 나눠 센다."""
-    n_take = len(scores) * share
-    pairs = sorted(zip(scores, labels), key=lambda t: -t[0])
-    taken = hits = 0.0
-    i = 0
-    while i < len(pairs) and taken < n_take:
-        j = i
-        while j + 1 < len(pairs) and pairs[j + 1][0] == pairs[i][0]:
-            j += 1
-        group = pairs[i : j + 1]
-        g_hits = sum(1 for _, y in group if y)
-        room = n_take - taken
-        if len(group) <= room:
-            taken += len(group)
-            hits += g_hits
-        else:
-            hits += g_hits * room / len(group)
-            taken = n_take
-        i = j + 1
-    return hits / n_take if n_take else 0.0
+# 지도에서는 건축물대장이 비어 있어 모르는 속성이 있다. 속성을 일부러 가리고 두 방법으로 계산해 견준다.
+HIDDEN = (("용도",), ("구조",), ("지붕",), ("층수",), ("연면적",), ("용도", "구조", "지붕"))
 
 
-def summarize(scores: list[float], labels: list[bool]) -> dict[str, Any]:
-    n_pos = sum(labels)
-    base = n_pos / len(labels)
-    auc = roc_auc(scores, labels)
-    lo, hi = auc_ci95(auc, n_pos, len(labels) - n_pos)
-    hit10 = top_share_hit_rate(scores, labels, 0.10)
-    return {
-        "auc": round(auc, 4),
-        "auc_ci95": [round(lo, 4), round(hi, 4)],
-        "top10_hit_rate": round(hit10, 4),
-        "top10_vs_base": round(hit10 / base, 2) if base else 0.0,
-        "distinct_scores": len(set(scores)),
+def without(basket: frozenset[str], groups: tuple[str, ...]) -> frozenset[str]:
+    dimensions = {d for g in groups for d in scoring.GROUPS[g]}
+    return frozenset(i for i in basket if fire_data.dimension(i) not in dimensions)
+
+
+def hide_and_score(models: dict[str, scoring.Model], train: list[dict[str, Any]], valid: list[dict[str, Any]], limits: dict[str, float]) -> dict[str, Any]:
+    """empty: 가린 속성을 '없음'으로 둔다. average: 조건이 같은 과거 화재의 비율대로 평균한다 (지도가 쓰는 방법)."""
+    out: dict[str, Any] = {t: {} for t in models}
+    distinct = {f["basket"] for f in (*train, *valid)}
+    for groups in HIDDEN:
+        # 원래 기록에 없던 칸은 모르는 것이 아니라 '기타·미상'이라는 값이다. 가린 칸만 채우도록 표시해 둔다.
+        marked = {}
+        for b in distinct:
+            blank = [scoring.GROUPS[g][0] + ":(기록 없음)" for g, v in zip(scoring.BUILDING_GROUPS, scoring.split_groups(b)) if not v and g not in groups]
+            marked[b] = b | frozenset(blank)
+        combos = scoring.Combos(Counter(scoring.split_groups(marked[f["basket"]]) for f in train))
+        seen = {f["basket"]: without(marked[f["basket"]], groups) for f in valid}
+        for t, model in models.items():
+            y = fire_data.labels(valid, t, limits)
+            rows = {}
+            for name in ("empty", "average"):
+                memo = {b: model.probability(b) if name == "empty" else model.expected(b, combos) for b in set(seen.values())}
+                probs = [memo[seen[f["basket"]]] for f in valid]
+                summary = metrics.probability_summary(probs, y)
+                rows[name] = {"auc": round(metrics.roc_auc(metrics.groups(probs, y)), 4), **{m: summary[m] for m in ("brier", "calibration_error", "mean_predicted", "observed")}}
+            out[t]["·".join(groups)] = rows
+    return out
+
+
+def hide_one_year(job: tuple[int, dict[str, float]]) -> dict[str, Any]:
+    held_out, c = job
+    fires = _load()
+    train = fire_data.by_years(fires, [y for y in TRAIN_YEARS if y != held_out])
+    valid = fire_data.by_years(fires, [held_out])
+    limits = fire_data.damage_limits(train)
+    tests, info = derive_rules(train, limits)
+    models = {t: scoring.fit_model(train, fire_data.labels(train, t, limits), info["frequent_items"], passed_rules(tests, t), c[t])[0] for t in TARGETS}
+    return hide_and_score(models, train, valid, limits)
+
+
+def choose() -> dict[str, Any]:
+    chosen: dict[str, Any] = {"method": "2020-2023년에서 한 해씩 빼고 잰 AUC의 평균이 가장 큰 값. 같으면 더 단순한 쪽"}
+    with ProcessPoolExecutor(max_workers=min(len(TRAIN_YEARS), os.cpu_count() or 1)) as pool:
+        folds = list(pool.map(cross_validate, TRAIN_YEARS))
+        for kind, grid in (("c", C_GRID), ("depth", tuple(DEPTHS))):
+            chosen[kind] = {}
+            for t in TARGETS:
+                curve = {g: round(sum(f[t][kind][g] for f in folds) / len(folds), 4) for g in grid}
+                chosen[kind][t] = {"curve": {str(g): v for g, v in curve.items()}, "chosen": max(grid, key=lambda g: (curve[g], -g))}
+                print(f"      {TARGET_NAMES[t]} {kind}: " + " ".join(f"{g}={v:.4f}" for g, v in curve.items()) + f" → {chosen[kind][t]['chosen']}")
+        c = {t: chosen["c"][t]["chosen"] for t in TARGETS}
+        hidden = list(pool.map(hide_one_year, [(y, c) for y in TRAIN_YEARS]))
+    chosen["unknown"] = {}
+    for t in TARGETS:
+        rows = {
+            key: {m: {k: round(sum(f[t][key][m][k] for f in hidden) / len(hidden), 5) for k in ("auc", "brier", "calibration_error")} for m in ("empty", "average")}
+            for key in hidden[0][t]
+        }
+        better = sum(r["average"]["brier"] < r["empty"]["brier"] for r in rows.values())
+        chosen["unknown"][t] = {"rows": rows, "average_better": better, "of": len(rows)}
+        print(f"      {TARGET_NAMES[t]} 모르는 속성: 비율 평균이 '없음'으로 두기보다 Brier가 작은 경우 {better}/{len(rows)}")
+    return chosen
+
+
+# ───────────── 3. 규칙이 미래에도 유지되나 ─────────────
+def retention(tests: list[dict[str, Any]], fires: list[dict[str, Any]], target: str, limits: dict[str, float]) -> dict[str, Any]:
+    y = fire_data.labels(fires, target, limits)
+    n, base = len(fires), sum(y) / len(fires)
+    groups = {
+        "passed": [r for r in tests if r[f"pass_{target}"]],
+        "rejected": [r for r in tests if r[f"lift_{target}"] > 1 and not r[f"pass_{target}"]],
     }
+    wanted = {tuple(sorted(r["items"])) for g in groups.values() for r in g}
+    total: Counter[tuple] = Counter()
+    hits: Counter[tuple] = Counter()
+    n_year: Counter[int] = Counter(f["year"] for f in fires)
+    y_year: Counter[int] = Counter(f["year"] for f, flag in zip(fires, y) if flag)
+    for f, flag in zip(fires, y):
+        known = sorted(f["basket"])
+        for i, a in enumerate(known):
+            for b in known[i + 1 :]:
+                if (a, b) in wanted:
+                    for key in ((a, b), (a, b, f["year"])):
+                        total[key] += 1
+                        hits[key] += flag
+    out: dict[str, Any] = {}
+    for name, group in groups.items():
+        future, again, each_year = [], 0, 0
+        for r in group:
+            pair = tuple(sorted(r["items"]))
+            future.append(hits[pair] / total[pair] / base if total[pair] else 0.0)
+            again += fisher_greater(hits[pair], total[pair], sum(y), n) < ALPHA / len(group)
+            each_year += all(total[(*pair, v)] and hits[(*pair, v)] / total[(*pair, v)] > y_year[v] / n_year[v] for v in TEST_YEARS)
+        out[name] = {
+            "n": len(group),
+            "lift_above_1": sum(v > 1 for v in future),
+            "above_1_each_year": each_year,
+            "significant_again": again,
+            "mean_lift_train": round(sum(r[f"lift_{target}"] for r in group) / len(group), 2),
+            "mean_lift_test": round(sum(future) / len(future), 2),
+        }
+    return out
 
 
-# ───────────────────── 점수 (지도와 같은 공식) ─────────────────────
-def pcy_points(basket: set[str], rules: list[dict[str, Any]], key: str, coef: float) -> float:
-    """app_lsh.js evaluateBuilding의 PCY 부분: log2(최고 규칙) × 계수 + 규칙 2개 +3 / 3개 이상 +6, 0-60점."""
-    target = key.split("_")[-1]
-    matched = [r for r in rules if r["pass_" + target] and all(it in basket for it in r["items"])]
-    if not matched:
-        return 0.0
-    top = max(r[key] for r in matched)
-    if top <= 1.0:
-        return 0.0
-    boost = 6 if len(matched) >= 3 else 3 if len(matched) == 2 else 0
-    return float(max(0, min(60, math.floor(math.log2(top) * coef + boost + .5))))
+def grade_table(grades: list[str], y: list[bool]) -> list[dict[str, Any]]:
+    base = sum(y) / len(y)
+    n, k = Counter(grades), Counter(g for g, flag in zip(grades, y) if flag)
+    rows = []
+    for g in scoring.GRADES:
+        lo, hi = metrics.wilson(k[g], n[g])
+        rows.append({"grade": g, "n": n[g], "hits": k[g], "rate": round(k[g] / n[g], 4), "ci95": [round(lo, 4), round(hi, 4)], "vs_base": round(k[g] / n[g] / base, 2)})
+    return rows
 
 
-def struct_points(basket: set[str]) -> float:
-    for item, pts in STRUCT_POINTS.items():
-        if item in basket:
-            return float(pts)
-    return float(STRUCT_DEFAULT)
+def official_cross(counts: list[int], grades: list[str], y: list[bool]) -> list[dict[str, Any]]:
+    """공식 기준에 해당하는 개수와 지도 등급을 엇갈려 센다. 두 평가가 어디에서 갈리는지 보려는 것이다."""
+    n, k = Counter(zip(counts, grades)), Counter((c, g) for c, g, flag in zip(counts, grades, y) if flag)
+    return [{"count": c, "n": sum(n[(c, g)] for g in scoring.GRADES), "cells": {g: {"n": n[(c, g)], "hits": k[(c, g)]} for g in scoring.GRADES}} for c in sorted(set(counts))]
 
 
-def weather_delta(hum: float | None, wind: float | None, basket: set[str]) -> float:
-    """app_lsh.js computeWeatherDelta (인접 동수는 화재 기록에 없어 가연성 구조 가중만 반영)."""
-    delta = 0.0
-    if hum is not None and hum > 0:
-        if hum < 45:
-            delta += (45 - hum) * 0.14
-        elif hum > 65:
-            delta -= (hum - 65) * 0.12
-    if wind is not None and wind > 4:
-        delta += (wind - 4) * 0.75
-    if delta > 0 and ("구조(기둥벽):목조" in basket or "구조(기둥벽):샌드위치패널조" in basket):
-        delta *= 1.15
-    return float(math.floor(delta + .5))
+def by_group(fires: list[dict[str, Any]], scores: list[float], y: list[bool]) -> dict[str, list[dict[str, Any]]]:
+    """연도·시도·용도마다 따로 잰 AUC. 자료가 적은 묶음은 빼고, 몇 개를 뺐는지 남긴다."""
+    def use(f: dict[str, Any]) -> str:
+        return next((i.split(":", 1)[1] for i in f["basket"] if i.startswith("장소중:")), "그 밖·미상")
+
+    out: dict[str, Any] = {}
+    for name, key in (("year", lambda f: str(f["year"])), ("sido", lambda f: f["sido"]), ("use", use)):
+        members: dict[str, list[int]] = {}
+        for i, f in enumerate(fires):
+            members.setdefault(key(f), []).append(i)
+        rows, skipped = [], 0
+        for label, idx in members.items():
+            flags = [y[i] for i in idx]
+            if len(idx) < MIN_GROUP or min(sum(flags), len(idx) - sum(flags)) < MIN_GROUP_HITS:
+                skipped += 1
+                continue
+            rows.append({"group": label, "n": len(idx), "hits": sum(flags), "auc": round(metrics.roc_auc(metrics.groups([scores[i] for i in idx], flags)), 4)})
+        out[name] = {"rows": sorted(rows, key=lambda r: -r["n"]), "skipped": skipped}
+    return out
 
 
-def single_item_lifts(records: list[dict[str, Any]], flags: list[bool]) -> dict[str, float]:
-    base = sum(flags) / len(flags)
-    tot: dict[str, int] = {}
-    pos: dict[str, int] = {}
-    for r, f in zip(records, flags):
-        for it in r["basket"]:
-            tot[it] = tot.get(it, 0) + 1
-            if f:
-                pos[it] = pos.get(it, 0) + 1
-    return {it: (pos.get(it, 0) / n) / base for it, n in tot.items() if n >= 15}
+# ───────────── 실행 ─────────────
+def evaluate(train: list[dict[str, Any]], test: list[dict[str, Any]], chosen: dict[str, Any]) -> dict[str, Any]:
+    limits = fire_data.damage_limits(train)
+    tests, info = derive_rules(train, limits)
+    report: dict[str, Any] = {"limits": limits, "rules": {k: info[k] for k in ("n_pairs", "n_tests", "alpha_adjusted", "min_count", "tally")}, "targets": {}}
+    official = {"train": [official_criteria.count_met(f["basket"], f["floors"], f["area"]) for f in train], "test": [official_criteria.count_met(f["basket"], f["floors"], f["area"]) for f in test]}
+    regions = [(f["sido"], f["sgg"]) for f in test]
+    majors = [i for i, f in enumerate(test) if fire_data.is_official_major(f)]
+    models: dict[str, scoring.Model] = {}
+    for t in TARGETS:
+        started = time.perf_counter()
+        y_train, y = fire_data.labels(train, t, limits), fire_data.labels(test, t, limits)
+        rules, c = passed_rules(tests, t), chosen["c"][t]["chosen"]
+        model, _ = scoring.fit_model(train, y_train, info["frequent_items"], rules, c)
+        scoring.attach_cuts(model, train)
+        models[t] = model
+        plain, _ = scoring.fit_model(train, y_train, info["frequent_items"], [], c)
+        depth = chosen["depth"][t]["chosen"]
+        tree = decision_tree.train([f["basket"] for f in train], y_train, depth)
+        lifts, table = baselines.single_lifts(train, y_train), baselines.RuleTable(rules, t)
 
+        def team(b: frozenset[str]) -> float:
+            return table.old_points(b) + baselines.old_structure_points(b)
 
-def train_tree(baskets: list[set[str]], labels: list[bool], depth: int) -> tuple[Any, list[str]]:
-    vocab = sorted({i for b in baskets for i in b})
-    index = {item: k for k, item in enumerate(vocab)}
-    feature_bits = [0] * len(vocab)
-    label_bits = 0
-    for row_i, (b, y) in enumerate(zip(baskets, labels)):
-        bit = 1 << row_i
-        for item in b:
-            feature_bits[index[item]] |= bit
-        if y:
-            label_bits |= bit
-    tree = fit_tree(feature_bits, label_bits, (1 << len(baskets)) - 1, max_depth=depth)
-    return tree, vocab
-
-
-def zscale(xs: list[float], upper: float) -> list[float]:
-    return [x / upper for x in xs]
-
-
-# ───────────────────── 실행 ─────────────────────
-def split(records: list[dict[str, Any]], years: tuple[int, ...]) -> list[dict[str, Any]]:
-    return [r for r in records if r["year"] in years]
+        methods: dict[str, tuple[str, list[float], list[float]]] = {
+            "map": ("지도 점수: PCY 항목 + 통과 규칙, 로지스틱 회귀", [model.linear(f["basket"]) for f in train], [model.linear(f["basket"]) for f in test]),
+            "items_only": ("항목만 쓴 로지스틱 회귀 (쌍 없음)", [plain.linear(f["basket"]) for f in train], [plain.linear(f["basket"]) for f in test]),
+            "tree": (f"결정 트리 (깊이 {depth})", [decision_tree.predict(tree, f["basket"]) for f in train], [decision_tree.predict(tree, f["basket"]) for f in test]),
+            "best_rule": ("걸린 규칙 가운데 가장 큰 향상도", [table.best(f["basket"]) for f in train], [table.best(f["basket"]) for f in test]),
+            "single": ("조건 하나의 가장 큰 향상도", [baselines.best_single(f["basket"], lifts) for f in train], [baselines.best_single(f["basket"], lifts) for f in test]),
+            "team": ("연구팀의 예전 배점 (PCY 60 + 구조 10)", [team(f["basket"]) for f in train], [team(f["basket"]) for f in test]),
+            "official": ("공식 기준 해당 개수 (0~4)", official["train"], official["test"]),
+        }
+        rows, probs = {}, {}
+        for key, (label, on_train, on_test) in methods.items():
+            if key in ("map", "items_only"):
+                probs[key] = [scoring.sigmoid(z) for z in on_test]
+            elif key == "tree":
+                probs[key] = on_test
+            else:  # 확률이 아닌 점수는 학습 기간의 피해율로 바꾼다
+                steps = baselines.isotonic(on_train, y_train)
+                memo = {s: baselines.calibrated(steps, s) for s in set(on_test)}
+                probs[key] = [memo[s] for s in on_test]
+            rows[key] = {"label": label, **metrics.rank_summary(on_test, y), "train_auc": round(metrics.roc_auc(metrics.groups(on_train, y_train)), 4), **metrics.probability_summary(probs[key], y)}
+        scores = methods["map"][2]
+        grades = [model.grade(f["basket"]) for f in test]
+        report["targets"][t] = {
+            "name": TARGET_NAMES[t],
+            "definition": TARGET_DEFS[t],
+            "limit": limits[t],
+            "n_test_hits": sum(y),
+            "base_rate_test": round(sum(y) / len(y), 4),
+            "base_rate_train": round(sum(y_train) / len(y_train), 4),
+            "c": c,
+            "tree_depth": depth,
+            "n_features": len(model.items) + len(model.pairs),
+            "methods": rows,
+            "spearman": {k: round(metrics.spearman(scores, methods[k][2]), 3) for k in methods if k != "map"},
+            "difference": {
+                k: {"by_fire": metrics.compare(scores, methods[k][2], y), "by_region": metrics.compare(scores, methods[k][2], y, regions)} for k in ("items_only", "single", "team")
+            },
+            "grades": grade_table(grades, y),
+            "groups": by_group(test, scores, y),
+            "retention": retention(tests, test, t, limits),
+            "by_official_count": official_cross(official["test"], grades, y),
+            "official_major": {"n": len(majors), "by_grade": {g: sum(grades[i] == g for i in majors) for g in scoring.GRADES}},
+        }
+        print(f"      [{TARGET_NAMES[t]}] 시험 기간 비율 {sum(y) / len(y):.2%}, 특징 {len(model.items) + len(model.pairs)}개, C={c} ({time.perf_counter() - started:.0f}초)")
+        for r in rows.values():
+            print(f"        {r['label']:<36} AUC {r['auc']:.4f} (학습 {r['train_auc']:.4f})  PR {r['pr_auc']:.4f}  상위10% {r['top10_rate']:.1%}  Brier {r['brier']:.5f}")
+        print("        등급별 실제 비율: " + "  ".join(f"{g['grade']} {g['rate']:.1%}" for g in report["targets"][t]["grades"]))
+    for t, rows in hide_and_score(models, train, test, limits).items():
+        report["targets"][t]["hidden"] = rows
+        print(f"      [{TARGET_NAMES[t]}] 속성을 가렸을 때 AUC (없음으로 두기 → 비율 평균): " + "  ".join(f"{k} {r['empty']['auc']:.3f}→{r['average']['auc']:.3f}" for k, r in rows.items()))
+    return report
 
 
 def main() -> None:
-    nfds_path = resolve_nfds_path()
-    print(f"[1/5] 소방청 데이터 로딩: {nfds_path.name}")
-    all_props, records = load_building_records(nfds_path)
-
-    def p95_for(years: tuple[int, ...]) -> float:
-        return p95_threshold([p for y, p in all_props if y in years])
-
-    # ── 섞는 비율 고르기 (2020-2022 → 2023) ──
-    print("[2/5] 섞는 비율 고르기: 2020-2022 규칙 → 2023 화재")
-    tune_train, tune_valid = split(records, TUNE_TRAIN_YEARS), split(records, TUNE_VALID_YEARS)
-    p95_tune = p95_for(TUNE_TRAIN_YEARS)
-    tune_rules, _ = derive_bonferroni_rules(tune_train, p95_tune, verbose=False)
-    y_tune = [r["prop"] >= p95_tune for r in tune_valid]
-    pcy_tune = zscale([pcy_points(r["basket"], tune_rules, "lift_prop", PCY_LOG_COEF_LIFT) for r in tune_valid], 60)
-    st_tune = zscale([struct_points(r["basket"]) for r in tune_valid], 10)
-    tune_curve = {w: roc_auc([w * a + (1 - w) * b for a, b in zip(pcy_tune, st_tune)], y_tune) for w in WEIGHT_GRID}
-    best_w = max(WEIGHT_GRID, key=lambda w: (round(tune_curve[w], 4), w))
-    print("      " + " ".join(f"w={w}:{tune_curve[w]:.3f}" for w in WEIGHT_GRID) + f" → 고른 w={best_w}")
-
-    # ── 본 검증 (2020-2023 → 2024-2025) ──
-    print("[3/5] 2020-2023 화재로 규칙 다시 만들기")
-    train, test = split(records, TRAIN_YEARS), split(records, TEST_YEARS)
-    p95 = p95_for(TRAIN_YEARS)
-    rules, info = derive_bonferroni_rules(train, p95, verbose=False)
-    print(f"      학습 {len(train):,}건 / 시험 {len(test):,}건, 대형 재산피해 기준 {p95:,.0f}천원, 규칙 {len(rules)}개")
-
-    labels = {
-        "property": [r["prop"] >= p95 for r in test],
-        "casualty": [r["cas"] > 0 for r in test],
-    }
-    train_labels = {
-        "property": [r["prop"] >= p95 for r in train],
-        "casualty": [r["cas"] > 0 for r in train],
-    }
-
-    print("[4/5] 시험 기간 점수 계산")
-    struct = [struct_points(r["basket"]) for r in test]
-    night = [1.0 if "시간대:심야(00-06)" in r["basket"] else 0.0 for r in test]
-    wdelta = [weather_delta(r.get("hum"), r.get("wind"), r["basket"]) for r in test]
-
-
-    scores: dict[str, dict[str, Any]] = {}
-    for key in ("property", "casualty"):
-        y = labels[key]
-        singles = single_item_lifts(train, train_labels[key])
-        single_best = [max((singles.get(it, 1.0) for it in r["basket"]), default=1.0) for r in test]
-        lift_key = "lift_prop" if key == "property" else "lift_cas"
-        pcy_target = [pcy_points(r["basket"], rules, lift_key, PCY_LOG_COEF_LIFT) for r in test]
-
-        pcy_scaled, st_scaled = zscale(pcy_target, 60), zscale(struct, 10)
-        if key == "property":
-            comparison = paired_top_interval(pcy_target, single_best, y)
-            coverage = sum(v > 0 for v in pcy_target) / len(test)
-        if key == "casualty":
-            tr_b, te_b, depth = [casualty_basket(r) for r in train], [casualty_basket(r) for r in test], 6
-        else:
-            tr_b, te_b, depth = [r["basket"] for r in train], [r["basket"] for r in test], 4
-        tree, vocab = train_tree(tr_b, train_labels[key], depth)
-        tree_scores = [predict(tree, b, vocab) for b in te_b]
-
-        candidates: list[tuple[str, str, list[float]]] = [
-            ("pcy_target_only", "PCY 점수 (이 피해 종류의 향상도만)", pcy_target),
-            ("pcy_plus_weather", "PCY 점수 + 기상 보정", [a + b for a, b in zip(pcy_target, wdelta)]),
-            ("mix_current", f"PCY {int(CURRENT_WEIGHT * 100)} : 구조 {int(round((1 - CURRENT_WEIGHT) * 100))}",
-             [CURRENT_WEIGHT * a + (1 - CURRENT_WEIGHT) * b for a, b in zip(pcy_scaled, st_scaled)]),
-            ("mix_tuned", f"PCY {int(best_w * 100)} : 구조 {int(round((1 - best_w) * 100))} (2023으로 고른 비율)",
-             [best_w * a + (1 - best_w) * b for a, b in zip(pcy_scaled, st_scaled)]),
-            ("baseline_struct", "단순 기준: 구조 가연성 점수만", struct),
-            ("baseline_night", "단순 기준: 심야(00-06) 화재냐", night),
-            ("baseline_single_item", "단순 기준: 단일 품목 최고 향상도 (쌍 없이)", single_best),
-            ("tree", f"결정 트리 (깊이 {depth}{', 연면적 포함' if key == 'casualty' else ''})", tree_scores),
-        ]
-        scores[key] = {
-            "name": "대형 재산피해" if key == "property" else "인명피해",
-            "n_test_positive": sum(y),
-            "base_rate_test": round(sum(y) / len(y), 4),
-            "groups": groups(test, y, pcy_target if key == "property" else tree_scores, summarize),
-            "methods": {cid: {"label": label, **summarize(vals, y)} for cid, label, vals in candidates},
-        }
-        if key == "casualty":
-            # The UI displays rounded lift and rescales it to 0–100.
-            base = sum(train_labels[key]) / len(train)
-            displayed = [min(100, math.floor(round(v / base, 2) / 3 * 100 + .5)) for v in tree_scores]
-            scores[key]["methods"]["display"] = dict(label="인명 표시 점수 (3배에서 상한)", **summarize(displayed, y))
-        print(f"      [{scores[key]['name']}] 기본 비율 {sum(y) / len(y):.1%}")
-        for cid, label, _ in candidates:
-            m = scores[key]["methods"][cid]
-            print(f"        {label:<40} AUC {m['auc']:.3f} ({m['auc_ci95'][0]:.3f}-{m['auc_ci95'][1]:.3f})  상위10% {m['top10_hit_rate']:.1%}")
-
-    print("[5/5] 저장")
+    print("[1/3] 원자료 읽기")
+    fires = _load()
+    train, test = fire_data.by_years(fires, TRAIN_YEARS), fire_data.by_years(fires, TEST_YEARS)
+    print("[2/3] C, 트리 깊이, 모르는 속성을 다루는 방법 고르기 (2020-2023년 연도별 교차검증)")
+    chosen = choose()
+    print(f"[3/3] 2020-2023년 {len(train):,}건 → 2024-2025년 {len(test):,}건")
     report = {
-        "method": "시간 분할 검증: 2020-2023 화재로 규칙·트리를 만들고 2024-2025 건축물 화재에서 대형 피해를 맞히는지 측정",
         "train_years": list(TRAIN_YEARS),
         "test_years": list(TEST_YEARS),
         "n_train": len(train),
         "n_test": len(test),
-        "p95_property_damage_thousand_krw_train": round(p95),
-        "rule_count_train": len(rules),
-        "pcy_matched_share_test": round(coverage, 4),
-        "candidate_count": info["m_candidates"],
-        "top10_prop_minus_single": comparison,
-        "weight_tuning": {
-            "train_years": list(TUNE_TRAIN_YEARS),
-            "valid_years": list(TUNE_VALID_YEARS),
-            "auc_by_pcy_weight": {str(w): round(a, 4) for w, a in tune_curve.items()},
-            "chosen_pcy_weight": best_w,
+        "selection": chosen,
+        **evaluate(train, test, chosen),
+        "notes": {
+            "intervals": "by_fire는 화재를 서로 독립으로 본 DeLong 구간, by_region은 같은 시군구 화재의 닮음을 반영한 구간",
+            "group_minimum": f"{MIN_GROUP}건 이상이고 피해·비피해가 각각 {MIN_GROUP_HITS}건 이상인 묶음만",
         },
-        "not_validated": "지도 물리·공간 40점 중 노후도·20m 인접 밀집도·입점 화기 업소(30점)는 화재 기록에 값이 없어 검증하지 못함",
-        "metrics_note": "AUC 0.5는 무작위, 1.0은 완벽. 구간은 Hanley-McNeil 95%. 상위 10% 적중률은 점수 상위 10% 화재 중 실제 피해 비율",
-        "targets": scores,
     }
-    stability = {str(year): retention(info["candidates"], split(test, (year,)), p95) for year in TEST_YEARS}
-    stability["combined"] = retention(info["candidates"], test, p95)
-    (DATA_DIR / "holdout.json").write_text(json.dumps(dict(train_candidates=info["candidates"], results=stability),
-                                                       ensure_ascii=False, indent=2) + "\n", encoding="utf8")
-    report["retention"] = {k: {target: {x: y for x, y in v.items() if x != "rules"}
-                                       for target, v in t.items()} for k, t in stability.items()}
-    REPORT_OUT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    DOC_OUT.parent.mkdir(parents=True, exist_ok=True)
-    DOC_OUT.write_text(render_markdown(report), encoding="utf-8")
-    print(f"      {REPORT_OUT.relative_to(ROOT_DIR)}, {DOC_OUT.relative_to(ROOT_DIR)}")
-
-
-def render_markdown(rep: dict[str, Any]) -> str:
-    lines = [
-        "# 점수 검증 (시간 분할)",
-        "",
-        "> `python scripts/validate_scores.py`가 만든 문서입니다. 숫자를 손으로 고치지 말고 스크립트를 다시 돌리세요.",
-        "",
-        f"- 학습: {rep['train_years'][0]}-{rep['train_years'][-1]}년 건축물 화재 {rep['n_train']:,}건으로 PCY + 본페로니 규칙 {rep['rule_count_train']}개를 다시 만듦",
-        f"- 시험: {rep['test_years'][0]}-{rep['test_years'][-1]}년 건축물 화재 {rep['n_test']:,}건 (학습에 안 쓴 미래 화재)",
-        f"- 대형 재산피해 기준: 학습 기간 전체 화재의 95백분위수 {rep['p95_property_damage_thousand_krw_train']:,}천원 이상",
-        f"- 시험 화재 중 재산 규칙이 하나라도 걸린 비율: {rep['pcy_matched_share_test']:.1%}",
-        "- AUC: 0.5는 동전 던지기, 1.0은 완벽. 괄호는 95% 구간. 상위 10% 적중률: 점수 상위 10% 화재 중 실제로 피해가 난 비율",
-        "",
-    ]
-    for key, t in rep["targets"].items():
-        lines += [
-            f"## {t['name']} (시험 기본 비율 {t['base_rate_test']:.1%}, {t['n_test_positive']:,}건)",
-            "",
-            "| 점수 | AUC (95% 구간) | 상위 10% 적중률 | 평균 대비 | 점수 종류 수 |",
-            "| --- | --- | --- | --- | --- |",
-        ]
-        for m in t["methods"].values():
-            lo, hi = m["auc_ci95"]
-            lines.append(
-                f"| {m['label']} | {m['auc']:.3f} ({lo:.3f}-{hi:.3f}) | {m['top10_hit_rate']:.1%} | {m['top10_vs_base']:.2f}배 | {m['distinct_scores']} |"
-            )
-        lines.append("")
-    d = rep["top10_prop_minus_single"]
-    lines.extend(["## 상위 10% 재산피해율 차이", "",
-                  f"PCY − 단일 품목 {d['difference']*100:+.2f}%p. 동일 사건 대응 부트스트랩 {d['repeats']}회 95% 구간 {d['ci95'][0]*100:+.2f} ~ {d['ci95'][1]*100:+.2f}%p.",
-                  "동점은 비례 배분한다. 사건 단위 재표집으로 지역·시간 군집 상관은 반영하지 않는다.", "",
-                  "## 학습 규칙의 시험 Lift ≥ 1.15 유지 건수", "",
-                  f"학습 후보 {rep['candidate_count']}쌍. 시험 미출현은 미유지로 센다. 미래 유의성 재검정과 구분한다.", ""])
-    for period, r in rep["retention"].items():
-        label = "두 해 합산" if period == "combined" else period
-        lines.append(f"- {label} 재산 {r['prop']['maintained']}/{r['prop']['total']}, 인명 {r['cas']['maintained']}/{r['cas']['total']}")
-    lines.extend(["", "연도·시도·용도별 결과는 [검증 JSON](../data/validation_report.json)의 groups에 있다. 300건 이상이고 양성·음성 각각 10건 이상인 집단만 싣는다. 재산 PCY와 인명 CART 기준이다.", ""])
-    wt = rep["weight_tuning"]
-    lines += [
-        "## PCY : 구조 섞는 비율",
-        "",
-        f"{wt['train_years'][0]}-{wt['train_years'][-1]}년으로 규칙을 만들고 {wt['valid_years'][0]}년 화재로 대형 재산피해 AUC를 잰 결과입니다 (시험 기간은 쓰지 않음).",
-        "",
-        "| PCY 비중 | " + " | ".join(wt["auc_by_pcy_weight"].keys()) + " |",
-        "| --- | " + " | ".join("---" for _ in wt["auc_by_pcy_weight"]) + " |",
-        "| AUC | " + " | ".join(f"{v:.3f}" for v in wt["auc_by_pcy_weight"].values()) + " |",
-        "",
-        f"고른 비율: PCY {wt['chosen_pcy_weight']}. PCY는 60, 구조는 10으로 나눴습니다. 재산 기준으로 고른 비중이며 인명 표의 혼합은 참고용입니다.",
-        "",
-        "## 검증하지 못한 것",
-        "",
-        f"- {rep['not_validated']}.",
-        "- 피해 순위 평가입니다. 발생 확률, 공식 안전 등급 또는 전체 100점의 보정 성능을 평가하지 않았습니다.",
-        "",
-    ]
-    return "\n".join(lines)
+    fire_data.save_json(REPORT_NAME, report)
+    print(f"저장: data/{REPORT_NAME}")
 
 
 if __name__ == "__main__":

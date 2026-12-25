@@ -1,1162 +1,3807 @@
 {
-  "method": "시간 분할 검증: 2020-2023 화재로 규칙·트리를 만들고 2024-2025 건축물 화재에서 대형 피해를 맞히는지 측정",
-  "train_years": [
-    2020,
-    2021,
-    2022,
-    2023
-  ],
-  "test_years": [
-    2024,
-    2025
-  ],
-  "n_train": 99472,
-  "n_test": 48865,
-  "p95_property_damage_thousand_krw_train": 35492,
-  "rule_count_train": 183,
-  "pcy_matched_share_test": 0.551,
-  "candidate_count": 438,
-  "top10_prop_minus_single": {
-    "difference": 0.02798,
-    "repeats": 500,
-    "ci95": [
-      0.01963,
-      0.03682
-    ]
+ "train_years": [
+  2020,
+  2021,
+  2022,
+  2023
+ ],
+ "test_years": [
+  2024,
+  2025
+ ],
+ "n_train": 99473,
+ "n_test": 48865,
+ "selection": {
+  "method": "2020-2023년에서 한 해씩 빼고 잰 AUC의 평균이 가장 큰 값. 같으면 더 단순한 쪽",
+  "c": {
+   "prop": {
+    "curve": {
+     "0.01": 0.8148,
+     "0.03": 0.8185,
+     "0.1": 0.8207,
+     "0.3": 0.8214,
+     "1.0": 0.8215,
+     "3.0": 0.8214
+    },
+    "chosen": 1.0
+   },
+   "cas": {
+    "curve": {
+     "0.01": 0.6325,
+     "0.03": 0.6331,
+     "0.1": 0.6328,
+     "0.3": 0.6323,
+     "1.0": 0.6317,
+     "3.0": 0.6314
+    },
+    "chosen": 0.03
+   },
+   "burn": {
+    "curve": {
+     "0.01": 0.7025,
+     "0.03": 0.7032,
+     "0.1": 0.7026,
+     "0.3": 0.7021,
+     "1.0": 0.7018,
+     "3.0": 0.7017
+    },
+    "chosen": 0.03
+   }
   },
-  "weight_tuning": {
-    "train_years": [
-      2020,
-      2021,
-      2022
-    ],
-    "valid_years": [
-      2023
-    ],
-    "auc_by_pcy_weight": {
-      "0.0": 0.6759,
-      "0.1": 0.7095,
-      "0.2": 0.7106,
-      "0.3": 0.7158,
-      "0.4": 0.7214,
-      "0.5": 0.7277,
-      "0.6": 0.7363,
-      "0.7": 0.7402,
-      "0.8": 0.7444,
-      "0.9": 0.7454,
-      "1.0": 0.7445
+  "depth": {
+   "prop": {
+    "curve": {
+     "2": 0.7465,
+     "3": 0.7711,
+     "4": 0.7841,
+     "5": 0.7934,
+     "6": 0.8003,
+     "7": 0.804,
+     "8": 0.8075,
+     "9": 0.8095,
+     "10": 0.81
     },
-    "chosen_pcy_weight": 0.9
+    "chosen": 10
+   },
+   "cas": {
+    "curve": {
+     "2": 0.6091,
+     "3": 0.6189,
+     "4": 0.6254,
+     "5": 0.6246,
+     "6": 0.6262,
+     "7": 0.6246,
+     "8": 0.6219,
+     "9": 0.6204,
+     "10": 0.6187
+    },
+    "chosen": 6
+   },
+   "burn": {
+    "curve": {
+     "2": 0.6568,
+     "3": 0.6727,
+     "4": 0.6844,
+     "5": 0.6905,
+     "6": 0.6927,
+     "7": 0.6924,
+     "8": 0.6907,
+     "9": 0.6909,
+     "10": 0.6918
+    },
+    "chosen": 6
+   }
   },
-  "not_validated": "지도 물리·공간 40점 중 노후도·20m 인접 밀집도·입점 화기 업소(30점)는 화재 기록에 값이 없어 검증하지 못함",
-  "metrics_note": "AUC 0.5는 무작위, 1.0은 완벽. 구간은 Hanley-McNeil 95%. 상위 10% 적중률은 점수 상위 10% 화재 중 실제 피해 비율",
-  "targets": {
-    "property": {
-      "name": "대형 재산피해",
-      "n_test_positive": 3743,
-      "base_rate_test": 0.0766,
-      "groups": {
-        "region/강원특별자치도": {
-          "n": 2251,
-          "positive": 219,
-          "auc": 0.6629,
-          "auc_ci95": [
-            0.622,
-            0.7038
-          ],
-          "top10_hit_rate": 0.2483,
-          "top10_vs_base": 2.55,
-          "distinct_scores": 36
-        },
-        "region/경기도": {
-          "n": 10868,
-          "positive": 1432,
-          "auc": 0.7312,
-          "auc_ci95": [
-            0.7157,
-            0.7467
-          ],
-          "top10_hit_rate": 0.3716,
-          "top10_vs_base": 2.82,
-          "distinct_scores": 35
-        },
-        "region/경상남도": {
-          "n": 3926,
-          "positive": 256,
-          "auc": 0.7146,
-          "auc_ci95": [
-            0.6783,
-            0.751
-          ],
-          "top10_hit_rate": 0.1788,
-          "top10_vs_base": 2.74,
-          "distinct_scores": 35
-        },
-        "region/경상북도": {
-          "n": 3453,
-          "positive": 366,
-          "auc": 0.6995,
-          "auc_ci95": [
-            0.6684,
-            0.7306
-          ],
-          "top10_hit_rate": 0.2677,
-          "top10_vs_base": 2.53,
-          "distinct_scores": 35
-        },
-        "region/광주광역시": {
-          "n": 1059,
-          "positive": 42,
-          "auc": 0.6659,
-          "auc_ci95": [
-            0.5746,
-            0.7573
-          ],
-          "top10_hit_rate": 0.1167,
-          "top10_vs_base": 2.94,
-          "distinct_scores": 31
-        },
-        "region/대구광역시": {
-          "n": 1744,
-          "positive": 67,
-          "auc": 0.748,
-          "auc_ci95": [
-            0.6793,
-            0.8166
-          ],
-          "top10_hit_rate": 0.1451,
-          "top10_vs_base": 3.78,
-          "distinct_scores": 32
-        },
-        "region/대전광역시": {
-          "n": 1078,
-          "positive": 47,
-          "auc": 0.6843,
-          "auc_ci95": [
-            0.5984,
-            0.7702
-          ],
-          "top10_hit_rate": 0.1776,
-          "top10_vs_base": 4.07,
-          "distinct_scores": 29
-        },
-        "region/부산광역시": {
-          "n": 3091,
-          "positive": 37,
-          "auc": 0.7975,
-          "auc_ci95": [
-            0.711,
-            0.884
-          ],
-          "top10_hit_rate": 0.0694,
-          "top10_vs_base": 5.8,
-          "distinct_scores": 34
-        },
-        "region/서울특별시": {
-          "n": 8542,
-          "positive": 187,
-          "auc": 0.6028,
-          "auc_ci95": [
-            0.5595,
-            0.6462
-          ],
-          "top10_hit_rate": 0.0578,
-          "top10_vs_base": 2.64,
-          "distinct_scores": 34
-        },
-        "region/울산광역시": {
-          "n": 926,
-          "positive": 50,
-          "auc": 0.7243,
-          "auc_ci95": [
-            0.6428,
-            0.8058
-          ],
-          "top10_hit_rate": 0.2118,
-          "top10_vs_base": 3.92,
-          "distinct_scores": 33
-        },
-        "region/인천광역시": {
-          "n": 1853,
-          "positive": 100,
-          "auc": 0.7861,
-          "auc_ci95": [
-            0.7322,
-            0.8401
-          ],
-          "top10_hit_rate": 0.2287,
-          "top10_vs_base": 4.24,
-          "distinct_scores": 33
-        },
-        "region/전라남도": {
-          "n": 2273,
-          "positive": 209,
-          "auc": 0.7102,
-          "auc_ci95": [
-            0.6695,
-            0.7509
-          ],
-          "top10_hit_rate": 0.2491,
-          "top10_vs_base": 2.71,
-          "distinct_scores": 33
-        },
-        "region/전북특별자치도": {
-          "n": 2316,
-          "positive": 151,
-          "auc": 0.7492,
-          "auc_ci95": [
-            0.7032,
-            0.7952
-          ],
-          "top10_hit_rate": 0.2003,
-          "top10_vs_base": 3.07,
-          "distinct_scores": 34
-        },
-        "region/제주특별자치도": {
-          "n": 717,
-          "positive": 57,
-          "auc": 0.6783,
-          "auc_ci95": [
-            0.5991,
-            0.7574
-          ],
-          "top10_hit_rate": 0.2151,
-          "top10_vs_base": 2.71,
-          "distinct_scores": 26
-        },
-        "region/충청남도": {
-          "n": 2772,
-          "positive": 278,
-          "auc": 0.6416,
-          "auc_ci95": [
-            0.6051,
-            0.6782
-          ],
-          "top10_hit_rate": 0.1706,
-          "top10_vs_base": 1.7,
-          "distinct_scores": 35
-        },
-        "region/충청북도": {
-          "n": 1710,
-          "positive": 221,
-          "auc": 0.7438,
-          "auc_ci95": [
-            0.7049,
-            0.7827
-          ],
-          "top10_hit_rate": 0.3492,
-          "top10_vs_base": 2.7,
-          "distinct_scores": 35
-        },
-        "usage/공동주택": {
-          "n": 9921,
-          "positive": 318,
-          "auc": 0.4989,
-          "auc_ci95": [
-            0.4667,
-            0.5311
-          ],
-          "top10_hit_rate": 0.0313,
-          "top10_vs_base": 0.98,
-          "distinct_scores": 22
-        },
-        "usage/공장시설": {
-          "n": 4093,
-          "positive": 860,
-          "auc": 0.6203,
-          "auc_ci95": [
-            0.5984,
-            0.6422
-          ],
-          "top10_hit_rate": 0.4076,
-          "top10_vs_base": 1.94,
-          "distinct_scores": 9
-        },
-        "usage/기타건축물": {
-          "n": 3506,
-          "positive": 119,
-          "auc": 0.6074,
-          "auc_ci95": [
-            0.5527,
-            0.662
-          ],
-          "top10_hit_rate": 0.0898,
-          "top10_vs_base": 2.65,
-          "distinct_scores": 25
-        },
-        "usage/기타주택": {
-          "n": 891,
-          "positive": 39,
-          "auc": 0.653,
-          "auc_ci95": [
-            0.5576,
-            0.7483
-          ],
-          "top10_hit_rate": 0.0936,
-          "top10_vs_base": 2.14,
-          "distinct_scores": 25
-        },
-        "usage/단독주택": {
-          "n": 10214,
-          "positive": 680,
-          "auc": 0.654,
-          "auc_ci95": [
-            0.631,
-            0.677
-          ],
-          "top10_hit_rate": 0.1803,
-          "top10_vs_base": 2.71,
-          "distinct_scores": 26
-        },
-        "usage/동식물시설": {
-          "n": 1774,
-          "positive": 377,
-          "auc": 0.6616,
-          "auc_ci95": [
-            0.6289,
-            0.6942
-          ],
-          "top10_hit_rate": 0.405,
-          "top10_vs_base": 1.91,
-          "distinct_scores": 9
-        },
-        "usage/숙박시설": {
-          "n": 748,
-          "positive": 40,
-          "auc": 0.6449,
-          "auc_ci95": [
-            0.5502,
-            0.7396
-          ],
-          "top10_hit_rate": 0.1521,
-          "top10_vs_base": 2.84,
-          "distinct_scores": 16
-        },
-        "usage/위생시설": {
-          "n": 342,
-          "positive": 82,
-          "auc": 0.6046,
-          "auc_ci95": [
-            0.5323,
-            0.677
-          ],
-          "top10_hit_rate": 0.381,
-          "top10_vs_base": 1.59,
-          "distinct_scores": 10
-        },
-        "usage/음식점": {
-          "n": 5036,
-          "positive": 171,
-          "auc": 0.6739,
-          "auc_ci95": [
-            0.6288,
-            0.7189
-          ],
-          "top10_hit_rate": 0.0854,
-          "top10_vs_base": 2.51,
-          "distinct_scores": 26
-        },
-        "usage/의료시설": {
-          "n": 331,
-          "positive": 19,
-          "auc": 0.4618,
-          "auc_ci95": [
-            0.3314,
-            0.5922
-          ],
-          "top10_hit_rate": 0.0302,
-          "top10_vs_base": 0.53,
-          "distinct_scores": 13
-        },
-        "usage/일반업무": {
-          "n": 2199,
-          "positive": 61,
-          "auc": 0.6547,
-          "auc_ci95": [
-            0.5789,
-            0.7305
-          ],
-          "top10_hit_rate": 0.0969,
-          "top10_vs_base": 3.49,
-          "distinct_scores": 16
-        },
-        "usage/일상서비스": {
-          "n": 1607,
-          "positive": 77,
-          "auc": 0.6913,
-          "auc_ci95": [
-            0.6244,
-            0.7582
-          ],
-          "top10_hit_rate": 0.1971,
-          "top10_vs_base": 4.11,
-          "distinct_scores": 23
-        },
-        "usage/자동차시설": {
-          "n": 462,
-          "positive": 88,
-          "auc": 0.5448,
-          "auc_ci95": [
-            0.4768,
-            0.6128
-          ],
-          "top10_hit_rate": 0.17,
-          "top10_vs_base": 0.89,
-          "distinct_scores": 22
-        },
-        "usage/작업장": {
-          "n": 572,
-          "positive": 97,
-          "auc": 0.6669,
-          "auc_ci95": [
-            0.6039,
-            0.73
-          ],
-          "top10_hit_rate": 0.3342,
-          "top10_vs_base": 1.97,
-          "distinct_scores": 10
-        },
-        "usage/종교시설": {
-          "n": 352,
-          "positive": 45,
-          "auc": 0.7214,
-          "auc_ci95": [
-            0.6333,
-            0.8095
-          ],
-          "top10_hit_rate": 0.1705,
-          "top10_vs_base": 1.33,
-          "distinct_scores": 23
-        },
-        "usage/창고시설": {
-          "n": 2579,
-          "positive": 411,
-          "auc": 0.6387,
-          "auc_ci95": [
-            0.6079,
-            0.6695
-          ],
-          "top10_hit_rate": 0.2844,
-          "top10_vs_base": 1.78,
-          "distinct_scores": 11
-        },
-        "usage/판매시설": {
-          "n": 1939,
-          "positive": 131,
-          "auc": 0.7307,
-          "auc_ci95": [
-            0.6805,
-            0.781
-          ],
-          "top10_hit_rate": 0.2156,
-          "top10_vs_base": 3.19,
-          "distinct_scores": 18
-        },
-        "usage/학교": {
-          "n": 353,
-          "positive": 17,
-          "auc": 0.4982,
-          "auc_ci95": [
-            0.3575,
-            0.639
-          ],
-          "top10_hit_rate": 0.0724,
-          "top10_vs_base": 1.5,
-          "distinct_scores": 15
-        },
-        "year/2024": {
-          "n": 24411,
-          "positive": 1802,
-          "auc": 0.741,
-          "auc_ci95": [
-            0.7276,
-            0.7545
-          ],
-          "top10_hit_rate": 0.252,
-          "top10_vs_base": 3.41,
-          "distinct_scores": 36
-        },
-        "year/2025": {
-          "n": 24454,
-          "positive": 1941,
-          "auc": 0.7371,
-          "auc_ci95": [
-            0.7241,
-            0.7501
-          ],
-          "top10_hit_rate": 0.2571,
-          "top10_vs_base": 3.24,
-          "distinct_scores": 36
-        }
+  "unknown": {
+   "prop": {
+    "rows": {
+     "용도": {
+      "empty": {
+       "auc": 0.78878,
+       "brier": 0.04621,
+       "calibration_error": 0.0305
       },
-      "methods": {
-        "pcy_target_only": {
-          "label": "PCY 점수 (이 피해 종류의 향상도만)",
-          "auc": 0.7389,
-          "auc_ci95": [
-            0.7296,
-            0.7483
-          ],
-          "top10_hit_rate": 0.2545,
-          "top10_vs_base": 3.32,
-          "distinct_scores": 36
-        },
-        "pcy_plus_weather": {
-          "label": "PCY 점수 + 기상 보정",
-          "auc": 0.7346,
-          "auc_ci95": [
-            0.7253,
-            0.744
-          ],
-          "top10_hit_rate": 0.2475,
-          "top10_vs_base": 3.23,
-          "distinct_scores": 70
-        },
-        "mix_current": {
-          "label": "PCY 60 : 구조 40",
-          "auc": 0.7326,
-          "auc_ci95": [
-            0.7232,
-            0.742
-          ],
-          "top10_hit_rate": 0.2252,
-          "top10_vs_base": 2.94,
-          "distinct_scores": 81
-        },
-        "mix_tuned": {
-          "label": "PCY 90 : 구조 10 (2023으로 고른 비율)",
-          "auc": 0.7395,
-          "auc_ci95": [
-            0.7302,
-            0.7489
-          ],
-          "top10_hit_rate": 0.2507,
-          "top10_vs_base": 3.27,
-          "distinct_scores": 94
-        },
-        "baseline_struct": {
-          "label": "단순 기준: 구조 가연성 점수만",
-          "auc": 0.674,
-          "auc_ci95": [
-            0.6643,
-            0.6838
-          ],
-          "top10_hit_rate": 0.1433,
-          "top10_vs_base": 1.87,
-          "distinct_scores": 5
-        },
-        "baseline_night": {
-          "label": "단순 기준: 심야(00-06) 화재냐",
-          "auc": 0.5451,
-          "auc_ci95": [
-            0.5353,
-            0.5549
-          ],
-          "top10_hit_rate": 0.1189,
-          "top10_vs_base": 1.55,
-          "distinct_scores": 2
-        },
-        "baseline_single_item": {
-          "label": "단순 기준: 단일 품목 최고 향상도 (쌍 없이)",
-          "auc": 0.7355,
-          "auc_ci95": [
-            0.7261,
-            0.7449
-          ],
-          "top10_hit_rate": 0.2265,
-          "top10_vs_base": 2.96,
-          "distinct_scores": 18
-        },
-        "tree": {
-          "label": "결정 트리 (깊이 4)",
-          "auc": 0.7429,
-          "auc_ci95": [
-            0.7336,
-            0.7523
-          ],
-          "top10_hit_rate": 0.2609,
-          "top10_vs_base": 3.41,
-          "distinct_scores": 16
-        }
+      "average": {
+       "auc": 0.80442,
+       "brier": 0.04299,
+       "calibration_error": 0.00477
       }
+     },
+     "구조": {
+      "empty": {
+       "auc": 0.80998,
+       "brier": 0.04281,
+       "calibration_error": 0.01005
+      },
+      "average": {
+       "auc": 0.8151,
+       "brier": 0.0426,
+       "calibration_error": 0.00685
+      }
+     },
+     "지붕": {
+      "empty": {
+       "auc": 0.80875,
+       "brier": 0.04268,
+       "calibration_error": 0.01103
+      },
+      "average": {
+       "auc": 0.8159,
+       "brier": 0.04234,
+       "calibration_error": 0.006
+      }
+     },
+     "층수": {
+      "empty": {
+       "auc": 0.80225,
+       "brier": 0.04365,
+       "calibration_error": 0.01648
+      },
+      "average": {
+       "auc": 0.8188,
+       "brier": 0.04201,
+       "calibration_error": 0.00495
+      }
+     },
+     "연면적": {
+      "empty": {
+       "auc": 0.7833,
+       "brier": 0.04485,
+       "calibration_error": 0.02088
+      },
+      "average": {
+       "auc": 0.80545,
+       "brier": 0.04288,
+       "calibration_error": 0.00543
+      }
+     },
+     "용도·구조·지붕": {
+      "empty": {
+       "auc": 0.7109,
+       "brier": 0.04734,
+       "calibration_error": 0.02738
+      },
+      "average": {
+       "auc": 0.7614,
+       "brier": 0.04478,
+       "calibration_error": 0.00565
+      }
+     }
     },
-    "casualty": {
-      "name": "인명피해",
-      "n_test_positive": 2825,
-      "base_rate_test": 0.0578,
-      "groups": {
-        "region/강원특별자치도": {
-          "n": 2251,
-          "positive": 172,
-          "auc": 0.6001,
-          "auc_ci95": [
-            0.5539,
-            0.6464
-          ],
-          "top10_hit_rate": 0.1349,
-          "top10_vs_base": 1.77,
-          "distinct_scores": 51
-        },
-        "region/경기도": {
-          "n": 10868,
-          "positive": 655,
-          "auc": 0.6212,
-          "auc_ci95": [
-            0.5977,
-            0.6448
-          ],
-          "top10_hit_rate": 0.1106,
-          "top10_vs_base": 1.84,
-          "distinct_scores": 51
-        },
-        "region/경상남도": {
-          "n": 3926,
-          "positive": 219,
-          "auc": 0.6606,
-          "auc_ci95": [
-            0.6203,
-            0.7009
-          ],
-          "top10_hit_rate": 0.1143,
-          "top10_vs_base": 2.05,
-          "distinct_scores": 51
-        },
-        "region/경상북도": {
-          "n": 3453,
-          "positive": 232,
-          "auc": 0.6316,
-          "auc_ci95": [
-            0.5921,
-            0.6712
-          ],
-          "top10_hit_rate": 0.1308,
-          "top10_vs_base": 1.95,
-          "distinct_scores": 51
-        },
-        "region/광주광역시": {
-          "n": 1059,
-          "positive": 75,
-          "auc": 0.6706,
-          "auc_ci95": [
-            0.6016,
-            0.7395
-          ],
-          "top10_hit_rate": 0.1473,
-          "top10_vs_base": 2.08,
-          "distinct_scores": 44
-        },
-        "region/대구광역시": {
-          "n": 1744,
-          "positive": 134,
-          "auc": 0.603,
-          "auc_ci95": [
-            0.5506,
-            0.6554
-          ],
-          "top10_hit_rate": 0.1711,
-          "top10_vs_base": 2.23,
-          "distinct_scores": 51
-        },
-        "region/대전광역시": {
-          "n": 1078,
-          "positive": 68,
-          "auc": 0.6074,
-          "auc_ci95": [
-            0.5342,
-            0.6805
-          ],
-          "top10_hit_rate": 0.1302,
-          "top10_vs_base": 2.06,
-          "distinct_scores": 45
-        },
-        "region/부산광역시": {
-          "n": 3091,
-          "positive": 153,
-          "auc": 0.6501,
-          "auc_ci95": [
-            0.6019,
-            0.6984
-          ],
-          "top10_hit_rate": 0.1043,
-          "top10_vs_base": 2.11,
-          "distinct_scores": 51
-        },
-        "region/서울특별시": {
-          "n": 8542,
-          "positive": 408,
-          "auc": 0.6047,
-          "auc_ci95": [
-            0.575,
-            0.6343
-          ],
-          "top10_hit_rate": 0.0868,
-          "top10_vs_base": 1.82,
-          "distinct_scores": 49
-        },
-        "region/울산광역시": {
-          "n": 926,
-          "positive": 63,
-          "auc": 0.5898,
-          "auc_ci95": [
-            0.5137,
-            0.6659
-          ],
-          "top10_hit_rate": 0.1452,
-          "top10_vs_base": 2.13,
-          "distinct_scores": 49
-        },
-        "region/인천광역시": {
-          "n": 1853,
-          "positive": 149,
-          "auc": 0.6031,
-          "auc_ci95": [
-            0.5534,
-            0.6529
-          ],
-          "top10_hit_rate": 0.1693,
-          "top10_vs_base": 2.1,
-          "distinct_scores": 49
-        },
-        "region/전라남도": {
-          "n": 2273,
-          "positive": 110,
-          "auc": 0.6324,
-          "auc_ci95": [
-            0.5753,
-            0.6894
-          ],
-          "top10_hit_rate": 0.1076,
-          "top10_vs_base": 2.22,
-          "distinct_scores": 51
-        },
-        "region/전북특별자치도": {
-          "n": 2316,
-          "positive": 99,
-          "auc": 0.6397,
-          "auc_ci95": [
-            0.5798,
-            0.6997
-          ],
-          "top10_hit_rate": 0.1076,
-          "top10_vs_base": 2.52,
-          "distinct_scores": 51
-        },
-        "region/제주특별자치도": {
-          "n": 717,
-          "positive": 42,
-          "auc": 0.6178,
-          "auc_ci95": [
-            0.525,
-            0.7107
-          ],
-          "top10_hit_rate": 0.1604,
-          "top10_vs_base": 2.74,
-          "distinct_scores": 48
-        },
-        "region/충청남도": {
-          "n": 2772,
-          "positive": 105,
-          "auc": 0.6882,
-          "auc_ci95": [
-            0.631,
-            0.7454
-          ],
-          "top10_hit_rate": 0.0943,
-          "top10_vs_base": 2.49,
-          "distinct_scores": 51
-        },
-        "region/충청북도": {
-          "n": 1710,
-          "positive": 121,
-          "auc": 0.6868,
-          "auc_ci95": [
-            0.6329,
-            0.7407
-          ],
-          "top10_hit_rate": 0.1731,
-          "top10_vs_base": 2.45,
-          "distinct_scores": 51
-        },
-        "usage/공동주택": {
-          "n": 9921,
-          "positive": 709,
-          "auc": 0.583,
-          "auc_ci95": [
-            0.5603,
-            0.6057
-          ],
-          "top10_hit_rate": 0.1256,
-          "top10_vs_base": 1.76,
-          "distinct_scores": 22
-        },
-        "usage/공장시설": {
-          "n": 4093,
-          "positive": 250,
-          "auc": 0.5513,
-          "auc_ci95": [
-            0.5135,
-            0.5891
-          ],
-          "top10_hit_rate": 0.0649,
-          "top10_vs_base": 1.06,
-          "distinct_scores": 17
-        },
-        "usage/기타건축물": {
-          "n": 3506,
-          "positive": 115,
-          "auc": 0.514,
-          "auc_ci95": [
-            0.4599,
-            0.5681
-          ],
-          "top10_hit_rate": 0.0342,
-          "top10_vs_base": 1.04,
-          "distinct_scores": 14
-        },
-        "usage/기타주택": {
-          "n": 891,
-          "positive": 65,
-          "auc": 0.5269,
-          "auc_ci95": [
-            0.453,
-            0.6008
-          ],
-          "top10_hit_rate": 0.0872,
-          "top10_vs_base": 1.2,
-          "distinct_scores": 21
-        },
-        "usage/단독주택": {
-          "n": 10214,
-          "positive": 877,
-          "auc": 0.5794,
-          "auc_ci95": [
-            0.5588,
-            0.5999
-          ],
-          "top10_hit_rate": 0.1414,
-          "top10_vs_base": 1.65,
-          "distinct_scores": 21
-        },
-        "usage/동식물시설": {
-          "n": 1774,
-          "positive": 52,
-          "auc": 0.5838,
-          "auc_ci95": [
-            0.5015,
-            0.6662
-          ],
-          "top10_hit_rate": 0.035,
-          "top10_vs_base": 1.19,
-          "distinct_scores": 13
-        },
-        "usage/숙박시설": {
-          "n": 748,
-          "positive": 89,
-          "auc": 0.545,
-          "auc_ci95": [
-            0.4799,
-            0.6101
-          ],
-          "top10_hit_rate": 0.1343,
-          "top10_vs_base": 1.13,
-          "distinct_scores": 10
-        },
-        "usage/위생시설": {
-          "n": 342,
-          "positive": 17,
-          "auc": 0.5538,
-          "auc_ci95": [
-            0.4093,
-            0.6982
-          ],
-          "top10_hit_rate": 0.0485,
-          "top10_vs_base": 0.98,
-          "distinct_scores": 10
-        },
-        "usage/음식점": {
-          "n": 5036,
-          "positive": 185,
-          "auc": 0.5711,
-          "auc_ci95": [
-            0.5275,
-            0.6148
-          ],
-          "top10_hit_rate": 0.0469,
-          "top10_vs_base": 1.28,
-          "distinct_scores": 14
-        },
-        "usage/의료시설": {
-          "n": 331,
-          "positive": 13,
-          "auc": 0.5104,
-          "auc_ci95": [
-            0.3491,
-            0.6717
-          ],
-          "top10_hit_rate": 0.0415,
-          "top10_vs_base": 1.06,
-          "distinct_scores": 6
-        },
-        "usage/일반업무": {
-          "n": 2199,
-          "positive": 72,
-          "auc": 0.5118,
-          "auc_ci95": [
-            0.4436,
-            0.5801
-          ],
-          "top10_hit_rate": 0.037,
-          "top10_vs_base": 1.13,
-          "distinct_scores": 13
-        },
-        "usage/일상서비스": {
-          "n": 1607,
-          "positive": 62,
-          "auc": 0.5411,
-          "auc_ci95": [
-            0.4663,
-            0.616
-          ],
-          "top10_hit_rate": 0.0443,
-          "top10_vs_base": 1.15,
-          "distinct_scores": 14
-        },
-        "usage/자동차시설": {
-          "n": 462,
-          "positive": 24,
-          "auc": 0.5323,
-          "auc_ci95": [
-            0.4116,
-            0.6531
-          ],
-          "top10_hit_rate": 0.0585,
-          "top10_vs_base": 1.13,
-          "distinct_scores": 13
-        },
-        "usage/작업장": {
-          "n": 572,
-          "positive": 40,
-          "auc": 0.517,
-          "auc_ci95": [
-            0.4234,
-            0.6107
-          ],
-          "top10_hit_rate": 0.0619,
-          "top10_vs_base": 0.88,
-          "distinct_scores": 14
-        },
-        "usage/종교시설": {
-          "n": 352,
-          "positive": 16,
-          "auc": 0.5095,
-          "auc_ci95": [
-            0.3637,
-            0.6553
-          ],
-          "top10_hit_rate": 0.0458,
-          "top10_vs_base": 1.01,
-          "distinct_scores": 14
-        },
-        "usage/창고시설": {
-          "n": 2579,
-          "positive": 89,
-          "auc": 0.5883,
-          "auc_ci95": [
-            0.5252,
-            0.6514
-          ],
-          "top10_hit_rate": 0.0496,
-          "top10_vs_base": 1.44,
-          "distinct_scores": 12
-        },
-        "usage/판매시설": {
-          "n": 1939,
-          "positive": 60,
-          "auc": 0.4921,
-          "auc_ci95": [
-            0.4182,
-            0.5659
-          ],
-          "top10_hit_rate": 0.0301,
-          "top10_vs_base": 0.97,
-          "distinct_scores": 11
-        },
-        "usage/학교": {
-          "n": 353,
-          "positive": 21,
-          "auc": 0.5543,
-          "auc_ci95": [
-            0.4237,
-            0.6848
-          ],
-          "top10_hit_rate": 0.0693,
-          "top10_vs_base": 1.16,
-          "distinct_scores": 9
-        },
-        "year/2024": {
-          "n": 24411,
-          "positive": 1397,
-          "auc": 0.6199,
-          "auc_ci95": [
-            0.6038,
-            0.636
-          ],
-          "top10_hit_rate": 0.1043,
-          "top10_vs_base": 1.82,
-          "distinct_scores": 51
-        },
-        "year/2025": {
-          "n": 24454,
-          "positive": 1428,
-          "auc": 0.6347,
-          "auc_ci95": [
-            0.6188,
-            0.6506
-          ],
-          "top10_hit_rate": 0.1267,
-          "top10_vs_base": 2.17,
-          "distinct_scores": 51
-        }
+    "average_better": 6,
+    "of": 6
+   },
+   "cas": {
+    "rows": {
+     "용도": {
+      "empty": {
+       "auc": 0.52517,
+       "brier": 0.05147,
+       "calibration_error": 0.01835
       },
-      "methods": {
-        "pcy_target_only": {
-          "label": "PCY 점수 (이 피해 종류의 향상도만)",
-          "auc": 0.6009,
-          "auc_ci95": [
-            0.5895,
-            0.6122
-          ],
-          "top10_hit_rate": 0.1063,
-          "top10_vs_base": 1.84,
-          "distinct_scores": 22
-        },
-        "pcy_plus_weather": {
-          "label": "PCY 점수 + 기상 보정",
-          "auc": 0.6034,
-          "auc_ci95": [
-            0.5921,
-            0.6148
-          ],
-          "top10_hit_rate": 0.1078,
-          "top10_vs_base": 1.86,
-          "distinct_scores": 50
-        },
-        "mix_current": {
-          "label": "PCY 60 : 구조 40",
-          "auc": 0.5939,
-          "auc_ci95": [
-            0.5826,
-            0.6052
-          ],
-          "top10_hit_rate": 0.0758,
-          "top10_vs_base": 1.31,
-          "distinct_scores": 55
-        },
-        "mix_tuned": {
-          "label": "PCY 90 : 구조 10 (2023으로 고른 비율)",
-          "auc": 0.6045,
-          "auc_ci95": [
-            0.5931,
-            0.6158
-          ],
-          "top10_hit_rate": 0.1042,
-          "top10_vs_base": 1.8,
-          "distinct_scores": 68
-        },
-        "baseline_struct": {
-          "label": "단순 기준: 구조 가연성 점수만",
-          "auc": 0.5053,
-          "auc_ci95": [
-            0.4943,
-            0.5163
-          ],
-          "top10_hit_rate": 0.0592,
-          "top10_vs_base": 1.02,
-          "distinct_scores": 5
-        },
-        "baseline_night": {
-          "label": "단순 기준: 심야(00-06) 화재냐",
-          "auc": 0.5234,
-          "auc_ci95": [
-            0.5123,
-            0.5345
-          ],
-          "top10_hit_rate": 0.0747,
-          "top10_vs_base": 1.29,
-          "distinct_scores": 2
-        },
-        "baseline_single_item": {
-          "label": "단순 기준: 단일 품목 최고 향상도 (쌍 없이)",
-          "auc": 0.5895,
-          "auc_ci95": [
-            0.5782,
-            0.6008
-          ],
-          "top10_hit_rate": 0.0859,
-          "top10_vs_base": 1.49,
-          "distinct_scores": 19
-        },
-        "tree": {
-          "label": "결정 트리 (깊이 6, 연면적 포함)",
-          "auc": 0.6274,
-          "auc_ci95": [
-            0.6161,
-            0.6387
-          ],
-          "top10_hit_rate": 0.1155,
-          "top10_vs_base": 2.0,
-          "distinct_scores": 51
-        },
-        "display": {
-          "label": "인명 표시 점수 (3배에서 상한)",
-          "auc": 0.6273,
-          "auc_ci95": [
-            0.616,
-            0.6387
-          ],
-          "top10_hit_rate": 0.1155,
-          "top10_vs_base": 2.0,
-          "distinct_scores": 37
-        }
+      "average": {
+       "auc": 0.57758,
+       "brier": 0.05094,
+       "calibration_error": 0.00575
       }
-    }
-  },
-  "retention": {
-    "2024": {
-      "prop": {
-        "total": 120,
-        "maintained": 118,
-        "unobserved": 0
+     },
+     "구조": {
+      "empty": {
+       "auc": 0.62862,
+       "brier": 0.05061,
+       "calibration_error": 0.0058
       },
-      "cas": {
-        "total": 63,
-        "maintained": 55,
-        "unobserved": 0
+      "average": {
+       "auc": 0.63297,
+       "brier": 0.05055,
+       "calibration_error": 0.00483
       }
+     },
+     "지붕": {
+      "empty": {
+       "auc": 0.63123,
+       "brier": 0.05055,
+       "calibration_error": 0.00502
+      },
+      "average": {
+       "auc": 0.63375,
+       "brier": 0.05053,
+       "calibration_error": 0.00447
+      }
+     },
+     "층수": {
+      "empty": {
+       "auc": 0.6315,
+       "brier": 0.05064,
+       "calibration_error": 0.0078
+      },
+      "average": {
+       "auc": 0.6332,
+       "brier": 0.05054,
+       "calibration_error": 0.00505
+      }
+     },
+     "연면적": {
+      "empty": {
+       "auc": 0.63028,
+       "brier": 0.05065,
+       "calibration_error": 0.00877
+      },
+      "average": {
+       "auc": 0.63288,
+       "brier": 0.05054,
+       "calibration_error": 0.00532
+      }
+     },
+     "용도·구조·지붕": {
+      "empty": {
+       "auc": 0.51002,
+       "brier": 0.05153,
+       "calibration_error": 0.019
+      },
+      "average": {
+       "auc": 0.54883,
+       "brier": 0.05107,
+       "calibration_error": 0.00565
+      }
+     }
     },
-    "2025": {
-      "prop": {
-        "total": 120,
-        "maintained": 119,
-        "unobserved": 0
+    "average_better": 6,
+    "of": 6
+   },
+   "burn": {
+    "rows": {
+     "용도": {
+      "empty": {
+       "auc": 0.68227,
+       "brier": 0.04732,
+       "calibration_error": 0.0063
       },
-      "cas": {
-        "total": 63,
-        "maintained": 59,
-        "unobserved": 0
+      "average": {
+       "auc": 0.6901,
+       "brier": 0.0472,
+       "calibration_error": 0.00492
       }
+     },
+     "구조": {
+      "empty": {
+       "auc": 0.69803,
+       "brier": 0.04711,
+       "calibration_error": 0.0078
+      },
+      "average": {
+       "auc": 0.70162,
+       "brier": 0.04701,
+       "calibration_error": 0.00528
+      }
+     },
+     "지붕": {
+      "empty": {
+       "auc": 0.69835,
+       "brier": 0.04711,
+       "calibration_error": 0.00603
+      },
+      "average": {
+       "auc": 0.70325,
+       "brier": 0.04699,
+       "calibration_error": 0.00485
+      }
+     },
+     "층수": {
+      "empty": {
+       "auc": 0.6996,
+       "brier": 0.04722,
+       "calibration_error": 0.01052
+      },
+      "average": {
+       "auc": 0.70298,
+       "brier": 0.047,
+       "calibration_error": 0.00528
+      }
+     },
+     "연면적": {
+      "empty": {
+       "auc": 0.63567,
+       "brier": 0.04825,
+       "calibration_error": 0.02278
+      },
+      "average": {
+       "auc": 0.67968,
+       "brier": 0.04724,
+       "calibration_error": 0.00447
+      }
+     },
+     "용도·구조·지붕": {
+      "empty": {
+       "auc": 0.65718,
+       "brier": 0.04759,
+       "calibration_error": 0.00898
+      },
+      "average": {
+       "auc": 0.67807,
+       "brier": 0.04731,
+       "calibration_error": 0.0048
+      }
+     }
     },
-    "combined": {
-      "prop": {
-        "total": 120,
-        "maintained": 120,
-        "unobserved": 0
-      },
-      "cas": {
-        "total": 63,
-        "maintained": 59,
-        "unobserved": 0
-      }
-    }
+    "average_better": 6,
+    "of": 6
+   }
   }
+ },
+ "limits": {
+  "prop": 48638.0,
+  "cas": 1,
+  "burn": 73.0
+ },
+ "rules": {
+  "n_pairs": 482,
+  "n_tests": 1446,
+  "alpha_adjusted": 3.457814661134163e-05,
+  "min_count": 995,
+  "tally": {
+   "prop": {
+    "lift_above_1": 181,
+    "passed": 143,
+    "rejected": 38
+   },
+   "cas": {
+    "lift_above_1": 210,
+    "passed": 88,
+    "rejected": 122
+   },
+   "burn": {
+    "lift_above_1": 268,
+    "passed": 149,
+    "rejected": 119
+   }
+  }
+ },
+ "targets": {
+  "prop": {
+   "name": "재산피해",
+   "definition": "재산피해액 상위 5%",
+   "limit": 48638.0,
+   "n_test_hits": 2828,
+   "base_rate_test": 0.0579,
+   "base_rate_train": 0.05,
+   "c": 1.0,
+   "tree_depth": 10,
+   "n_features": 192,
+   "methods": {
+    "map": {
+     "label": "지도 점수: PCY 항목 + 통과 규칙, 로지스틱 회귀",
+     "auc": 0.8022,
+     "pr_auc": 0.2543,
+     "top10_rate": 0.257,
+     "top10_vs_base": 4.44,
+     "distinct_scores": 15633,
+     "train_auc": 0.8282,
+     "brier": 0.04838,
+     "brier_skill": 0.1127,
+     "rmse": 0.22,
+     "mae": 0.0889,
+     "calibration_error": 0.0093,
+     "mean_predicted": 0.0486,
+     "observed": 0.0579,
+     "curve": [
+      {
+       "predicted": 0.0056,
+       "observed": 0.0117,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0088,
+       "observed": 0.0106,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0114,
+       "observed": 0.017,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0133,
+       "observed": 0.0209,
+       "n": 4887
+      },
+      {
+       "predicted": 0.016,
+       "observed": 0.0196,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0205,
+       "observed": 0.0325,
+       "n": 4887
+      },
+      {
+       "predicted": 0.028,
+       "observed": 0.0321,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0452,
+       "observed": 0.0567,
+       "n": 4887
+      },
+      {
+       "predicted": 0.098,
+       "observed": 0.1205,
+       "n": 4886
+      },
+      {
+       "predicted": 0.2389,
+       "observed": 0.257,
+       "n": 4887
+      }
+     ]
+    },
+    "items_only": {
+     "label": "항목만 쓴 로지스틱 회귀 (쌍 없음)",
+     "auc": 0.7904,
+     "pr_auc": 0.2357,
+     "top10_rate": 0.2494,
+     "top10_vs_base": 4.31,
+     "distinct_scores": 15640,
+     "train_auc": 0.8127,
+     "brier": 0.04907,
+     "brier_skill": 0.1,
+     "rmse": 0.2215,
+     "mae": 0.0902,
+     "calibration_error": 0.0096,
+     "mean_predicted": 0.0482,
+     "observed": 0.0579,
+     "curve": [
+      {
+       "predicted": 0.006,
+       "observed": 0.01,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0104,
+       "observed": 0.016,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0128,
+       "observed": 0.0196,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0153,
+       "observed": 0.0221,
+       "n": 4887
+      },
+      {
+       "predicted": 0.019,
+       "observed": 0.0219,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0242,
+       "observed": 0.0276,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0307,
+       "observed": 0.037,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0463,
+       "observed": 0.0606,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0898,
+       "observed": 0.1144,
+       "n": 4886
+      },
+      {
+       "predicted": 0.228,
+       "observed": 0.2494,
+       "n": 4887
+      }
+     ]
+    },
+    "tree": {
+     "label": "결정 트리 (깊이 10)",
+     "auc": 0.7944,
+     "pr_auc": 0.2289,
+     "top10_rate": 0.2441,
+     "top10_vs_base": 4.22,
+     "distinct_scores": 95,
+     "train_auc": 0.8175,
+     "brier": 0.04897,
+     "brier_skill": 0.1018,
+     "rmse": 0.2213,
+     "mae": 0.0902,
+     "calibration_error": 0.0093,
+     "mean_predicted": 0.0486,
+     "observed": 0.0579,
+     "curve": [
+      {
+       "predicted": 0.0067,
+       "observed": 0.0133,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0132,
+       "observed": 0.0186,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0132,
+       "observed": 0.0149,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0132,
+       "observed": 0.0192,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0132,
+       "observed": 0.0172,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0157,
+       "observed": 0.0225,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0303,
+       "observed": 0.0393,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0482,
+       "observed": 0.0632,
+       "n": 4887
+      },
+      {
+       "predicted": 0.1082,
+       "observed": 0.1269,
+       "n": 4886
+      },
+      {
+       "predicted": 0.2239,
+       "observed": 0.2435,
+       "n": 4887
+      }
+     ]
+    },
+    "best_rule": {
+     "label": "걸린 규칙 가운데 가장 큰 향상도",
+     "auc": 0.7667,
+     "pr_auc": 0.187,
+     "top10_rate": 0.2175,
+     "top10_vs_base": 3.76,
+     "distinct_scores": 84,
+     "train_auc": 0.7833,
+     "brier": 0.05027,
+     "brier_skill": 0.0781,
+     "rmse": 0.2242,
+     "mae": 0.0928,
+     "calibration_error": 0.0094,
+     "mean_predicted": 0.0485,
+     "observed": 0.0579,
+     "curve": [
+      {
+       "predicted": 0.0132,
+       "observed": 0.0172,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0132,
+       "observed": 0.0168,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0137,
+       "observed": 0.0211,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0143,
+       "observed": 0.0186,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0185,
+       "observed": 0.0262,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0225,
+       "observed": 0.0331,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0306,
+       "observed": 0.0364,
+       "n": 4886
+      },
+      {
+       "predicted": 0.049,
+       "observed": 0.0552,
+       "n": 4887
+      },
+      {
+       "predicted": 0.1126,
+       "observed": 0.1336,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1971,
+       "observed": 0.2204,
+       "n": 4887
+      }
+     ]
+    },
+    "single": {
+     "label": "조건 하나의 가장 큰 향상도",
+     "auc": 0.7571,
+     "pr_auc": 0.1497,
+     "top10_rate": 0.1869,
+     "top10_vs_base": 3.23,
+     "distinct_scores": 24,
+     "train_auc": 0.7667,
+     "brier": 0.05116,
+     "brier_skill": 0.0617,
+     "rmse": 0.2262,
+     "mae": 0.0946,
+     "calibration_error": 0.0093,
+     "mean_predicted": 0.0486,
+     "observed": 0.0579,
+     "curve": [
+      {
+       "predicted": 0.0135,
+       "observed": 0.0184,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0137,
+       "observed": 0.0164,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0139,
+       "observed": 0.0178,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0154,
+       "observed": 0.0192,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0206,
+       "observed": 0.0301,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0212,
+       "observed": 0.027,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0336,
+       "observed": 0.0401,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0554,
+       "observed": 0.0724,
+       "n": 4887
+      },
+      {
+       "predicted": 0.1328,
+       "observed": 0.1523,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1658,
+       "observed": 0.185,
+       "n": 4887
+      }
+     ]
+    },
+    "team": {
+     "label": "연구팀의 예전 배점 (PCY 60 + 구조 10)",
+     "auc": 0.7661,
+     "pr_auc": 0.179,
+     "top10_rate": 0.2109,
+     "top10_vs_base": 3.64,
+     "distinct_scores": 62,
+     "train_auc": 0.7796,
+     "brier": 0.05039,
+     "brier_skill": 0.0758,
+     "rmse": 0.2245,
+     "mae": 0.0926,
+     "calibration_error": 0.01,
+     "mean_predicted": 0.0479,
+     "observed": 0.0579,
+     "curve": [
+      {
+       "predicted": 0.0134,
+       "observed": 0.0186,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0134,
+       "observed": 0.0168,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0148,
+       "observed": 0.0188,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0159,
+       "observed": 0.0209,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0159,
+       "observed": 0.0233,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0171,
+       "observed": 0.0276,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0323,
+       "observed": 0.0389,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0599,
+       "observed": 0.0673,
+       "n": 4887
+      },
+      {
+       "predicted": 0.1067,
+       "observed": 0.1293,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1897,
+       "observed": 0.2171,
+       "n": 4887
+      }
+     ]
+    },
+    "official": {
+     "label": "공식 기준 해당 개수 (0~4)",
+     "auc": 0.5148,
+     "pr_auc": 0.0598,
+     "top10_rate": 0.0307,
+     "top10_vs_base": 0.53,
+     "distinct_scores": 5,
+     "train_auc": 0.5467,
+     "brier": 0.05457,
+     "brier_skill": -0.0008,
+     "rmse": 0.2336,
+     "mae": 0.102,
+     "calibration_error": 0.0094,
+     "mean_predicted": 0.0501,
+     "observed": 0.0579,
+     "curve": [
+      {
+       "predicted": 0.0386,
+       "observed": 0.0534,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0386,
+       "observed": 0.0438,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0386,
+       "observed": 0.062,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0386,
+       "observed": 0.0444,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0386,
+       "observed": 0.0528,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0608,
+       "observed": 0.07,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0619,
+       "observed": 0.0536,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0619,
+       "observed": 0.0702,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0619,
+       "observed": 0.0659,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0619,
+       "observed": 0.0626,
+       "n": 4887
+      }
+     ]
+    }
+   },
+   "spearman": {
+    "items_only": 0.907,
+    "tree": 0.765,
+    "best_rule": 0.669,
+    "single": 0.634,
+    "team": 0.651,
+    "official": 0.13
+   },
+   "difference": {
+    "items_only": {
+     "by_fire": {
+      "auc": {
+       "value": 0.8022,
+       "ci95": [
+        0.7933,
+        0.8111
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0118,
+       "ci95": [
+        0.0084,
+        0.0152
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0076,
+       "ci95": [
+        0.0007,
+        0.0146
+       ]
+      }
+     },
+     "by_region": {
+      "auc": {
+       "value": 0.8022,
+       "ci95": [
+        0.7903,
+        0.814
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0118,
+       "ci95": [
+        0.0082,
+        0.0154
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0076,
+       "ci95": [
+        0.0006,
+        0.0147
+       ]
+      }
+     }
+    },
+    "single": {
+     "by_fire": {
+      "auc": {
+       "value": 0.8022,
+       "ci95": [
+        0.7933,
+        0.8111
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0451,
+       "ci95": [
+        0.0389,
+        0.0513
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0701,
+       "ci95": [
+        0.0601,
+        0.0801
+       ]
+      }
+     },
+     "by_region": {
+      "auc": {
+       "value": 0.8022,
+       "ci95": [
+        0.7903,
+        0.814
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0451,
+       "ci95": [
+        0.0388,
+        0.0514
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0701,
+       "ci95": [
+        0.0528,
+        0.0874
+       ]
+      }
+     }
+    },
+    "team": {
+     "by_fire": {
+      "auc": {
+       "value": 0.8022,
+       "ci95": [
+        0.7933,
+        0.8111
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0361,
+       "ci95": [
+        0.0301,
+        0.0422
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0462,
+       "ci95": [
+        0.0369,
+        0.0554
+       ]
+      }
+     },
+     "by_region": {
+      "auc": {
+       "value": 0.8022,
+       "ci95": [
+        0.7903,
+        0.814
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0361,
+       "ci95": [
+        0.0298,
+        0.0424
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0462,
+       "ci95": [
+        0.0327,
+        0.0596
+       ]
+      }
+     }
+    }
+   },
+   "grades": [
+    {
+     "grade": "A",
+     "n": 9416,
+     "hits": 1815,
+     "rate": 0.1928,
+     "ci95": [
+      0.1849,
+      0.2008
+     ],
+     "vs_base": 3.33
+    },
+    {
+     "grade": "B",
+     "n": 9739,
+     "hits": 458,
+     "rate": 0.047,
+     "ci95": [
+      0.043,
+      0.0514
+     ],
+     "vs_base": 0.81
+    },
+    {
+     "grade": "C",
+     "n": 9971,
+     "hits": 257,
+     "rate": 0.0258,
+     "ci95": [
+      0.0228,
+      0.0291
+     ],
+     "vs_base": 0.45
+    },
+    {
+     "grade": "D",
+     "n": 10419,
+     "hits": 192,
+     "rate": 0.0184,
+     "ci95": [
+      0.016,
+      0.0212
+     ],
+     "vs_base": 0.32
+    },
+    {
+     "grade": "E",
+     "n": 9320,
+     "hits": 106,
+     "rate": 0.0114,
+     "ci95": [
+      0.0094,
+      0.0137
+     ],
+     "vs_base": 0.2
+    }
+   ],
+   "groups": {
+    "year": {
+     "rows": [
+      {
+       "group": "2025",
+       "n": 24454,
+       "hits": 1458,
+       "auc": 0.8009
+      },
+      {
+       "group": "2024",
+       "n": 24411,
+       "hits": 1370,
+       "auc": 0.8037
+      }
+     ],
+     "skipped": 0
+    },
+    "sido": {
+     "rows": [
+      {
+       "group": "경기도",
+       "n": 10868,
+       "hits": 1150,
+       "auc": 0.7807
+      },
+      {
+       "group": "서울특별시",
+       "n": 8542,
+       "hits": 125,
+       "auc": 0.7174
+      },
+      {
+       "group": "경상남도",
+       "n": 3926,
+       "hits": 202,
+       "auc": 0.78
+      },
+      {
+       "group": "경상북도",
+       "n": 3453,
+       "hits": 256,
+       "auc": 0.7939
+      },
+      {
+       "group": "충청남도",
+       "n": 2772,
+       "hits": 190,
+       "auc": 0.7598
+      },
+      {
+       "group": "전북특별자치도",
+       "n": 2316,
+       "hits": 104,
+       "auc": 0.829
+      },
+      {
+       "group": "전라남도",
+       "n": 2273,
+       "hits": 150,
+       "auc": 0.8079
+      },
+      {
+       "group": "강원특별자치도",
+       "n": 2251,
+       "hits": 153,
+       "auc": 0.7359
+      },
+      {
+       "group": "인천광역시",
+       "n": 1853,
+       "hits": 88,
+       "auc": 0.7989
+      },
+      {
+       "group": "대구광역시",
+       "n": 1744,
+       "hits": 54,
+       "auc": 0.8422
+      },
+      {
+       "group": "충청북도",
+       "n": 1710,
+       "hits": 168,
+       "auc": 0.8358
+      },
+      {
+       "group": "대전광역시",
+       "n": 1078,
+       "hits": 35,
+       "auc": 0.7877
+      },
+      {
+       "group": "울산광역시",
+       "n": 926,
+       "hits": 33,
+       "auc": 0.8025
+      },
+      {
+       "group": "제주특별자치도",
+       "n": 717,
+       "hits": 44,
+       "auc": 0.798
+      }
+     ],
+     "skipped": 3
+    },
+    "use": {
+     "rows": [
+      {
+       "group": "단독주택",
+       "n": 10214,
+       "hits": 420,
+       "auc": 0.7158
+      },
+      {
+       "group": "공동주택",
+       "n": 9921,
+       "hits": 205,
+       "auc": 0.6051
+      },
+      {
+       "group": "그 밖·미상",
+       "n": 7823,
+       "hits": 277,
+       "auc": 0.7664
+      },
+      {
+       "group": "음식점",
+       "n": 5036,
+       "hits": 127,
+       "auc": 0.7368
+      },
+      {
+       "group": "공장시설",
+       "n": 4093,
+       "hits": 717,
+       "auc": 0.6503
+      },
+      {
+       "group": "창고시설",
+       "n": 2579,
+       "hits": 326,
+       "auc": 0.8078
+      },
+      {
+       "group": "일반업무",
+       "n": 2199,
+       "hits": 40,
+       "auc": 0.6815
+      },
+      {
+       "group": "판매시설",
+       "n": 1939,
+       "hits": 107,
+       "auc": 0.7435
+      },
+      {
+       "group": "동식물시설",
+       "n": 1774,
+       "hits": 333,
+       "auc": 0.7951
+      },
+      {
+       "group": "숙박시설",
+       "n": 748,
+       "hits": 30,
+       "auc": 0.6515
+      },
+      {
+       "group": "자동차시설",
+       "n": 462,
+       "hits": 75,
+       "auc": 0.5778
+      },
+      {
+       "group": "종교시설",
+       "n": 352,
+       "hits": 32,
+       "auc": 0.7215
+      },
+      {
+       "group": "위생시설",
+       "n": 342,
+       "hits": 68,
+       "auc": 0.6073
+      }
+     ],
+     "skipped": 9
+    }
+   },
+   "retention": {
+    "passed": {
+     "n": 143,
+     "lift_above_1": 143,
+     "above_1_each_year": 140,
+     "significant_again": 136,
+     "mean_lift_train": 2.65,
+     "mean_lift_test": 2.64
+    },
+    "rejected": {
+     "n": 38,
+     "lift_above_1": 31,
+     "above_1_each_year": 29,
+     "significant_again": 13,
+     "mean_lift_train": 1.18,
+     "mean_lift_test": 1.28
+    }
+   },
+   "by_official_count": [
+    {
+     "count": 0,
+     "n": 24644,
+     "cells": {
+      "A": {
+       "n": 3480,
+       "hits": 686
+      },
+      "B": {
+       "n": 5034,
+       "hits": 267
+      },
+      "C": {
+       "n": 5245,
+       "hits": 142
+      },
+      "D": {
+       "n": 4462,
+       "hits": 89
+      },
+      "E": {
+       "n": 6423,
+       "hits": 81
+      }
+     }
+    },
+    {
+     "count": 1,
+     "n": 19445,
+     "cells": {
+      "A": {
+       "n": 5504,
+       "hits": 1072
+      },
+      "B": {
+       "n": 3691,
+       "hits": 167
+      },
+      "C": {
+       "n": 3196,
+       "hits": 80
+      },
+      "D": {
+       "n": 4635,
+       "hits": 84
+      },
+      "E": {
+       "n": 2419,
+       "hits": 18
+      }
+     }
+    },
+    {
+     "count": 2,
+     "n": 3847,
+     "cells": {
+      "A": {
+       "n": 295,
+       "hits": 45
+      },
+      "B": {
+       "n": 741,
+       "hits": 16
+      },
+      "C": {
+       "n": 1167,
+       "hits": 28
+      },
+      "D": {
+       "n": 1216,
+       "hits": 19
+      },
+      "E": {
+       "n": 428,
+       "hits": 5
+      }
+     }
+    },
+    {
+     "count": 3,
+     "n": 879,
+     "cells": {
+      "A": {
+       "n": 135,
+       "hits": 12
+      },
+      "B": {
+       "n": 258,
+       "hits": 8
+      },
+      "C": {
+       "n": 334,
+       "hits": 7
+      },
+      "D": {
+       "n": 103,
+       "hits": 0
+      },
+      "E": {
+       "n": 49,
+       "hits": 2
+      }
+     }
+    },
+    {
+     "count": 4,
+     "n": 50,
+     "cells": {
+      "A": {
+       "n": 2,
+       "hits": 0
+      },
+      "B": {
+       "n": 15,
+       "hits": 0
+      },
+      "C": {
+       "n": 29,
+       "hits": 0
+      },
+      "D": {
+       "n": 3,
+       "hits": 0
+      },
+      "E": {
+       "n": 1,
+       "hits": 0
+      }
+     }
+    }
+   ],
+   "official_major": {
+    "n": 52,
+    "by_grade": {
+     "A": 38,
+     "B": 6,
+     "C": 3,
+     "D": 4,
+     "E": 1
+    }
+   },
+   "hidden": {
+    "용도": {
+     "empty": {
+      "auc": 0.77,
+      "brier": 0.05388,
+      "calibration_error": 0.0391,
+      "mean_predicted": 0.0188,
+      "observed": 0.0579
+     },
+     "average": {
+      "auc": 0.7864,
+      "brier": 0.04949,
+      "calibration_error": 0.0082,
+      "mean_predicted": 0.0497,
+      "observed": 0.0579
+     }
+    },
+    "구조": {
+     "empty": {
+      "auc": 0.7857,
+      "brier": 0.0496,
+      "calibration_error": 0.0184,
+      "mean_predicted": 0.0395,
+      "observed": 0.0579
+     },
+     "average": {
+      "auc": 0.795,
+      "brier": 0.04884,
+      "calibration_error": 0.0062,
+      "mean_predicted": 0.0522,
+      "observed": 0.0579
+     }
+    },
+    "지붕": {
+     "empty": {
+      "auc": 0.7845,
+      "brier": 0.04913,
+      "calibration_error": 0.0087,
+      "mean_predicted": 0.0566,
+      "observed": 0.0579
+     },
+     "average": {
+      "auc": 0.795,
+      "brier": 0.04867,
+      "calibration_error": 0.0085,
+      "mean_predicted": 0.0494,
+      "observed": 0.0579
+     }
+    },
+    "층수": {
+     "empty": {
+      "auc": 0.7832,
+      "brier": 0.05055,
+      "calibration_error": 0.025,
+      "mean_predicted": 0.0329,
+      "observed": 0.0579
+     },
+     "average": {
+      "auc": 0.8004,
+      "brier": 0.0484,
+      "calibration_error": 0.0094,
+      "mean_predicted": 0.0484,
+      "observed": 0.0579
+     }
+    },
+    "연면적": {
+     "empty": {
+      "auc": 0.7747,
+      "brier": 0.052,
+      "calibration_error": 0.0302,
+      "mean_predicted": 0.0277,
+      "observed": 0.0579
+     },
+     "average": {
+      "auc": 0.7892,
+      "brier": 0.04931,
+      "calibration_error": 0.0092,
+      "mean_predicted": 0.0487,
+      "observed": 0.0579
+     }
+    },
+    "용도·구조·지붕": {
+     "empty": {
+      "auc": 0.681,
+      "brier": 0.05494,
+      "calibration_error": 0.0352,
+      "mean_predicted": 0.0227,
+      "observed": 0.0579
+     },
+     "average": {
+      "auc": 0.7432,
+      "brier": 0.05165,
+      "calibration_error": 0.0075,
+      "mean_predicted": 0.0504,
+      "observed": 0.0579
+     }
+    }
+   }
+  },
+  "cas": {
+   "name": "인명피해",
+   "definition": "사상자 1명 이상",
+   "limit": 1,
+   "n_test_hits": 2825,
+   "base_rate_test": 0.0578,
+   "base_rate_train": 0.0541,
+   "c": 0.03,
+   "tree_depth": 6,
+   "n_features": 137,
+   "methods": {
+    "map": {
+     "label": "지도 점수: PCY 항목 + 통과 규칙, 로지스틱 회귀",
+     "auc": 0.6354,
+     "pr_auc": 0.0956,
+     "top10_rate": 0.1152,
+     "top10_vs_base": 1.99,
+     "distinct_scores": 15054,
+     "train_auc": 0.6424,
+     "brier": 0.05374,
+     "brier_skill": 0.0133,
+     "rmse": 0.2318,
+     "mae": 0.1042,
+     "calibration_error": 0.0041,
+     "mean_predicted": 0.054,
+     "observed": 0.0578,
+     "curve": [
+      {
+       "predicted": 0.0243,
+       "observed": 0.0284,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0299,
+       "observed": 0.0297,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0342,
+       "observed": 0.0366,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0388,
+       "observed": 0.0372,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0448,
+       "observed": 0.0503,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0525,
+       "observed": 0.061,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0594,
+       "observed": 0.0622,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0678,
+       "observed": 0.0685,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0789,
+       "observed": 0.0888,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1095,
+       "observed": 0.1152,
+       "n": 4887
+      }
+     ]
+    },
+    "items_only": {
+     "label": "항목만 쓴 로지스틱 회귀 (쌍 없음)",
+     "auc": 0.6265,
+     "pr_auc": 0.0936,
+     "top10_rate": 0.1124,
+     "top10_vs_base": 1.94,
+     "distinct_scores": 14951,
+     "train_auc": 0.6301,
+     "brier": 0.05386,
+     "brier_skill": 0.0112,
+     "rmse": 0.2321,
+     "mae": 0.1046,
+     "calibration_error": 0.0053,
+     "mean_predicted": 0.0541,
+     "observed": 0.0578,
+     "curve": [
+      {
+       "predicted": 0.0256,
+       "observed": 0.0274,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0309,
+       "observed": 0.0368,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0345,
+       "observed": 0.035,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0388,
+       "observed": 0.0409,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0452,
+       "observed": 0.0479,
+       "n": 4886
+      },
+      {
+       "predicted": 0.056,
+       "observed": 0.0579,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0656,
+       "observed": 0.0665,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0719,
+       "observed": 0.064,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0789,
+       "observed": 0.0892,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0938,
+       "observed": 0.1123,
+       "n": 4887
+      }
+     ]
+    },
+    "tree": {
+     "label": "결정 트리 (깊이 6)",
+     "auc": 0.6254,
+     "pr_auc": 0.089,
+     "top10_rate": 0.1141,
+     "top10_vs_base": 1.97,
+     "distinct_scores": 46,
+     "train_auc": 0.6393,
+     "brier": 0.05383,
+     "brier_skill": 0.0118,
+     "rmse": 0.232,
+     "mae": 0.1046,
+     "calibration_error": 0.0048,
+     "mean_predicted": 0.0544,
+     "observed": 0.0578,
+     "curve": [
+      {
+       "predicted": 0.0227,
+       "observed": 0.0289,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0322,
+       "observed": 0.0401,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0354,
+       "observed": 0.0325,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0354,
+       "observed": 0.0356,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0412,
+       "observed": 0.0465,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0543,
+       "observed": 0.0593,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0617,
+       "observed": 0.0684,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0712,
+       "observed": 0.0788,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0789,
+       "observed": 0.0747,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1111,
+       "observed": 0.1134,
+       "n": 4887
+      }
+     ]
+    },
+    "best_rule": {
+     "label": "걸린 규칙 가운데 가장 큰 향상도",
+     "auc": 0.6057,
+     "pr_auc": 0.0866,
+     "top10_rate": 0.1118,
+     "top10_vs_base": 1.93,
+     "distinct_scores": 59,
+     "train_auc": 0.6113,
+     "brier": 0.05392,
+     "brier_skill": 0.01,
+     "rmse": 0.2322,
+     "mae": 0.1045,
+     "calibration_error": 0.0044,
+     "mean_predicted": 0.054,
+     "observed": 0.0578,
+     "curve": [
+      {
+       "predicted": 0.0367,
+       "observed": 0.0448,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0367,
+       "observed": 0.0372,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0367,
+       "observed": 0.0428,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0369,
+       "observed": 0.0374,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0396,
+       "observed": 0.0415,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0439,
+       "observed": 0.0487,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0595,
+       "observed": 0.0569,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0648,
+       "observed": 0.0731,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0793,
+       "observed": 0.0858,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1055,
+       "observed": 0.1099,
+       "n": 4887
+      }
+     ]
+    },
+    "single": {
+     "label": "조건 하나의 가장 큰 향상도",
+     "auc": 0.5965,
+     "pr_auc": 0.0777,
+     "top10_rate": 0.0909,
+     "top10_vs_base": 1.57,
+     "distinct_scores": 25,
+     "train_auc": 0.5981,
+     "brier": 0.05406,
+     "brier_skill": 0.0075,
+     "rmse": 0.2325,
+     "mae": 0.1052,
+     "calibration_error": 0.0051,
+     "mean_predicted": 0.0545,
+     "observed": 0.0578,
+     "curve": [
+      {
+       "predicted": 0.0353,
+       "observed": 0.0454,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0368,
+       "observed": 0.0428,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0368,
+       "observed": 0.035,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0368,
+       "observed": 0.0413,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0368,
+       "observed": 0.0338,
+       "n": 4886
+      },
+      {
+       "predicted": 0.054,
+       "observed": 0.0595,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0742,
+       "observed": 0.0739,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0751,
+       "observed": 0.0712,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0778,
+       "observed": 0.0853,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0813,
+       "observed": 0.0898,
+       "n": 4887
+      }
+     ]
+    },
+    "team": {
+     "label": "연구팀의 예전 배점 (PCY 60 + 구조 10)",
+     "auc": 0.6095,
+     "pr_auc": 0.0867,
+     "top10_rate": 0.1089,
+     "top10_vs_base": 1.88,
+     "distinct_scores": 38,
+     "train_auc": 0.6112,
+     "brier": 0.05392,
+     "brier_skill": 0.01,
+     "rmse": 0.2322,
+     "mae": 0.1043,
+     "calibration_error": 0.004,
+     "mean_predicted": 0.0538,
+     "observed": 0.0578,
+     "curve": [
+      {
+       "predicted": 0.033,
+       "observed": 0.0334,
+       "n": 4886
+      },
+      {
+       "predicted": 0.033,
+       "observed": 0.0366,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0375,
+       "observed": 0.0434,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0412,
+       "observed": 0.044,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0414,
+       "observed": 0.0483,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0466,
+       "observed": 0.052,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0606,
+       "observed": 0.061,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0672,
+       "observed": 0.071,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0761,
+       "observed": 0.0796,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1012,
+       "observed": 0.1089,
+       "n": 4887
+      }
+     ]
+    },
+    "official": {
+     "label": "공식 기준 해당 개수 (0~4)",
+     "auc": 0.485,
+     "pr_auc": 0.0559,
+     "top10_rate": 0.0461,
+     "top10_vs_base": 0.8,
+     "distinct_scores": 5,
+     "train_auc": 0.485,
+     "brier": 0.05449,
+     "brier_skill": -0.0003,
+     "rmse": 0.2334,
+     "mae": 0.1057,
+     "calibration_error": 0.0069,
+     "mean_predicted": 0.0541,
+     "observed": 0.0578,
+     "curve": [
+      {
+       "predicted": 0.0541,
+       "observed": 0.0663,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0541,
+       "observed": 0.0595,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0541,
+       "observed": 0.0512,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0541,
+       "observed": 0.0481,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0541,
+       "observed": 0.0618,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0541,
+       "observed": 0.0647,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0541,
+       "observed": 0.0667,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0541,
+       "observed": 0.0487,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0541,
+       "observed": 0.0524,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0543,
+       "observed": 0.0587,
+       "n": 4887
+      }
+     ]
+    }
+   },
+   "spearman": {
+    "items_only": 0.921,
+    "tree": 0.886,
+    "best_rule": 0.772,
+    "single": 0.735,
+    "team": 0.77,
+    "official": -0.082
+   },
+   "difference": {
+    "items_only": {
+     "by_fire": {
+      "auc": {
+       "value": 0.6354,
+       "ci95": [
+        0.6249,
+        0.6459
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0088,
+       "ci95": [
+        0.0048,
+        0.0129
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0029,
+       "ci95": [
+        -0.0038,
+        0.0095
+       ]
+      }
+     },
+     "by_region": {
+      "auc": {
+       "value": 0.6354,
+       "ci95": [
+        0.6239,
+        0.6468
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0088,
+       "ci95": [
+        0.0048,
+        0.0129
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0029,
+       "ci95": [
+        -0.0042,
+        0.0099
+       ]
+      }
+     }
+    },
+    "single": {
+     "by_fire": {
+      "auc": {
+       "value": 0.6354,
+       "ci95": [
+        0.6249,
+        0.6459
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0389,
+       "ci95": [
+        0.031,
+        0.0467
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0243,
+       "ci95": [
+        0.0158,
+        0.0327
+       ]
+      }
+     },
+     "by_region": {
+      "auc": {
+       "value": 0.6354,
+       "ci95": [
+        0.6239,
+        0.6468
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0389,
+       "ci95": [
+        0.0311,
+        0.0467
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0243,
+       "ci95": [
+        0.015,
+        0.0336
+       ]
+      }
+     }
+    },
+    "team": {
+     "by_fire": {
+      "auc": {
+       "value": 0.6354,
+       "ci95": [
+        0.6249,
+        0.6459
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0259,
+       "ci95": [
+        0.0192,
+        0.0326
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0063,
+       "ci95": [
+        -0.0003,
+        0.013
+       ]
+      }
+     },
+     "by_region": {
+      "auc": {
+       "value": 0.6354,
+       "ci95": [
+        0.6239,
+        0.6468
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0259,
+       "ci95": [
+        0.0192,
+        0.0326
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0063,
+       "ci95": [
+        -0.0008,
+        0.0135
+       ]
+      }
+     }
+    }
+   },
+   "grades": [
+    {
+     "grade": "A",
+     "n": 9863,
+     "hits": 1004,
+     "rate": 0.1018,
+     "ci95": [
+      0.096,
+      0.1079
+     ],
+     "vs_base": 1.76
+    },
+    {
+     "grade": "B",
+     "n": 9672,
+     "hits": 632,
+     "rate": 0.0653,
+     "ci95": [
+      0.0606,
+      0.0704
+     ],
+     "vs_base": 1.13
+    },
+    {
+     "grade": "C",
+     "n": 9775,
+     "hits": 544,
+     "rate": 0.0557,
+     "ci95": [
+      0.0513,
+      0.0604
+     ],
+     "vs_base": 0.96
+    },
+    {
+     "grade": "D",
+     "n": 9817,
+     "hits": 361,
+     "rate": 0.0368,
+     "ci95": [
+      0.0332,
+      0.0407
+     ],
+     "vs_base": 0.64
+    },
+    {
+     "grade": "E",
+     "n": 9738,
+     "hits": 284,
+     "rate": 0.0292,
+     "ci95": [
+      0.026,
+      0.0327
+     ],
+     "vs_base": 0.5
+    }
+   ],
+   "groups": {
+    "year": {
+     "rows": [
+      {
+       "group": "2025",
+       "n": 24454,
+       "hits": 1428,
+       "auc": 0.6436
+      },
+      {
+       "group": "2024",
+       "n": 24411,
+       "hits": 1397,
+       "auc": 0.6269
+      }
+     ],
+     "skipped": 0
+    },
+    "sido": {
+     "rows": [
+      {
+       "group": "경기도",
+       "n": 10868,
+       "hits": 655,
+       "auc": 0.6184
+      },
+      {
+       "group": "서울특별시",
+       "n": 8542,
+       "hits": 408,
+       "auc": 0.6083
+      },
+      {
+       "group": "경상남도",
+       "n": 3926,
+       "hits": 219,
+       "auc": 0.6593
+      },
+      {
+       "group": "경상북도",
+       "n": 3453,
+       "hits": 232,
+       "auc": 0.6422
+      },
+      {
+       "group": "부산광역시",
+       "n": 3091,
+       "hits": 153,
+       "auc": 0.6702
+      },
+      {
+       "group": "충청남도",
+       "n": 2772,
+       "hits": 105,
+       "auc": 0.6948
+      },
+      {
+       "group": "전북특별자치도",
+       "n": 2316,
+       "hits": 99,
+       "auc": 0.6459
+      },
+      {
+       "group": "전라남도",
+       "n": 2273,
+       "hits": 110,
+       "auc": 0.6562
+      },
+      {
+       "group": "강원특별자치도",
+       "n": 2251,
+       "hits": 172,
+       "auc": 0.6118
+      },
+      {
+       "group": "인천광역시",
+       "n": 1853,
+       "hits": 149,
+       "auc": 0.6056
+      },
+      {
+       "group": "대구광역시",
+       "n": 1744,
+       "hits": 134,
+       "auc": 0.6279
+      },
+      {
+       "group": "충청북도",
+       "n": 1710,
+       "hits": 121,
+       "auc": 0.7064
+      },
+      {
+       "group": "대전광역시",
+       "n": 1078,
+       "hits": 68,
+       "auc": 0.6219
+      },
+      {
+       "group": "광주광역시",
+       "n": 1059,
+       "hits": 75,
+       "auc": 0.7141
+      },
+      {
+       "group": "울산광역시",
+       "n": 926,
+       "hits": 63,
+       "auc": 0.5999
+      },
+      {
+       "group": "제주특별자치도",
+       "n": 717,
+       "hits": 42,
+       "auc": 0.6676
+      }
+     ],
+     "skipped": 1
+    },
+    "use": {
+     "rows": [
+      {
+       "group": "단독주택",
+       "n": 10214,
+       "hits": 877,
+       "auc": 0.5793
+      },
+      {
+       "group": "공동주택",
+       "n": 9921,
+       "hits": 709,
+       "auc": 0.5988
+      },
+      {
+       "group": "그 밖·미상",
+       "n": 7823,
+       "hits": 330,
+       "auc": 0.5799
+      },
+      {
+       "group": "음식점",
+       "n": 5036,
+       "hits": 185,
+       "auc": 0.556
+      },
+      {
+       "group": "공장시설",
+       "n": 4093,
+       "hits": 250,
+       "auc": 0.5769
+      },
+      {
+       "group": "창고시설",
+       "n": 2579,
+       "hits": 89,
+       "auc": 0.5965
+      },
+      {
+       "group": "일반업무",
+       "n": 2199,
+       "hits": 72,
+       "auc": 0.5403
+      },
+      {
+       "group": "판매시설",
+       "n": 1939,
+       "hits": 60,
+       "auc": 0.4808
+      },
+      {
+       "group": "동식물시설",
+       "n": 1774,
+       "hits": 52,
+       "auc": 0.6421
+      },
+      {
+       "group": "숙박시설",
+       "n": 748,
+       "hits": 89,
+       "auc": 0.5383
+      }
+     ],
+     "skipped": 12
+    }
+   },
+   "retention": {
+    "passed": {
+     "n": 88,
+     "lift_above_1": 88,
+     "above_1_each_year": 87,
+     "significant_again": 73,
+     "mean_lift_train": 1.47,
+     "mean_lift_test": 1.47
+    },
+    "rejected": {
+     "n": 122,
+     "lift_above_1": 96,
+     "above_1_each_year": 65,
+     "significant_again": 4,
+     "mean_lift_train": 1.13,
+     "mean_lift_test": 1.13
+    }
+   },
+   "by_official_count": [
+    {
+     "count": 0,
+     "n": 24644,
+     "cells": {
+      "A": {
+       "n": 6412,
+       "hits": 652
+      },
+      "B": {
+       "n": 4671,
+       "hits": 299
+      },
+      "C": {
+       "n": 3660,
+       "hits": 206
+      },
+      "D": {
+       "n": 3968,
+       "hits": 159
+      },
+      "E": {
+       "n": 5933,
+       "hits": 166
+      }
+     }
+    },
+    {
+     "count": 1,
+     "n": 19445,
+     "cells": {
+      "A": {
+       "n": 2886,
+       "hits": 292
+      },
+      "B": {
+       "n": 4645,
+       "hits": 313
+      },
+      "C": {
+       "n": 5387,
+       "hits": 291
+      },
+      "D": {
+       "n": 3982,
+       "hits": 146
+      },
+      "E": {
+       "n": 2545,
+       "hits": 82
+      }
+     }
+    },
+    {
+     "count": 2,
+     "n": 3847,
+     "cells": {
+      "A": {
+       "n": 485,
+       "hits": 51
+      },
+      "B": {
+       "n": 332,
+       "hits": 20
+      },
+      "C": {
+       "n": 575,
+       "hits": 38
+      },
+      "D": {
+       "n": 1467,
+       "hits": 42
+      },
+      "E": {
+       "n": 988,
+       "hits": 26
+      }
+     }
+    },
+    {
+     "count": 3,
+     "n": 879,
+     "cells": {
+      "A": {
+       "n": 80,
+       "hits": 9
+      },
+      "B": {
+       "n": 24,
+       "hits": 0
+      },
+      "C": {
+       "n": 152,
+       "hits": 9
+      },
+      "D": {
+       "n": 373,
+       "hits": 14
+      },
+      "E": {
+       "n": 250,
+       "hits": 10
+      }
+     }
+    },
+    {
+     "count": 4,
+     "n": 50,
+     "cells": {
+      "A": {
+       "n": 0,
+       "hits": 0
+      },
+      "B": {
+       "n": 0,
+       "hits": 0
+      },
+      "C": {
+       "n": 1,
+       "hits": 0
+      },
+      "D": {
+       "n": 27,
+       "hits": 0
+      },
+      "E": {
+       "n": 22,
+       "hits": 0
+      }
+     }
+    }
+   ],
+   "official_major": {
+    "n": 52,
+    "by_grade": {
+     "A": 7,
+     "B": 9,
+     "C": 27,
+     "D": 7,
+     "E": 2
+    }
+   },
+   "hidden": {
+    "용도": {
+     "empty": {
+      "auc": 0.5341,
+      "brier": 0.05494,
+      "calibration_error": 0.0228,
+      "mean_predicted": 0.035,
+      "observed": 0.0578
+     },
+     "average": {
+      "auc": 0.5857,
+      "brier": 0.05416,
+      "calibration_error": 0.0028,
+      "mean_predicted": 0.0551,
+      "observed": 0.0578
+     }
+    },
+    "구조": {
+     "empty": {
+      "auc": 0.6272,
+      "brier": 0.05388,
+      "calibration_error": 0.0047,
+      "mean_predicted": 0.0532,
+      "observed": 0.0578
+     },
+     "average": {
+      "auc": 0.6351,
+      "brier": 0.05376,
+      "calibration_error": 0.0043,
+      "mean_predicted": 0.0543,
+      "observed": 0.0578
+     }
+    },
+    "지붕": {
+     "empty": {
+      "auc": 0.6333,
+      "brier": 0.05377,
+      "calibration_error": 0.0041,
+      "mean_predicted": 0.0539,
+      "observed": 0.0578
+     },
+     "average": {
+      "auc": 0.6353,
+      "brier": 0.05374,
+      "calibration_error": 0.004,
+      "mean_predicted": 0.0541,
+      "observed": 0.0578
+     }
+    },
+    "층수": {
+     "empty": {
+      "auc": 0.6337,
+      "brier": 0.05395,
+      "calibration_error": 0.011,
+      "mean_predicted": 0.0468,
+      "observed": 0.0578
+     },
+     "average": {
+      "auc": 0.6336,
+      "brier": 0.05376,
+      "calibration_error": 0.0041,
+      "mean_predicted": 0.0541,
+      "observed": 0.0578
+     }
+    },
+    "연면적": {
+     "empty": {
+      "auc": 0.6363,
+      "brier": 0.054,
+      "calibration_error": 0.0137,
+      "mean_predicted": 0.0441,
+      "observed": 0.0578
+     },
+     "average": {
+      "auc": 0.635,
+      "brier": 0.05375,
+      "calibration_error": 0.0043,
+      "mean_predicted": 0.0541,
+      "observed": 0.0578
+     }
+    },
+    "용도·구조·지붕": {
+     "empty": {
+      "auc": 0.5127,
+      "brier": 0.05502,
+      "calibration_error": 0.0232,
+      "mean_predicted": 0.0346,
+      "observed": 0.0578
+     },
+     "average": {
+      "auc": 0.5629,
+      "brier": 0.05431,
+      "calibration_error": 0.0028,
+      "mean_predicted": 0.0569,
+      "observed": 0.0578
+     }
+    }
+   }
+  },
+  "burn": {
+   "name": "확산",
+   "definition": "소실면적 상위 5%",
+   "limit": 73.0,
+   "n_test_hits": 2244,
+   "base_rate_test": 0.0459,
+   "base_rate_train": 0.0501,
+   "c": 0.03,
+   "tree_depth": 6,
+   "n_features": 198,
+   "methods": {
+    "map": {
+     "label": "지도 점수: PCY 항목 + 통과 규칙, 로지스틱 회귀",
+     "auc": 0.6871,
+     "pr_auc": 0.0907,
+     "top10_rate": 0.1103,
+     "top10_vs_base": 2.4,
+     "distinct_scores": 15508,
+     "train_auc": 0.7164,
+     "brier": 0.04297,
+     "brier_skill": 0.0192,
+     "rmse": 0.2073,
+     "mae": 0.0898,
+     "calibration_error": 0.0054,
+     "mean_predicted": 0.0507,
+     "observed": 0.0459,
+     "curve": [
+      {
+       "predicted": 0.0078,
+       "observed": 0.0082,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0115,
+       "observed": 0.0108,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0219,
+       "observed": 0.0182,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0316,
+       "observed": 0.0344,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0427,
+       "observed": 0.0403,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0514,
+       "observed": 0.0489,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0588,
+       "observed": 0.0559,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0701,
+       "observed": 0.0649,
+       "n": 4887
+      },
+      {
+       "predicted": 0.086,
+       "observed": 0.0673,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1252,
+       "observed": 0.1103,
+       "n": 4887
+      }
+     ]
+    },
+    "items_only": {
+     "label": "항목만 쓴 로지스틱 회귀 (쌍 없음)",
+     "auc": 0.6797,
+     "pr_auc": 0.0845,
+     "top10_rate": 0.1052,
+     "top10_vs_base": 2.29,
+     "distinct_scores": 15444,
+     "train_auc": 0.7041,
+     "brier": 0.04307,
+     "brier_skill": 0.0169,
+     "rmse": 0.2075,
+     "mae": 0.0902,
+     "calibration_error": 0.0053,
+     "mean_predicted": 0.0507,
+     "observed": 0.0459,
+     "curve": [
+      {
+       "predicted": 0.0072,
+       "observed": 0.0098,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0123,
+       "observed": 0.0102,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0252,
+       "observed": 0.0205,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0373,
+       "observed": 0.0321,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0453,
+       "observed": 0.0442,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0508,
+       "observed": 0.0483,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0593,
+       "observed": 0.0544,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0704,
+       "observed": 0.0645,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0842,
+       "observed": 0.07,
+       "n": 4886
+      },
+      {
+       "predicted": 0.115,
+       "observed": 0.1052,
+       "n": 4887
+      }
+     ]
+    },
+    "tree": {
+     "label": "결정 트리 (깊이 6)",
+     "auc": 0.6721,
+     "pr_auc": 0.0818,
+     "top10_rate": 0.097,
+     "top10_vs_base": 2.11,
+     "distinct_scores": 40,
+     "train_auc": 0.7015,
+     "brier": 0.04311,
+     "brier_skill": 0.016,
+     "rmse": 0.2076,
+     "mae": 0.09,
+     "calibration_error": 0.0057,
+     "mean_predicted": 0.0506,
+     "observed": 0.0459,
+     "curve": [
+      {
+       "predicted": 0.0065,
+       "observed": 0.008,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0102,
+       "observed": 0.0115,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0217,
+       "observed": 0.0242,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0337,
+       "observed": 0.0315,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0449,
+       "observed": 0.0444,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0567,
+       "observed": 0.0555,
+       "n": 4887
+      },
+      {
+       "predicted": 0.064,
+       "observed": 0.0577,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0687,
+       "observed": 0.0608,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0844,
+       "observed": 0.069,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1153,
+       "observed": 0.0968,
+       "n": 4887
+      }
+     ]
+    },
+    "best_rule": {
+     "label": "걸린 규칙 가운데 가장 큰 향상도",
+     "auc": 0.6474,
+     "pr_auc": 0.0783,
+     "top10_rate": 0.0984,
+     "top10_vs_base": 2.14,
+     "distinct_scores": 125,
+     "train_auc": 0.6687,
+     "brier": 0.04324,
+     "brier_skill": 0.0132,
+     "rmse": 0.2079,
+     "mae": 0.0899,
+     "calibration_error": 0.0055,
+     "mean_predicted": 0.05,
+     "observed": 0.0459,
+     "curve": [
+      {
+       "predicted": 0.0106,
+       "observed": 0.0125,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0152,
+       "observed": 0.0164,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0246,
+       "observed": 0.0287,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0416,
+       "observed": 0.0405,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0505,
+       "observed": 0.0442,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0505,
+       "observed": 0.0491,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0511,
+       "observed": 0.043,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0697,
+       "observed": 0.06,
+       "n": 4887
+      },
+      {
+       "predicted": 0.08,
+       "observed": 0.0667,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1061,
+       "observed": 0.0982,
+       "n": 4887
+      }
+     ]
+    },
+    "single": {
+     "label": "조건 하나의 가장 큰 향상도",
+     "auc": 0.6315,
+     "pr_auc": 0.0696,
+     "top10_rate": 0.0933,
+     "top10_vs_base": 2.03,
+     "distinct_scores": 27,
+     "train_auc": 0.6472,
+     "brier": 0.04337,
+     "brier_skill": 0.0102,
+     "rmse": 0.2082,
+     "mae": 0.0905,
+     "calibration_error": 0.0049,
+     "mean_predicted": 0.0503,
+     "observed": 0.0459,
+     "curve": [
+      {
+       "predicted": 0.0112,
+       "observed": 0.0123,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0186,
+       "observed": 0.0188,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0311,
+       "observed": 0.0321,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0459,
+       "observed": 0.0444,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0463,
+       "observed": 0.0418,
+       "n": 4886
+      },
+      {
+       "predicted": 0.059,
+       "observed": 0.0507,
+       "n": 4887
+      },
+      {
+       "predicted": 0.059,
+       "observed": 0.0542,
+       "n": 4886
+      },
+      {
+       "predicted": 0.059,
+       "observed": 0.0514,
+       "n": 4887
+      },
+      {
+       "predicted": 0.074,
+       "observed": 0.06,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0995,
+       "observed": 0.0935,
+       "n": 4887
+      }
+     ]
+    },
+    "team": {
+     "label": "연구팀의 예전 배점 (PCY 60 + 구조 10)",
+     "auc": 0.6392,
+     "pr_auc": 0.0751,
+     "top10_rate": 0.0978,
+     "top10_vs_base": 2.13,
+     "distinct_scores": 46,
+     "train_auc": 0.6572,
+     "brier": 0.04328,
+     "brier_skill": 0.0121,
+     "rmse": 0.208,
+     "mae": 0.0899,
+     "calibration_error": 0.0051,
+     "mean_predicted": 0.0498,
+     "observed": 0.0459,
+     "curve": [
+      {
+       "predicted": 0.011,
+       "observed": 0.0125,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0163,
+       "observed": 0.0168,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0285,
+       "observed": 0.0303,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0448,
+       "observed": 0.0471,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0497,
+       "observed": 0.044,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0497,
+       "observed": 0.0444,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0564,
+       "observed": 0.052,
+       "n": 4886
+      },
+      {
+       "predicted": 0.066,
+       "observed": 0.0505,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0726,
+       "observed": 0.0624,
+       "n": 4886
+      },
+      {
+       "predicted": 0.1032,
+       "observed": 0.0992,
+       "n": 4887
+      }
+     ]
+    },
+    "official": {
+     "label": "공식 기준 해당 개수 (0~4)",
+     "auc": 0.5706,
+     "pr_auc": 0.0541,
+     "top10_rate": 0.059,
+     "top10_vs_base": 1.29,
+     "distinct_scores": 5,
+     "train_auc": 0.5684,
+     "brier": 0.04368,
+     "brier_skill": 0.003,
+     "rmse": 0.209,
+     "mae": 0.0913,
+     "calibration_error": 0.0045,
+     "mean_predicted": 0.0503,
+     "observed": 0.0459,
+     "curve": [
+      {
+       "predicted": 0.0376,
+       "observed": 0.0385,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0376,
+       "observed": 0.0315,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0376,
+       "observed": 0.0336,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0376,
+       "observed": 0.0295,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0376,
+       "observed": 0.0358,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0612,
+       "observed": 0.06,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0622,
+       "observed": 0.0534,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0622,
+       "observed": 0.0585,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0622,
+       "observed": 0.06,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0666,
+       "observed": 0.0585,
+       "n": 4887
+      }
+     ]
+    }
+   },
+   "spearman": {
+    "items_only": 0.955,
+    "tree": 0.901,
+    "best_rule": 0.751,
+    "single": 0.665,
+    "team": 0.693,
+    "official": 0.395
+   },
+   "difference": {
+    "items_only": {
+     "by_fire": {
+      "auc": {
+       "value": 0.6871,
+       "ci95": [
+        0.6767,
+        0.6974
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0074,
+       "ci95": [
+        0.0033,
+        0.0114
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0051,
+       "ci95": [
+        -0.0017,
+        0.0119
+       ]
+      }
+     },
+     "by_region": {
+      "auc": {
+       "value": 0.6871,
+       "ci95": [
+        0.6748,
+        0.6993
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0074,
+       "ci95": [
+        0.0031,
+        0.0116
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0051,
+       "ci95": [
+        -0.0023,
+        0.0126
+       ]
+      }
+     }
+    },
+    "single": {
+     "by_fire": {
+      "auc": {
+       "value": 0.6871,
+       "ci95": [
+        0.6767,
+        0.6974
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0555,
+       "ci95": [
+        0.047,
+        0.0641
+       ]
+      },
+      "top10_diff": {
+       "value": 0.017,
+       "ci95": [
+        0.0085,
+        0.0255
+       ]
+      }
+     },
+     "by_region": {
+      "auc": {
+       "value": 0.6871,
+       "ci95": [
+        0.6748,
+        0.6993
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0555,
+       "ci95": [
+        0.0448,
+        0.0663
+       ]
+      },
+      "top10_diff": {
+       "value": 0.017,
+       "ci95": [
+        0.0056,
+        0.0284
+       ]
+      }
+     }
+    },
+    "team": {
+     "by_fire": {
+      "auc": {
+       "value": 0.6871,
+       "ci95": [
+        0.6767,
+        0.6974
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0478,
+       "ci95": [
+        0.0397,
+        0.056
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0125,
+       "ci95": [
+        0.0045,
+        0.0204
+       ]
+      }
+     },
+     "by_region": {
+      "auc": {
+       "value": 0.6871,
+       "ci95": [
+        0.6748,
+        0.6993
+       ]
+      },
+      "auc_diff": {
+       "value": 0.0478,
+       "ci95": [
+        0.0382,
+        0.0575
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0125,
+       "ci95": [
+        0.0029,
+        0.0221
+       ]
+      }
+     }
+    }
+   },
+   "grades": [
+    {
+     "grade": "A",
+     "n": 9592,
+     "hits": 854,
+     "rate": 0.089,
+     "ci95": [
+      0.0835,
+      0.0949
+     ],
+     "vs_base": 1.94
+    },
+    {
+     "grade": "B",
+     "n": 10898,
+     "hits": 660,
+     "rate": 0.0606,
+     "ci95": [
+      0.0562,
+      0.0652
+     ],
+     "vs_base": 1.32
+    },
+    {
+     "grade": "C",
+     "n": 9710,
+     "hits": 409,
+     "rate": 0.0421,
+     "ci95": [
+      0.0383,
+      0.0463
+     ],
+     "vs_base": 0.92
+    },
+    {
+     "grade": "D",
+     "n": 9682,
+     "hits": 240,
+     "rate": 0.0248,
+     "ci95": [
+      0.0219,
+      0.0281
+     ],
+     "vs_base": 0.54
+    },
+    {
+     "grade": "E",
+     "n": 8983,
+     "hits": 81,
+     "rate": 0.009,
+     "ci95": [
+      0.0073,
+      0.0112
+     ],
+     "vs_base": 0.2
+    }
+   ],
+   "groups": {
+    "year": {
+     "rows": [
+      {
+       "group": "2025",
+       "n": 24454,
+       "hits": 1119,
+       "auc": 0.6916
+      },
+      {
+       "group": "2024",
+       "n": 24411,
+       "hits": 1125,
+       "auc": 0.6827
+      }
+     ],
+     "skipped": 0
+    },
+    "sido": {
+     "rows": [
+      {
+       "group": "경기도",
+       "n": 10868,
+       "hits": 823,
+       "auc": 0.6519
+      },
+      {
+       "group": "서울특별시",
+       "n": 8542,
+       "hits": 209,
+       "auc": 0.6717
+      },
+      {
+       "group": "경상남도",
+       "n": 3926,
+       "hits": 122,
+       "auc": 0.6735
+      },
+      {
+       "group": "경상북도",
+       "n": 3453,
+       "hits": 123,
+       "auc": 0.7263
+      },
+      {
+       "group": "부산광역시",
+       "n": 3091,
+       "hits": 70,
+       "auc": 0.7116
+      },
+      {
+       "group": "충청남도",
+       "n": 2772,
+       "hits": 139,
+       "auc": 0.7076
+      },
+      {
+       "group": "전북특별자치도",
+       "n": 2316,
+       "hits": 77,
+       "auc": 0.7047
+      },
+      {
+       "group": "전라남도",
+       "n": 2273,
+       "hits": 87,
+       "auc": 0.7486
+      },
+      {
+       "group": "강원특별자치도",
+       "n": 2251,
+       "hits": 102,
+       "auc": 0.7183
+      },
+      {
+       "group": "인천광역시",
+       "n": 1853,
+       "hits": 109,
+       "auc": 0.6753
+      },
+      {
+       "group": "대구광역시",
+       "n": 1744,
+       "hits": 84,
+       "auc": 0.632
+      },
+      {
+       "group": "충청북도",
+       "n": 1710,
+       "hits": 95,
+       "auc": 0.6722
+      },
+      {
+       "group": "대전광역시",
+       "n": 1078,
+       "hits": 44,
+       "auc": 0.6732
+      },
+      {
+       "group": "광주광역시",
+       "n": 1059,
+       "hits": 54,
+       "auc": 0.6701
+      },
+      {
+       "group": "울산광역시",
+       "n": 926,
+       "hits": 35,
+       "auc": 0.7013
+      },
+      {
+       "group": "제주특별자치도",
+       "n": 717,
+       "hits": 61,
+       "auc": 0.6754
+      }
+     ],
+     "skipped": 1
+    },
+    "use": {
+     "rows": [
+      {
+       "group": "단독주택",
+       "n": 10214,
+       "hits": 217,
+       "auc": 0.6592
+      },
+      {
+       "group": "공동주택",
+       "n": 9921,
+       "hits": 446,
+       "auc": 0.6025
+      },
+      {
+       "group": "그 밖·미상",
+       "n": 7823,
+       "hits": 277,
+       "auc": 0.7435
+      },
+      {
+       "group": "음식점",
+       "n": 5036,
+       "hits": 247,
+       "auc": 0.5971
+      },
+      {
+       "group": "공장시설",
+       "n": 4093,
+       "hits": 395,
+       "auc": 0.602
+      },
+      {
+       "group": "창고시설",
+       "n": 2579,
+       "hits": 103,
+       "auc": 0.7288
+      },
+      {
+       "group": "일반업무",
+       "n": 2199,
+       "hits": 104,
+       "auc": 0.6031
+      },
+      {
+       "group": "판매시설",
+       "n": 1939,
+       "hits": 119,
+       "auc": 0.6142
+      },
+      {
+       "group": "동식물시설",
+       "n": 1774,
+       "hits": 86,
+       "auc": 0.6341
+      },
+      {
+       "group": "숙박시설",
+       "n": 748,
+       "hits": 53,
+       "auc": 0.5855
+      },
+      {
+       "group": "자동차시설",
+       "n": 462,
+       "hits": 44,
+       "auc": 0.5627
+      }
+     ],
+     "skipped": 11
+    }
+   },
+   "retention": {
+    "passed": {
+     "n": 149,
+     "lift_above_1": 149,
+     "above_1_each_year": 144,
+     "significant_again": 115,
+     "mean_lift_train": 1.62,
+     "mean_lift_test": 1.58
+    },
+    "rejected": {
+     "n": 119,
+     "lift_above_1": 96,
+     "above_1_each_year": 72,
+     "significant_again": 5,
+     "mean_lift_train": 1.18,
+     "mean_lift_test": 1.13
+    }
+   },
+   "by_official_count": [
+    {
+     "count": 0,
+     "n": 24644,
+     "cells": {
+      "A": {
+       "n": 2892,
+       "hits": 241
+      },
+      "B": {
+       "n": 3107,
+       "hits": 180
+      },
+      "C": {
+       "n": 4485,
+       "hits": 176
+      },
+      "D": {
+       "n": 7550,
+       "hits": 177
+      },
+      "E": {
+       "n": 6610,
+       "hits": 58
+      }
+     }
+    },
+    {
+     "count": 1,
+     "n": 19445,
+     "cells": {
+      "A": {
+       "n": 5048,
+       "hits": 488
+      },
+      "B": {
+       "n": 5941,
+       "hits": 379
+      },
+      "C": {
+       "n": 4155,
+       "hits": 185
+      },
+      "D": {
+       "n": 1942,
+       "hits": 55
+      },
+      "E": {
+       "n": 2359,
+       "hits": 23
+      }
+     }
+    },
+    {
+     "count": 2,
+     "n": 3847,
+     "cells": {
+      "A": {
+       "n": 1201,
+       "hits": 85
+      },
+      "B": {
+       "n": 1548,
+       "hits": 84
+      },
+      "C": {
+       "n": 915,
+       "hits": 41
+      },
+      "D": {
+       "n": 170,
+       "hits": 8
+      },
+      "E": {
+       "n": 13,
+       "hits": 0
+      }
+     }
+    },
+    {
+     "count": 3,
+     "n": 879,
+     "cells": {
+      "A": {
+       "n": 439,
+       "hits": 39
+      },
+      "B": {
+       "n": 278,
+       "hits": 16
+      },
+      "C": {
+       "n": 142,
+       "hits": 7
+      },
+      "D": {
+       "n": 19,
+       "hits": 0
+      },
+      "E": {
+       "n": 1,
+       "hits": 0
+      }
+     }
+    },
+    {
+     "count": 4,
+     "n": 50,
+     "cells": {
+      "A": {
+       "n": 12,
+       "hits": 1
+      },
+      "B": {
+       "n": 24,
+       "hits": 1
+      },
+      "C": {
+       "n": 13,
+       "hits": 0
+      },
+      "D": {
+       "n": 1,
+       "hits": 0
+      },
+      "E": {
+       "n": 0,
+       "hits": 0
+      }
+     }
+    }
+   ],
+   "official_major": {
+    "n": 52,
+    "by_grade": {
+     "A": 37,
+     "B": 8,
+     "C": 7,
+     "D": 0,
+     "E": 0
+    }
+   },
+   "hidden": {
+    "용도": {
+     "empty": {
+      "auc": 0.6603,
+      "brier": 0.04324,
+      "calibration_error": 0.0063,
+      "mean_predicted": 0.0497,
+      "observed": 0.0459
+     },
+     "average": {
+      "auc": 0.6708,
+      "brier": 0.04316,
+      "calibration_error": 0.0058,
+      "mean_predicted": 0.0512,
+      "observed": 0.0459
+     }
+    },
+    "구조": {
+     "empty": {
+      "auc": 0.6814,
+      "brier": 0.04297,
+      "calibration_error": 0.0027,
+      "mean_predicted": 0.0458,
+      "observed": 0.0459
+     },
+     "average": {
+      "auc": 0.685,
+      "brier": 0.043,
+      "calibration_error": 0.006,
+      "mean_predicted": 0.0513,
+      "observed": 0.0459
+     }
+    },
+    "지붕": {
+     "empty": {
+      "auc": 0.6825,
+      "brier": 0.04318,
+      "calibration_error": 0.0113,
+      "mean_predicted": 0.057,
+      "observed": 0.0459
+     },
+     "average": {
+      "auc": 0.6865,
+      "brier": 0.04298,
+      "calibration_error": 0.0049,
+      "mean_predicted": 0.0505,
+      "observed": 0.0459
+     }
+    },
+    "층수": {
+     "empty": {
+      "auc": 0.6818,
+      "brier": 0.04306,
+      "calibration_error": 0.0078,
+      "mean_predicted": 0.0385,
+      "observed": 0.0459
+     },
+     "average": {
+      "auc": 0.6858,
+      "brier": 0.04299,
+      "calibration_error": 0.0058,
+      "mean_predicted": 0.0508,
+      "observed": 0.0459
+     }
+    },
+    "연면적": {
+     "empty": {
+      "auc": 0.625,
+      "brier": 0.0438,
+      "calibration_error": 0.0188,
+      "mean_predicted": 0.0271,
+      "observed": 0.0459
+     },
+     "average": {
+      "auc": 0.6669,
+      "brier": 0.04312,
+      "calibration_error": 0.0052,
+      "mean_predicted": 0.0508,
+      "observed": 0.0459
+     }
+    },
+    "용도·구조·지붕": {
+     "empty": {
+      "auc": 0.6328,
+      "brier": 0.04341,
+      "calibration_error": 0.0065,
+      "mean_predicted": 0.0455,
+      "observed": 0.0459
+     },
+     "average": {
+      "auc": 0.6584,
+      "brier": 0.04327,
+      "calibration_error": 0.0053,
+      "mean_predicted": 0.0512,
+      "observed": 0.0459
+     }
+    }
+   }
+  }
+ },
+ "notes": {
+  "intervals": "by_fire는 화재를 서로 독립으로 본 DeLong 구간, by_region은 같은 시군구 화재의 닮음을 반영한 구간",
+  "group_minimum": "300건 이상이고 피해·비피해가 각각 30건 이상인 묶음만"
+ }
 }

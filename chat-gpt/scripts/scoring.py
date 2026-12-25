@@ -1,0 +1,245 @@
+"""지도 점수. 사람이 정한 배점·가중치·등급 경계를 쓰지 않는다.
+
+  PCY 빈발 항목 + 본페로니를 통과한 조건 쌍  →  로지스틱 회귀(가중치를 자료로 추정)  →  예측 피해율  →  백분위 점수
+
+- 특징   = 건축물 화재의 1% 이상에 나온 항목(PCY의 L1)과, 그 피해의 검정을 통과한 쌍(L2 가운데 일부).
+- 가중치 = 로지스틱 회귀의 계수. 규제 세기 C는 2020-2023년 연도별 교차검증으로 고른다 (validate_scores.py).
+- 점수   = 과거 건축물 화재 가운데 예측 피해율이 이보다 낮은 화재의 비율(%). 0~100의 백분위다.
+- 등급   = 점수를 20점씩 5등분. A는 과거 화재 중 예측 피해율이 높은 쪽 20%.
+
+지도에서 모르는 건물 속성은 '없는 것'으로 치지 않는다. 화재 기록에서 용도가 '기타'인 화재는 작은 부속건물이 많아
+피해율이 평균의 3분의 1이라, 용도를 모르는 건물을 그렇게 다루면 점수가 근거 없이 낮아진다.
+대신 나머지 조건이 같은 과거 화재에서 그 속성이 실제로 무엇이었는지의 비율대로 예측 피해율을 평균한다 (Combos).
+두 방법의 차이는 validate_scores.py가 속성을 일부러 가려서 잰다.
+
+이 계산은 static/score.js와 같다. tests/test_parity.py가 두 결과를 맞춰 본다.
+"""
+
+from __future__ import annotations
+
+import math
+from bisect import bisect_right
+from collections import Counter
+from collections.abc import Collection, Iterable, Sequence
+from typing import Any
+
+from scripts import fire_data, logistic
+
+MODEL_NAME = "score_model.json"
+GRADES = ("A", "B", "C", "D", "E")
+N_CUTS = 1000
+# 화면에 보이는 조건 이름 → 항목의 앞부분
+GROUPS = {
+    "용도": ("장소대", "장소중", "건물용도"),
+    "구조": ("구조(기둥벽)",),
+    "지붕": ("구조(지붕)",),
+    "층수": ("건물규모",),
+    "연면적": ("연면적",),
+    "시간대": ("시간대",),
+    "계절": ("계절",),
+    "습도": ("습도",),
+    "풍속": ("풍속",),
+}
+BUILDING_GROUPS = ("용도", "구조", "지붕", "층수", "연면적")
+ENV_GROUPS = ("시간대", "계절", "습도", "풍속")
+MIN_MATCH = 30  # 조건이 같은 과거 화재가 이보다 적으면 조건 하나를 덜 맞춰 본다
+RANGE = (0.05, 0.95)  # 모르는 속성 때문에 생기는 점수 범위: 가능한 경우의 90%가 드는 구간
+
+Parts = tuple[tuple[str, ...], ...]
+
+
+def split_groups(basket: Iterable[str]) -> Parts:
+    """장바구니를 건물 속성 다섯 칸으로 나눈다. 모르는 칸은 빈 튜플."""
+    by_dimension: dict[str, list[str]] = {}
+    for i in basket:
+        by_dimension.setdefault(fire_data.dimension(i), []).append(i)
+    return tuple(tuple(sorted(i for d in GROUPS[g] for i in by_dimension.get(d, ()))) for g in BUILDING_GROUPS)
+
+
+class Combos:
+    """과거 화재에 실제로 있던 '용도·구조·지붕·층수·연면적' 조합과 그 횟수. 모르는 속성을 채우는 데 쓴다."""
+
+    def __init__(self, counts: dict[Parts, int]) -> None:
+        self.counts = counts
+        self._tables: dict[tuple[tuple[int, ...], tuple[int, ...]], dict[Parts, Counter[Parts]]] = {}
+        self._memo: dict[tuple[Parts, int], list[tuple[tuple[str, ...], float]]] = {}
+
+    @classmethod
+    def from_fires(cls, fires: Iterable[dict[str, Any]]) -> Combos:
+        return cls(Counter(split_groups(b) for b in (f["basket"] for f in fires)))
+
+    @classmethod
+    def from_json(cls, spec: dict[str, Any]) -> Combos:
+        values = [[tuple(v) for v in column] for column in spec["values"]]
+        return cls({tuple(values[k][i] for k, i in enumerate(row[:-1])): row[-1] for row in spec["rows"]})
+
+    def to_json(self) -> dict[str, Any]:
+        columns = [sorted({parts[k] for parts in self.counts}) for k in range(len(BUILDING_GROUPS))]
+        index = [{v: i for i, v in enumerate(c)} for c in columns]
+        rows = sorted([*(index[k][v] for k, v in enumerate(parts)), n] for parts, n in self.counts.items())
+        return {"groups": list(BUILDING_GROUPS), "values": [[list(v) for v in c] for c in columns], "rows": rows}
+
+    def _matches(self, parts: Parts, known: tuple[int, ...], missing: tuple[int, ...]) -> Counter[Parts]:
+        """known 칸이 같고 missing 칸이 모두 기록된 과거 화재에서, missing 칸의 값과 횟수."""
+        table = self._tables.get((known, missing))
+        if table is None:
+            table = self._tables[(known, missing)] = {}
+            for combo, n in self.counts.items():
+                if all(combo[k] for k in missing):
+                    table.setdefault(tuple(combo[k] for k in known), Counter())[tuple(combo[k] for k in missing)] += n
+        return table.get(tuple(parts[k] for k in known), Counter())
+
+    def options(self, basket: Iterable[str], min_match: int = MIN_MATCH) -> list[tuple[tuple[str, ...], float]]:
+        """모르는 칸에 들어갈 수 있는 값들과 비율. 모르는 칸이 없으면 [((), 1.0)]."""
+        parts = split_groups(basket)
+        if (parts, min_match) in self._memo:
+            return self._memo[(parts, min_match)]
+        missing = tuple(k for k, v in enumerate(parts) if not v)
+        known = tuple(k for k, v in enumerate(parts) if v)
+        result: list[tuple[tuple[str, ...], float]] = [((), 1.0)]
+        if missing:
+            found = self._matches(parts, known, missing)
+            while sum(found.values()) < min_match and known:
+                # 화재가 가장 많이 남는 쪽으로 조건 하나를 뺀다. 같으면 앞의 조건을 뺀다.
+                fewer = [tuple(k for k in known if k != drop) for drop in known]
+                known = max(fewer, key=lambda ks: sum(self._matches(parts, ks, missing).values()))
+                found = self._matches(parts, known, missing)
+            total = sum(found.values())
+            result = [(tuple(i for v in values for i in v), n / total) for values, n in sorted(found.items())]
+        self._memo[(parts, min_match)] = result
+        return result
+
+
+class Model:
+    """JSON으로 저장한 한 피해의 모형. 검증과 지도가 같은 반올림된 계수를 쓴다."""
+
+    def __init__(self, spec: dict[str, Any]) -> None:
+        self.spec = spec
+        self.intercept: float = spec["intercept"]
+        self.items: dict[str, float] = spec["items"]
+        self.pairs: dict[tuple[str, str], float] = {(a, b): w for a, b, w in spec["pairs"]}
+        self.cuts: list[float] = spec.get("cuts", [])
+        self._memo: dict[frozenset[str], float] = {}
+        self._inner: dict[tuple[str, ...], float] = {}
+
+    def _sum(self, basket: frozenset[str]) -> float:
+        """로그 오즈. 같은 장바구니는 한 번만 계산한다."""
+        if basket not in self._memo:
+            known = sorted(basket)
+            terms = [self.intercept, *(self.items[i] for i in known if i in self.items)]
+            terms += [self.pairs[(a, b)] for i, a in enumerate(known) for b in known[i + 1 :] if (a, b) in self.pairs]
+            self._memo[basket] = math.fsum(terms)
+        return self._memo[basket]
+
+    def linear(self, basket: Collection[str]) -> float:
+        return round(self._sum(basket if isinstance(basket, frozenset) else frozenset(basket)), 6)
+
+    def probability(self, basket: Collection[str]) -> float:
+        return sigmoid(self.linear(basket))
+
+    def percentile(self, z: float) -> float:
+        """0~100. 과거 화재의 몇 %보다 예측 피해율이 높은가."""
+        return bisect_right(self.cuts, z) * 100 / N_CUTS
+
+    def score(self, basket: Collection[str]) -> float:
+        return self.percentile(self.linear(basket))
+
+    def grade(self, basket: Collection[str]) -> str:
+        return grade_of(self.score(basket))
+
+    def cases(self, basket: Collection[str], combos: Combos, min_match: int = MIN_MATCH) -> list[tuple[float, float]]:
+        """모르는 속성에 가능한 값을 하나씩 넣은 (로그 오즈, 비율). 이미 아는 조건끼리의 계산은 되풀이하지 않는다."""
+        known = frozenset(basket)
+        base, added, out = self._sum(known), {}, []
+        for extra, share in combos.options(known, min_match):
+            if extra not in self._inner:
+                self._inner[extra] = math.fsum(self.pairs.get((a, b) if a < b else (b, a), 0.0) for k, a in enumerate(extra) for b in extra[k + 1 :])
+            z = base + self._inner[extra]
+            for i in extra:
+                if i not in added:
+                    added[i] = self.items.get(i, 0.0) + math.fsum(self.pairs.get((a, i) if a < i else (i, a), 0.0) for a in known)
+                z += added[i]
+            out.append((round(z, 6), share))
+        return out
+
+    def expected(self, basket: Collection[str], combos: Combos, min_match: int = MIN_MATCH) -> float:
+        """예측 피해율. 모르는 건물 속성은 과거 화재의 비율대로 평균한다."""
+        return math.fsum(share * sigmoid(z) for z, share in self.cases(basket, combos, min_match))
+
+
+def evaluate(model: Model, combos: Combos, static_basket: Collection[str], env_items: Collection[str]) -> dict[str, Any] | None:
+    """지도의 건물 하나. static/score.js의 evaluate와 같은 계산이다."""
+    if not static_basket:
+        return None  # 확인된 건물 속성이 하나도 없으면 낮은 점수가 아니라 '판정 불가'
+    known = frozenset(static_basket) | frozenset(env_items)
+    cases = sorted(model.cases(known, combos))
+    p = math.fsum(share * sigmoid(z) for z, share in cases)
+    z = cases[0][0] if len(cases) == 1 else round(math.log(p / (1 - p)), 6)
+    ends = []
+    for at in RANGE:
+        reached, value = 0.0, cases[-1][0]
+        for case, share in cases:
+            reached += share
+            if reached >= at - 1e-9:
+                value = case
+                break
+        ends.append(model.percentile(value))
+    score = model.percentile(z)
+    return {"score": score, "grade": grade_of(score), "probability": p, "low": min(ends[0], score), "high": max(ends[1], score)}
+
+
+def sigmoid(z: float) -> float:
+    return 1 / (1 + math.exp(-z)) if z >= 0 else 1 - 1 / (1 + math.exp(z))
+
+
+def grade_of(score: float) -> str:
+    return GRADES[4 - min(4, int(score // 20))]
+
+
+def feature_index(frequent_items: Sequence[str], rules: Sequence[dict[str, Any]]) -> tuple[dict[str, int], dict[tuple[str, str], int]]:
+    items = {name: k for k, name in enumerate(sorted(frequent_items))}
+    pairs = {tuple(sorted(r["items"])): len(items) + k for k, r in enumerate(sorted(rules, key=lambda r: sorted(r["items"])))}
+    return items, pairs  # type: ignore[return-value]
+
+
+def encode(basket: Collection[str], items: dict[str, int], pairs: dict[tuple[str, str], int]) -> tuple[int, ...]:
+    known = sorted(basket)
+    out = [items[i] for i in known if i in items]
+    if pairs:
+        out += [pairs[(a, b)] for i, a in enumerate(known) for b in known[i + 1 :] if (a, b) in pairs]
+    return tuple(out)
+
+
+def fit_model(
+    fires: list[dict[str, Any]], labels: Sequence[bool], frequent_items: Sequence[str], rules: Sequence[dict[str, Any]], c: float, start: list[float] | None = None
+) -> tuple[Model, list[float]]:
+    """(모형, 계수). 계수는 다음 C의 시작값으로 다시 쓸 수 있다."""
+    items, pairs = feature_index(frequent_items, rules)
+    memo: dict[frozenset[str], tuple[int, ...]] = {}
+    rows = []
+    for f in fires:
+        b = f["basket"]
+        if b not in memo:
+            memo[b] = encode(b, items, pairs)
+        rows.append(memo[b])
+    w, _ = logistic.train(rows, labels, len(items) + len(pairs), c, start)
+    spec = {
+        "c": c,
+        "intercept": round(w[-1], 5),
+        "items": {name: round(w[k], 5) for name, k in items.items()},
+        "pairs": [[a, b, round(w[k], 5)] for (a, b), k in pairs.items()],
+    }
+    return Model(spec), w
+
+
+def attach_cuts(model: Model, fires: list[dict[str, Any]]) -> None:
+    """기준 화재들의 예측값을 순서대로 놓고 0.1%마다 경계를 적어 둔다."""
+    ordered = sorted(model.linear(f["basket"]) for f in fires)
+    n = len(ordered)
+    model.cuts = [ordered[min(n - 1, math.ceil(n * k / N_CUTS))] for k in range(1, N_CUTS)]
+    model.spec["cuts"] = model.cuts
+
+
+def load_models() -> tuple[dict[str, Model], Combos]:
+    data = fire_data.load_json(MODEL_NAME)
+    return {t: Model(spec) for t, spec in data["targets"].items()}, Combos.from_json(data["combos"])

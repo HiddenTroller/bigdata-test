@@ -1,60 +1,801 @@
 {
+ "environment": "Python 3.13.18 / Linux x86_64",
+ "min_support": 0.01,
+ "scans": {
+  "apriori": 2,
+  "pcy": 2
+ },
+ "basic": {
   "all": {
-    "n": 230071,
-    "min_count": 2300,
-    "observed": 2814,
-    "frequent": 1267,
+   "n": 230071,
+   "items": 167,
+   "min_count": 2301,
+   "frequent_items": 82,
+   "possible_pairs": 3321,
+   "observed_pairs": 2814,
+   "frequent_pairs": 1267,
+   "pcy_candidates": 1267,
+   "reduction": 0.6185,
+   "n_buckets": 32771,
+   "apriori_bytes": 13284,
+   "pcy_bytes": 19301,
+   "seconds": {
     "apriori": {
-      "candidates": 3321,
-      "peak_bytes": 795480,
-      "seconds": 27.75
+     "mean": 1.115,
+     "sd": 0.046,
+     "min": 1.082
     },
     "pcy": {
-      "candidates": 1267,
-      "peak_bytes": 1091800,
-      "seconds": 56.527
+     "mean": 2.438,
+     "sd": 0.116,
+     "min": 2.363
     }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.1266,
+     1.0656
+    ],
+    "pcy": [
+     1.102,
+     1.3624
+    ]
+   },
+   "label": "전체 화재, 모든 항목",
+   "distinct_baskets": 138765,
+   "python_peak_bytes": {
+    "apriori": 23422704,
+    "pcy": 23249394
+   }
   },
-  "submission": {
-    "n": 150893,
-    "min_count": 1508,
-    "observed": 564,
-    "frequent": 390,
+  "building": {
+   "n": 148338,
+   "items": 63,
+   "min_count": 1484,
+   "frequent_items": 49,
+   "possible_pairs": 1176,
+   "observed_pairs": 991,
+   "frequent_pairs": 519,
+   "pcy_candidates": 531,
+   "reduction": 0.5485,
+   "n_buckets": 4099,
+   "apriori_bytes": 4704,
+   "pcy_bytes": 6885,
+   "seconds": {
     "apriori": {
-      "candidates": 666,
-      "peak_bytes": 182664,
-      "seconds": 7.832
+     "mean": 0.144,
+     "sd": 0.005,
+     "min": 0.137
     },
     "pcy": {
-      "candidates": 390,
-      "peak_bytes": 709480,
-      "seconds": 15.158
-    },
-    "steel_night": {
-      "heavy": 9878,
-      "pair": 3223,
-      "hits": 1061
+     "mean": 0.259,
+     "sd": 0.003,
+     "min": 0.257
     }
-  },
-  "map": {
-    "n": 148337,
-    "min_count": 1484,
-    "observed": 494,
-    "frequent": 326,
-    "apriori": {
-      "candidates": 595,
-      "peak_bytes": 162984,
-      "seconds": 6.128
-    },
-    "pcy": {
-      "candidates": 326,
-      "peak_bytes": 679272,
-      "seconds": 11.715
-    },
-    "steel_night": {
-      "heavy": 9745,
-      "pair": 3218,
-      "hits": 1058
-    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0344,
+     0.1073
+    ],
+    "pcy": [
+     0.1414,
+     0.1525
+    ]
+   },
+   "label": "건축물 화재, 지도 항목",
+   "distinct_baskets": 33859,
+   "python_peak_bytes": {
+    "apriori": 4505328,
+    "pcy": 4470042
+   }
   }
+ },
+ "before": {
+  "seconds": {
+   "apriori": {
+    "mean": 1.306,
+    "sd": 0.152,
+    "min": 1.205
+   },
+   "pcy": {
+    "mean": 1.913,
+    "sd": 0.333,
+    "min": 1.675
+   }
+  },
+  "with_tracemalloc": {
+   "apriori": 10.965,
+   "pcy": 24.496
+  }
+ },
+ "hash_cost": {
+  "pairs_all": 5038901,
+  "pairs_distinct": 1136763,
+  "make_pairs": 0.0161,
+  "hash_each_pair": 0.1278,
+  "count_buckets": 0.0849
+ },
+ "buckets": [
+  {
+   "n_buckets": 257,
+   "frequent_buckets": 245,
+   "candidates": 1145,
+   "false_candidates": 626,
+   "pass2_bytes": 13773,
+   "seconds": 0.25
+  },
+  {
+   "n_buckets": 521,
+   "frequent_buckets": 384,
+   "candidates": 942,
+   "false_candidates": 423,
+   "pass2_bytes": 11370,
+   "seconds": 0.259
+  },
+  {
+   "n_buckets": 1021,
+   "frequent_buckets": 374,
+   "candidates": 969,
+   "false_candidates": 450,
+   "pass2_bytes": 11756,
+   "seconds": 0.257
+  },
+  {
+   "n_buckets": 2053,
+   "frequent_buckets": 367,
+   "candidates": 975,
+   "false_candidates": 456,
+   "pass2_bytes": 11957,
+   "seconds": 0.267
+  },
+  {
+   "n_buckets": 4099,
+   "frequent_buckets": 519,
+   "candidates": 531,
+   "false_candidates": 12,
+   "pass2_bytes": 6885,
+   "seconds": 0.267
+  },
+  {
+   "n_buckets": 8209,
+   "frequent_buckets": 519,
+   "candidates": 519,
+   "false_candidates": 0,
+   "pass2_bytes": 7255,
+   "seconds": 0.264
+  },
+  {
+   "n_buckets": 16411,
+   "frequent_buckets": 519,
+   "candidates": 522,
+   "false_candidates": 3,
+   "pass2_bytes": 8316,
+   "seconds": 0.272
+  },
+  {
+   "n_buckets": 32771,
+   "frequent_buckets": 519,
+   "candidates": 519,
+   "false_candidates": 0,
+   "pass2_bytes": 10325,
+   "seconds": 0.457
+  },
+  {
+   "n_buckets": 65537,
+   "frequent_buckets": 519,
+   "candidates": 519,
+   "false_candidates": 0,
+   "pass2_bytes": 14421,
+   "seconds": 0.284
+  }
+ ],
+ "chosen_buckets": {
+  "n_buckets": 4099,
+  "smallest_memory": 4099
+ },
+ "supports": [
+  {
+   "support": 0.05,
+   "n": 148338,
+   "items": 63,
+   "min_count": 7417,
+   "frequent_items": 33,
+   "possible_pairs": 528,
+   "observed_pairs": 472,
+   "frequent_pairs": 208,
+   "pcy_candidates": 209,
+   "reduction": 0.6042,
+   "n_buckets": 4099,
+   "apriori_bytes": 2112,
+   "pcy_bytes": 3021,
+   "seconds": {
+    "apriori": {
+     "mean": 0.134,
+     "sd": 0.002,
+     "min": 0.131
+    },
+    "pcy": {
+     "mean": 0.234,
+     "sd": 0.013,
+     "min": 0.225
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0332,
+     0.1023
+    ],
+    "pcy": [
+     0.1316,
+     0.1109
+    ]
+   }
+  },
+  {
+   "support": 0.02,
+   "n": 148338,
+   "items": 63,
+   "min_count": 2967,
+   "frequent_items": 44,
+   "possible_pairs": 946,
+   "observed_pairs": 830,
+   "frequent_pairs": 393,
+   "pcy_candidates": 396,
+   "reduction": 0.5814,
+   "n_buckets": 4099,
+   "apriori_bytes": 3784,
+   "pcy_bytes": 5265,
+   "seconds": {
+    "apriori": {
+     "mean": 0.137,
+     "sd": 0.003,
+     "min": 0.135
+    },
+    "pcy": {
+     "mean": 0.248,
+     "sd": 0.002,
+     "min": 0.246
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0344,
+     0.106
+    ],
+    "pcy": [
+     0.1255,
+     0.1341
+    ]
+   }
+  },
+  {
+   "support": 0.01,
+   "n": 148338,
+   "items": 63,
+   "min_count": 1484,
+   "frequent_items": 49,
+   "possible_pairs": 1176,
+   "observed_pairs": 991,
+   "frequent_pairs": 519,
+   "pcy_candidates": 531,
+   "reduction": 0.5485,
+   "n_buckets": 4099,
+   "apriori_bytes": 4704,
+   "pcy_bytes": 6885,
+   "seconds": {
+    "apriori": {
+     "mean": 0.142,
+     "sd": 0.002,
+     "min": 0.141
+    },
+    "pcy": {
+     "mean": 0.276,
+     "sd": 0.019,
+     "min": 0.263
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0325,
+     0.1081
+    ],
+    "pcy": [
+     0.1175,
+     0.1421
+    ]
+   }
+  },
+  {
+   "support": 0.005,
+   "n": 148338,
+   "items": 63,
+   "min_count": 742,
+   "frequent_items": 54,
+   "possible_pairs": 1431,
+   "observed_pairs": 1168,
+   "frequent_pairs": 662,
+   "pcy_candidates": 679,
+   "reduction": 0.5255,
+   "n_buckets": 4099,
+   "apriori_bytes": 5724,
+   "pcy_bytes": 8661,
+   "seconds": {
+    "apriori": {
+     "mean": 0.147,
+     "sd": 0.001,
+     "min": 0.146
+    },
+    "pcy": {
+     "mean": 0.271,
+     "sd": 0.001,
+     "min": 0.27
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0367,
+     0.1118
+    ],
+    "pcy": [
+     0.1175,
+     0.1501
+    ]
+   }
+  },
+  {
+   "support": 0.002,
+   "n": 148338,
+   "items": 63,
+   "min_count": 297,
+   "frequent_items": 57,
+   "possible_pairs": 1596,
+   "observed_pairs": 1263,
+   "frequent_pairs": 861,
+   "pcy_candidates": 883,
+   "reduction": 0.4467,
+   "n_buckets": 4099,
+   "apriori_bytes": 6384,
+   "pcy_bytes": 11109,
+   "seconds": {
+    "apriori": {
+     "mean": 0.156,
+     "sd": 0.009,
+     "min": 0.146
+    },
+    "pcy": {
+     "mean": 0.275,
+     "sd": 0.003,
+     "min": 0.271
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0327,
+     0.114
+    ],
+    "pcy": [
+     0.1296,
+     0.1702
+    ]
+   }
+  },
+  {
+   "support": 0.001,
+   "n": 148338,
+   "items": 63,
+   "min_count": 149,
+   "frequent_items": 61,
+   "possible_pairs": 1830,
+   "observed_pairs": 1395,
+   "frequent_pairs": 990,
+   "pcy_candidates": 1014,
+   "reduction": 0.4459,
+   "n_buckets": 4099,
+   "apriori_bytes": 7320,
+   "pcy_bytes": 12681,
+   "seconds": {
+    "apriori": {
+     "mean": 0.142,
+     "sd": 0.001,
+     "min": 0.142
+    },
+    "pcy": {
+     "mean": 0.276,
+     "sd": 0.004,
+     "min": 0.272
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0323,
+     0.111
+    ],
+    "pcy": [
+     0.1168,
+     0.1562
+    ]
+   }
+  }
+ ],
+ "sizes": [
+  {
+   "share": 0.25,
+   "n": 57517,
+   "items": 167,
+   "min_count": 576,
+   "frequent_items": 82,
+   "possible_pairs": 3321,
+   "observed_pairs": 2776,
+   "frequent_pairs": 1269,
+   "pcy_candidates": 1269,
+   "reduction": 0.6179,
+   "n_buckets": 32771,
+   "apriori_bytes": 13284,
+   "pcy_bytes": 19325,
+   "seconds": {
+    "apriori": {
+     "mean": 0.346,
+     "sd": 0.006,
+     "min": 0.341
+    },
+    "pcy": {
+     "mean": 0.737,
+     "sd": 0.016,
+     "min": 0.723
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0406,
+     0.3037
+    ],
+    "pcy": [
+     0.3138,
+     0.4158
+    ]
+   }
+  },
+  {
+   "share": 0.5,
+   "n": 115035,
+   "items": 167,
+   "min_count": 1151,
+   "frequent_items": 83,
+   "possible_pairs": 3403,
+   "observed_pairs": 2864,
+   "frequent_pairs": 1268,
+   "pcy_candidates": 1268,
+   "reduction": 0.6274,
+   "n_buckets": 32771,
+   "apriori_bytes": 13612,
+   "pcy_bytes": 19313,
+   "seconds": {
+    "apriori": {
+     "mean": 0.629,
+     "sd": 0.002,
+     "min": 0.627
+    },
+    "pcy": {
+     "mean": 1.347,
+     "sd": 0.028,
+     "min": 1.317
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0795,
+     0.5428
+    ],
+    "pcy": [
+     0.5763,
+     0.7645
+    ]
+   }
+  },
+  {
+   "share": 0.75,
+   "n": 172553,
+   "items": 167,
+   "min_count": 1726,
+   "frequent_items": 82,
+   "possible_pairs": 3321,
+   "observed_pairs": 2812,
+   "frequent_pairs": 1269,
+   "pcy_candidates": 1269,
+   "reduction": 0.6179,
+   "n_buckets": 32771,
+   "apriori_bytes": 13284,
+   "pcy_bytes": 19325,
+   "seconds": {
+    "apriori": {
+     "mean": 0.961,
+     "sd": 0.1,
+     "min": 0.903
+    },
+    "pcy": {
+     "mean": 1.952,
+     "sd": 0.072,
+     "min": 1.9
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.1343,
+     0.7832
+    ],
+    "pcy": [
+     0.8484,
+     1.133
+    ]
+   }
+  },
+  {
+   "share": 1.0,
+   "n": 230071,
+   "items": 167,
+   "min_count": 2301,
+   "frequent_items": 82,
+   "possible_pairs": 3321,
+   "observed_pairs": 2814,
+   "frequent_pairs": 1267,
+   "pcy_candidates": 1267,
+   "reduction": 0.6185,
+   "n_buckets": 32771,
+   "apriori_bytes": 13284,
+   "pcy_bytes": 19301,
+   "seconds": {
+    "apriori": {
+     "mean": 1.101,
+     "sd": 0.022,
+     "min": 1.086
+    },
+    "pcy": {
+     "mean": 2.394,
+     "sd": 0.024,
+     "min": 2.366
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.1234,
+     0.9539
+    ],
+    "pcy": [
+     1.0145,
+     1.3983
+    ]
+   }
+  }
+ ],
+ "details": [
+  {
+   "label": "지도 항목",
+   "support": 0.01,
+   "n": 148338,
+   "items": 63,
+   "min_count": 1484,
+   "frequent_items": 49,
+   "possible_pairs": 1176,
+   "observed_pairs": 991,
+   "frequent_pairs": 519,
+   "pcy_candidates": 531,
+   "reduction": 0.5485,
+   "n_buckets": 4099,
+   "apriori_bytes": 4704,
+   "pcy_bytes": 6885,
+   "seconds": {
+    "apriori": {
+     "mean": 0.142,
+     "sd": 0.002,
+     "min": 0.14
+    },
+    "pcy": {
+     "mean": 0.255,
+     "sd": 0.003,
+     "min": 0.253
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0313,
+     0.1041
+    ],
+    "pcy": [
+     0.1198,
+     0.1401
+    ]
+   }
+  },
+  {
+   "label": "지도 항목",
+   "support": 0.001,
+   "n": 148338,
+   "items": 63,
+   "min_count": 149,
+   "frequent_items": 61,
+   "possible_pairs": 1830,
+   "observed_pairs": 1395,
+   "frequent_pairs": 990,
+   "pcy_candidates": 1014,
+   "reduction": 0.4459,
+   "n_buckets": 4099,
+   "apriori_bytes": 7320,
+   "pcy_bytes": 12681,
+   "seconds": {
+    "apriori": {
+     "mean": 0.145,
+     "sd": 0.006,
+     "min": 0.14
+    },
+    "pcy": {
+     "mean": 0.274,
+     "sd": 0.002,
+     "min": 0.273
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0324,
+     0.1083
+    ],
+    "pcy": [
+     0.1179,
+     0.1555
+    ]
+   }
+  },
+  {
+   "label": "대·중분류",
+   "support": 0.01,
+   "n": 148338,
+   "items": 184,
+   "min_count": 1484,
+   "frequent_items": 95,
+   "possible_pairs": 4465,
+   "observed_pairs": 3934,
+   "frequent_pairs": 944,
+   "pcy_candidates": 944,
+   "reduction": 0.7886,
+   "n_buckets": 32771,
+   "apriori_bytes": 17860,
+   "pcy_bytes": 15425,
+   "seconds": {
+    "apriori": {
+     "mean": 0.538,
+     "sd": 0.068,
+     "min": 0.49
+    },
+    "pcy": {
+     "mean": 1.035,
+     "sd": 0.034,
+     "min": 1.011
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.076,
+     0.4347
+    ],
+    "pcy": [
+     0.4483,
+     0.5317
+    ]
+   }
+  },
+  {
+   "label": "대·중분류",
+   "support": 0.001,
+   "n": 148338,
+   "items": 184,
+   "min_count": 149,
+   "frequent_items": 146,
+   "possible_pairs": 10585,
+   "observed_pairs": 8703,
+   "frequent_pairs": 3258,
+   "pcy_candidates": 3262,
+   "reduction": 0.6918,
+   "n_buckets": 32771,
+   "apriori_bytes": 42340,
+   "pcy_bytes": 43241,
+   "seconds": {
+    "apriori": {
+     "mean": 0.726,
+     "sd": 0.258,
+     "min": 0.544
+    },
+    "pcy": {
+     "mean": 1.875,
+     "sd": 0.014,
+     "min": 1.866
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.0697,
+     0.4435
+    ],
+    "pcy": [
+     0.4519,
+     0.6163
+    ]
+   }
+  },
+  {
+   "label": "소분류·시군구·센터까지",
+   "support": 0.01,
+   "n": 148338,
+   "items": 2409,
+   "min_count": 1484,
+   "frequent_items": 210,
+   "possible_pairs": 21945,
+   "observed_pairs": 19138,
+   "frequent_pairs": 2065,
+   "pcy_candidates": 4052,
+   "reduction": 0.8154,
+   "n_buckets": 32771,
+   "apriori_bytes": 87780,
+   "pcy_bytes": 52721,
+   "seconds": {
+    "apriori": {
+     "mean": 1.48,
+     "sd": 0.011,
+     "min": 1.472
+    },
+    "pcy": {
+     "mean": 3.546,
+     "sd": 0.115,
+     "min": 3.465
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.1392,
+     1.3024
+    ],
+    "pcy": [
+     1.9168,
+     1.8186
+    ]
+   }
+  },
+  {
+   "label": "소분류·시군구·센터까지",
+   "support": 0.001,
+   "n": 148338,
+   "items": 2409,
+   "min_count": 149,
+   "frequent_items": 1257,
+   "possible_pairs": 789396,
+   "observed_pairs": 323975,
+   "frequent_pairs": 19812,
+   "pcy_candidates": 28558,
+   "reduction": 0.9638,
+   "n_buckets": 1048583,
+   "apriori_bytes": 3157584,
+   "pcy_bytes": 473769,
+   "seconds": {
+    "apriori": {
+     "mean": 3.638,
+     "sd": 0.188,
+     "min": 3.505
+    },
+    "pcy": {
+     "mean": 5.07,
+     "sd": 0.083,
+     "min": 5.011
+    }
+   },
+   "pass_seconds": {
+    "apriori": [
+     0.143,
+     3.216
+    ],
+    "pcy": [
+     2.1214,
+     2.8889
+    ]
+   }
+  }
+ ]
 }
