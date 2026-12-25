@@ -59,6 +59,18 @@ def clean_environment(temp: Path) -> dict[str, str]:
     return {**{k: os.environ[k] for k in keep if k in os.environ}, "PATH": f"{root}\\System32;{root}", "TEMP": str(temp), "TMP": str(temp)}
 
 
+def hold_port(sock: socket.socket) -> int:
+    """포트 하나를 차지하고 번호를 돌려준다. 운영체제가 연결할 때 잠깐 빌려 쓰는 번호대(32768 이상)는 시험이 헷갈릴 수 있어 피한다."""
+    for port in range(18000, 19000, 20):
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            continue
+        sock.listen()
+        return port
+    sys.exit("시험에 쓸 빈 포트가 없습니다.")
+
+
 def test(exe: Path) -> None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         folder, temp = Path(tmp) / "화재 위험도 지도 (시험)", Path(tmp) / "임시"
@@ -68,9 +80,7 @@ def test(exe: Path) -> None:
         shutil.copy2(exe, app)
         (folder / ".env").write_text("VWORLD_API_KEY=시험용-실제-키-아님\nUPSTAGE_API_KEY=your_upstage_api_key_here\n", encoding="utf-8")
         with socket.socket() as busy:  # 이 포트는 다른 프로그램이 쓰고 있다
-            busy.bind(("127.0.0.1", 0))
-            busy.listen()
-            taken = busy.getsockname()[1]
+            taken = hold_port(busy)
             log = open(Path(tmp) / "log.txt", "w+", encoding="utf-8", errors="replace")
             started = time.perf_counter()
             process = subprocess.Popen(
