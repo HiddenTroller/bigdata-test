@@ -16,6 +16,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -69,27 +70,37 @@ def main() -> None:
     rules, _ = derive_rules(train, threshold)
     scoring.attach_property_scores(rules, [f["basket"] for f in train])
     indexed = scoring.index_rules(rules, "prop")
-    y = labels_for(test, "prop", threshold)
     new_scores = [scoring.property_result(f["basket"], indexed)[0] for f in test]
     pcy_only = [s[0] for s in old["scores"]]
     whole = [sum(s) for s in old["scores"]]
+
+    def compare(limit: float) -> dict[str, Any]:
+        y = labels_for(test, "prop", limit)
+        return {
+            "label": f"건축물 화재 재산피해 {limit:,.0f}천원 이상 ({sum(y):,}건, {sum(y) / len(y):.2%})",
+            "main_pcy": summarize(pcy_only, y),
+            "main_map": summarize(whole, y),
+            "claude": summarize(new_scores, y),
+            "claude_minus_main_map": bootstrap_diff(new_scores, whole, y),
+            "claude_minus_main_pcy": bootstrap_diff(new_scores, pcy_only, y),
+        }
+
     out = {
         "test_years": list(TEST_YEARS),
         "n_test": len(test),
-        "label": f"건축물 화재 재산피해 {threshold:,.0f}천원 이상 ({sum(y):,}건, {sum(y) / len(y):.2%})",
         "main_threshold_thousand_krw": old["p95"],
         "main_rules": old["rules"],
-        "main_pcy": summarize(pcy_only, y),
-        "main_map": summarize(whole, y),
-        "claude": summarize(new_scores, y),
-        "claude_minus_main_map": bootstrap_diff(new_scores, whole, y),
-        "claude_minus_main_pcy": bootstrap_diff(new_scores, pcy_only, y),
+        **compare(threshold),
+        # 정답 기준을 이 폴더의 것으로만 재면 main에 불리할 수 있으므로 main 자신의 기준으로도 잰다.
+        "on_main_threshold": compare(old["p95"]),
     }
     dest = fire_data.DATA_DIR / fire_data.COMPARE_NAME
     dest.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    for name in ("main_pcy", "main_map", "claude"):
-        print(f"      {name:<9} {out[name]}")
-    print(f"      claude - main 지도: {out['claude_minus_main_map']}")
+    for part in (out, out["on_main_threshold"]):
+        print(f"      정답: {part['label']}")
+        for name in ("main_pcy", "main_map", "claude"):
+            print(f"        {name:<9} {part[name]}")
+        print(f"        claude - main 지도: {part['claude_minus_main_map']}")
     print(f"저장: data/{dest.name}")
 
 

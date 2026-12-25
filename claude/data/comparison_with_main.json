@@ -4,9 +4,9 @@
   2025
  ],
  "n_test": 48865,
- "label": "건축물 화재 재산피해 48,638천원 이상 (2,828건, 5.79%)",
  "main_threshold_thousand_krw": 35492.0,
  "main_rules": 125,
+ "label": "건축물 화재 재산피해 48,638천원 이상 (2,828건, 5.79%)",
  "main_pcy": {
   "auc": 0.7517,
   "pr_auc": 0.176,
@@ -55,5 +55,57 @@
    -0.0062,
    0.0042
   ]
+ },
+ "on_main_threshold": {
+  "label": "건축물 화재 재산피해 35,492천원 이상 (3,743건, 7.66%)",
+  "main_pcy": {
+   "auc": 0.7338,
+   "pr_auc": 0.2044,
+   "top10_rate": 0.2572,
+   "top10_vs_base": 3.36,
+   "distinct_scores": 34
+  },
+  "main_map": {
+   "auc": 0.7327,
+   "pr_auc": 0.1984,
+   "top10_rate": 0.2404,
+   "top10_vs_base": 3.14,
+   "distinct_scores": 91
+  },
+  "claude": {
+   "auc": 0.7398,
+   "pr_auc": 0.2062,
+   "top10_rate": 0.2555,
+   "top10_vs_base": 3.34,
+   "distinct_scores": 51
+  },
+  "claude_minus_main_map": {
+   "auc_ci95": [
+    0.7317,
+    0.7484
+   ],
+   "auc_diff_ci95": [
+    0.0016,
+    0.0122
+   ],
+   "top10_diff_ci95": [
+    0.0068,
+    0.0236
+   ]
+  },
+  "claude_minus_main_pcy": {
+   "auc_ci95": [
+    0.7309,
+    0.7487
+   ],
+   "auc_diff_ci95": [
+    0.0008,
+    0.0109
+   ],
+   "top10_diff_ci95": [
+    -0.0077,
+    0.0047
+   ]
+  }
  }
 }

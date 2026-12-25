@@ -47,7 +47,7 @@ def main() -> None:
     steel = next(r for r in rules if set(r["items"]) == {"구조(기둥벽):철골조", "시간대:심야(00-06)"})
     steel_in, steel_out = steel["count_prop"] / heavy, (steel["total_fires"] - steel["count_prop"]) / (n - heavy)
     kp, kc, rp = prop["retention"]["passed"], cas["retention"]["passed"], prop["retention"]["rejected"]
-    chosen = bench["chosen"]
+    chosen, own = bench["chosen"], cmp_["on_main_threshold"]
 
     def rule_rows(items: list[dict[str, Any]], key: str) -> list[list[Any]]:
         return [[i, " + ".join(r["items"]), f"{r['total_fires']:,}", f"{r[f'count_{key}']:,}", pct(r[f"rate_{key}"]), f"{r[f'lift_{key}']:.2f}배"] for i, r in enumerate(items[:5], 1)]
@@ -77,6 +77,8 @@ def main() -> None:
 ])}
 
 ¹ main의 노후도·밀집도·업소 30점은 화재 기록에 값이 없어 넣지 못했습니다. main도 PCY 부분만 떼어 보면 상위 10%는 이 수정본과 비슷합니다. 구조 배점과 날씨 가감점이 그 결과를 떨어뜨렸습니다.
+
+정답을 main 자신의 기준으로 바꿔도 결론은 같습니다. {own['label']}로 재면 ROC-AUC {own['main_map']['auc']:.3f} → {own['claude']['auc']:.3f}, 상위 10% {pct(own['main_map']['top10_rate'])} → {pct(own['claude']['top10_rate'])}입니다 (AUC 차이의 95% 구간 {signed(own['claude_minus_main_map']['auc_diff_ci95'])}).
 
 ## 2. 자료와 정의
 
