@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>대한민국 건물 화재 위험도 지도 (PCY · 본페로니 · MinHash/LSH 유사 사례 + Solar AI)</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="static/style.css" />
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
   <div id="map"></div>
@@ -23,6 +23,8 @@
     </div>
     <div id="search-results" class="search-results hidden"></div>
 
+    <div id="status-text" class="status-text" role="status">건물 자료를 불러오는 중...</div>
+    <div id="notice" class="notice hidden" role="status"></div>
     <div class="weather-row" id="weather-row">
       <span id="weather-text">현재 기상 정보를 불러오는 중...</span>
       <div class="weather-actions">
@@ -34,7 +36,7 @@
     <!-- 접이식 실시간 장바구니 환경 시뮬레이터 -->
     <div id="env-panel" class="env-panel hidden">
       <div class="env-head">
-        <span>실시간 장바구니 조건 (본페로니 + LSH 매칭)</span>
+        <span>조건 바꿔 보기</span>
         <strong id="env-hum-badge" class="env-badge">습도:보통(30-60)</strong>
       </div>
 
@@ -62,12 +64,12 @@
           <span>상대습도</span>
           <strong id="val-humidity">50%</strong>
         </div>
-        <input id="slider-humidity" type="range" min="0" max="100" step="1" value="50" />
+        <input id="slider-humidity" type="range" min="1" max="100" step="1" value="50" />
       </div>
 
       <div class="slider-group">
         <div class="slider-label">
-          <span>풍속 (연소확대 가중)</span>
+          <span>풍속 (5m/s 이상이면 강풍 조건)</span>
           <strong id="val-wind">2.5 m/s</strong>
         </div>
         <input id="slider-wind" type="range" min="0" max="25" step="0.1" value="2.5" />
@@ -83,12 +85,12 @@
 
   <!-- 우상단 미니 컨트롤 -->
   <div class="floating-controls">
-    <button id="btn-toggle-risk-mode" class="icon-pill" type="button" title="지도 색상 기준 전환 (재산피해 PCY / 인명피해 결정 트리)">🔥 재산피해</button>
-    <button id="btn-open-pcy-modal" class="icon-pill pcy-pill" type="button">🧬 분석 리포트</button>
+    <button id="btn-toggle-risk-mode" class="icon-pill" type="button" title="재산피해(PCY 규칙) / 인명피해(결정 트리) 바꾸기">🔥 재산피해</button>
+    <button id="btn-open-report" class="icon-pill pcy-pill" type="button">🧬 분석 리포트</button>
     <button id="btn-toggle-stations" class="icon-pill active" type="button" title="소방거점 표시 전환">🚒 소방서</button>
   </div>
 
-  <!-- 왼쪽 아래 범례: 지금 색상 모드의 색 뜻 -->
+  <!-- 왼쪽 아래 범례 -->
   <div id="map-legend" class="map-legend" aria-label="지도 색 범례"></div>
 
   <!-- 하단 줌 안내 배지 -->
@@ -114,12 +116,13 @@
             <strong id="ic-score">0</strong>
             <span>/ 100</span>
           </div>
-          <button id="btn-toggle-score-detail" class="score-detail-btn" type="button">상세 점수 보기</button>
+          <button id="btn-toggle-score-detail" class="score-detail-btn" type="button">계산 근거 보기</button>
         </div>
         <button id="btn-close-info" class="close-btn" type="button" aria-label="닫기">✕</button>
       </div>
     </div>
 
+    <p id="ic-coverage" class="coverage"></p>
     <div id="ic-score-detail" class="score-detail-panel hidden"></div>
 
     <div id="ic-casualty-section" class="ic-section hidden">
@@ -130,52 +133,40 @@
     </div>
 
     <div id="ic-poi-section" class="ic-section hidden">
-      <h3>입점 화기 취급 업소</h3>
+      <h3>불을 쓰는 업소</h3>
       <div id="ic-poi-box" class="poi-box"></div>
     </div>
 
     <div class="ic-section">
-      <h3>발동된 검증 규칙</h3>
+      <h3>걸린 검증 규칙</h3>
       <div id="ic-pcy-rules" class="pcy-rule-list"></div>
     </div>
 
     <div class="ic-section">
-      <h3>🔎 지역 화재 이력 &amp; 유사 사례</h3>
+      <h3>🔎 비슷한 실제 화재</h3>
       <div id="ic-lsh-box">
-        <p class="muted-note">건물을 선택하면 해당 지역 이력과 유사 사례를 조회합니다.</p>
+        <p class="muted-note">건물을 선택하면 비슷한 화재를 찾습니다.</p>
       </div>
     </div>
 
     <div class="ic-section ai-checklist-section">
       <div class="ai-sec-head">
-        <h3>✨ 유사 사례 + Solar AI 체크리스트</h3>
+        <h3>✨ Solar AI 예방 체크리스트</h3>
         <button id="btn-gen-ai-checklist" class="ai-gen-btn" type="button">체크리스트 생성</button>
       </div>
       <div id="ic-ai-result" class="ai-result">
-        <p class="muted-note">버튼을 누르면 PCY·본페로니 분석과 위 실제 유사 화재 사례를 함께 근거로 Solar AI가 맞춤 체크리스트를 생성합니다.</p>
+        <p class="muted-note">건물을 선택하면 만들 수 있습니다.</p>
       </div>
     </div>
 
     <div class="ic-section">
-      <h3>건축물 · 소방 속성</h3>
+      <h3>건축물대장 · 공간정보</h3>
       <dl id="ic-list" class="info-list"></dl>
     </div>
   </aside>
 
-  <!-- PCY + 본페로니 + MinHash/LSH 분석 리포트 모달 -->
-  <div id="pcy-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pcy-modal-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="pcy-modal-title">🧬 PCY (k=2) + 본페로니 보정 + MinHash · LSH 결합 리포트</h2>
-        <button id="btn-close-pcy-modal" class="close-btn" type="button" aria-label="리포트 닫기">✕</button>
-      </div>
-      <div class="modal-body" id="pcy-modal-body">
-        <p class="muted-note">분석 데이터를 불러오는 중...</p>
-      </div>
-    </div>
-  </div>
-
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="static/app_lsh.js"></script>
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script src="/static/scoring.js"></script>
+  <script src="/static/app_lsh.js"></script>
 </body>
 </html>

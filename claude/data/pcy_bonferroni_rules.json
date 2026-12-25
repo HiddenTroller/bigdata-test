@@ -1,0 +1,5131 @@
+{
+ "metadata": {
+  "algorithm": "PCY (k=2) + Bonferroni",
+  "source_dataset": "소방청_화재현황_2020_2025.csv.gz",
+  "years": [
+   2020,
+   2025
+  ],
+  "n_total_fires": 230071,
+  "building_fire_definition": "FIRE_TYPE_NM = '건축,구조물'",
+  "time_basis": "시간대·계절은 신고 접수 시각 기준",
+  "lift_definition": "P(피해 | 조건 쌍) / P(피해)",
+  "n_building_fires": 148338,
+  "large_damage_threshold_thousand_krw": 51323,
+  "n_large_damage": 7417,
+  "large_damage_rate": 0.05,
+  "n_casualty": 8206,
+  "casualty_rate": 0.0553,
+  "min_support": 0.01,
+  "min_count": 1484,
+  "pcy": {
+   "algorithm": "PCY",
+   "items": 59,
+   "l1_frequent_items": 45,
+   "n_buckets": 4099,
+   "frequent_buckets": 400,
+   "c2_candidates": 404,
+   "l2_frequent_pairs": 400,
+   "seconds": 1.392
+  },
+  "bonferroni": {
+   "test": "단측 피셔 정확검정",
+   "alpha": 0.05,
+   "n_pairs": 350,
+   "n_targets": 2,
+   "n_tests": 700,
+   "alpha_adjusted": 7.142857142857143e-05,
+   "prop": {
+    "pairs_tested": 350,
+    "lift_above_1": 129,
+    "passed": 111,
+    "rejected": 18
+   },
+   "cas": {
+    "pairs_tested": 350,
+    "lift_above_1": 158,
+    "passed": 82,
+    "rejected": 76
+   },
+   "rules_adopted": 192,
+   "rules_passing_both": 1
+  },
+  "score": {
+   "n_reference_fires": 148338,
+   "n_unmatched": 64294,
+   "unmatched_share": 0.4334,
+   "score_definition": "과거 건축물 화재 중 최고 향상도가 이 규칙보다 낮은 화재의 비율(%)",
+   "grade_definition": "규칙에 걸린 화재를 향상도 순으로 4등분해 A~D, 걸린 규칙이 없으면 E"
+  }
+ },
+ "rules": [
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 3218,
+   "count_prop": 912,
+   "rate_prop": 0.2834,
+   "lift_prop": 5.668,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 139,
+   "rate_cas": 0.0432,
+   "lift_cas": 0.7808,
+   "p_cas": 0.9992778463739784,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (39%)",
+   "top_spread": "합성수지 (19%)",
+   "score_prop": 97.8,
+   "grade_prop": "A"
+  },
+  {
+   "items": [
+    "시간대:심야(00-06)",
+    "장소중:공장시설"
+   ],
+   "total_fires": 2178,
+   "count_prop": 597,
+   "rate_prop": 0.2741,
+   "lift_prop": 5.482,
+   "p_prop": 2.1733995072278812e-266,
+   "pass_prop": true,
+   "count_cas": 79,
+   "rate_cas": 0.0363,
+   "lift_cas": 0.6557,
+   "p_cas": 0.9999868316087065,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (35%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 97.2,
+   "grade_prop": "A"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 2825,
+   "count_prop": 748,
+   "rate_prop": 0.2648,
+   "lift_prop": 5.2955,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 140,
+   "rate_cas": 0.0496,
+   "lift_cas": 0.8958,
+   "p_cas": 0.9201703207006109,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (40%)",
+   "top_spread": "합성수지 (20%)",
+   "score_prop": 96.6,
+   "grade_prop": "A"
+  },
+  {
+   "items": [
+    "시간대:심야(00-06)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 4814,
+   "count_prop": 1160,
+   "rate_prop": 0.241,
+   "lift_prop": 4.8192,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 162,
+   "rate_cas": 0.0337,
+   "lift_cas": 0.6083,
+   "p_cas": 0.9999999998745877,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (42%)",
+   "top_spread": "합성수지 (20%)",
+   "score_prop": 95.6,
+   "grade_prop": "A"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "장소중:창고시설"
+   ],
+   "total_fires": 2432,
+   "count_prop": 525,
+   "rate_prop": 0.2159,
+   "lift_prop": 4.3174,
+   "p_prop": 4.328590002867707e-182,
+   "pass_prop": true,
+   "count_cas": 114,
+   "rate_cas": 0.0469,
+   "lift_cas": 0.8473,
+   "p_cas": 0.9723808063908481,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (34%)",
+   "top_spread": "합성수지 (19%)",
+   "score_prop": 94.2,
+   "grade_prop": "A"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "장소대:산업시설"
+   ],
+   "total_fires": 12514,
+   "count_prop": 2633,
+   "rate_prop": 0.2104,
+   "lift_prop": 4.208,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 633,
+   "rate_cas": 0.0506,
+   "lift_cas": 0.9144,
+   "p_cas": 0.9932180469357075,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (30%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 88.6,
+   "grade_prop": "A"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "장소대:산업시설"
+   ],
+   "total_fires": 10317,
+   "count_prop": 2168,
+   "rate_prop": 0.2101,
+   "lift_prop": 4.2027,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 476,
+   "rate_cas": 0.0461,
+   "lift_cas": 0.834,
+   "p_cas": 0.9999934111977229,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (31%)",
+   "top_spread": "합성수지 (19%)",
+   "score_prop": 86.8,
+   "grade_prop": "A"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "장소중:공장시설"
+   ],
+   "total_fires": 5594,
+   "count_prop": 1121,
+   "rate_prop": 0.2004,
+   "lift_prop": 4.0078,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 295,
+   "rate_cas": 0.0527,
+   "lift_cas": 0.9533,
+   "p_cas": 0.81331937371897,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (27%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 86.8,
+   "grade_prop": "A"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 10755,
+   "count_prop": 2074,
+   "rate_prop": 0.1928,
+   "lift_prop": 3.8568,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 562,
+   "rate_cas": 0.0523,
+   "lift_cas": 0.9446,
+   "p_cas": 0.9295158323858465,
+   "pass_cas": false,
+   "top_cause": "부주의 (32%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 84.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "시간대:야간(18-24)"
+   ],
+   "total_fires": 4438,
+   "count_prop": 849,
+   "rate_prop": 0.1913,
+   "lift_prop": 3.826,
+   "p_prop": 5.099102876156456e-259,
+   "pass_prop": true,
+   "count_cas": 197,
+   "rate_cas": 0.0444,
+   "lift_cas": 0.8024,
+   "p_cas": 0.9996190927427149,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (32%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 84.0,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "장소중:공장시설"
+   ],
+   "total_fires": 7471,
+   "count_prop": 1426,
+   "rate_prop": 0.1909,
+   "lift_prop": 3.8174,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 412,
+   "rate_cas": 0.0551,
+   "lift_cas": 0.9969,
+   "p_cas": 0.5343604487621699,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (27%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 84.0,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "습도:습함(60+)",
+    "장소중:동식물시설"
+   ],
+   "total_fires": 3045,
+   "count_prop": 579,
+   "rate_prop": 0.1901,
+   "lift_prop": 3.8029,
+   "p_prop": 3.937690734468913e-173,
+   "pass_prop": true,
+   "count_cas": 47,
+   "rate_cas": 0.0154,
+   "lift_cas": 0.279,
+   "p_cas": 0.9999999995006217,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (54%)",
+   "top_spread": "합성수지 (29%)",
+   "score_prop": 83.0,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "시간대:야간(18-24)",
+    "장소중:공장시설"
+   ],
+   "total_fires": 2825,
+   "count_prop": 533,
+   "rate_prop": 0.1887,
+   "lift_prop": 3.7734,
+   "p_prop": 1.4535901533625647e-157,
+   "pass_prop": true,
+   "count_cas": 96,
+   "rate_cas": 0.034,
+   "lift_cas": 0.6143,
+   "p_cas": 0.9999999671948293,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (31%)",
+   "top_spread": "합성수지 (14%)",
+   "score_prop": 82.4,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "습도:습함(60+)",
+    "장소중:공장시설"
+   ],
+   "total_fires": 7179,
+   "count_prop": 1324,
+   "rate_prop": 0.1844,
+   "lift_prop": 3.6885,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 362,
+   "rate_cas": 0.0504,
+   "lift_cas": 0.9115,
+   "p_cas": 0.9716237362586811,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (32%)",
+   "top_spread": "합성수지 (14%)",
+   "score_prop": 81.5,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 10943,
+   "count_prop": 2009,
+   "rate_prop": 0.1836,
+   "lift_prop": 3.6717,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 542,
+   "rate_cas": 0.0495,
+   "lift_cas": 0.8953,
+   "p_cas": 0.997549973866448,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (36%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 80.9,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "구조(기둥벽):철골조"
+   ],
+   "total_fires": 5863,
+   "count_prop": 1055,
+   "rate_prop": 0.1799,
+   "lift_prop": 3.5988,
+   "p_prop": 2.3114271134928184e-301,
+   "pass_prop": true,
+   "count_cas": 287,
+   "rate_cas": 0.049,
+   "lift_cas": 0.8849,
+   "p_cas": 0.9874010788715046,
+   "pass_cas": false,
+   "top_cause": "부주의 (34%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 80.5,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "장소중:창고시설"
+   ],
+   "total_fires": 2825,
+   "count_prop": 500,
+   "rate_prop": 0.177,
+   "lift_prop": 3.5398,
+   "p_prop": 5.224808301009052e-136,
+   "pass_prop": true,
+   "count_cas": 112,
+   "rate_cas": 0.0396,
+   "lift_cas": 0.7167,
+   "p_cas": 0.9999511424289458,
+   "pass_cas": false,
+   "top_cause": "부주의 (37%)",
+   "top_spread": "합성수지 (20%)",
+   "score_prop": 80.5,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "장소중:공장시설"
+   ],
+   "total_fires": 10204,
+   "count_prop": 1778,
+   "rate_prop": 0.1742,
+   "lift_prop": 3.4849,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 533,
+   "rate_cas": 0.0522,
+   "lift_cas": 0.9442,
+   "p_cas": 0.9252753074231306,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (28%)",
+   "top_spread": "합성수지 (15%)",
+   "score_prop": 79.8,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "장소중:공장시설"
+   ],
+   "total_fires": 3805,
+   "count_prop": 657,
+   "rate_prop": 0.1727,
+   "lift_prop": 3.4533,
+   "p_prop": 5.354982828673257e-174,
+   "pass_prop": true,
+   "count_cas": 195,
+   "rate_cas": 0.0512,
+   "lift_cas": 0.9264,
+   "p_cas": 0.875414506142287,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (29%)",
+   "top_spread": "합성수지 (15%)",
+   "score_prop": 79.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:가을",
+    "장소중:공장시설"
+   ],
+   "total_fires": 2824,
+   "count_prop": 482,
+   "rate_prop": 0.1707,
+   "lift_prop": 3.4136,
+   "p_prop": 8.04651977179276e-125,
+   "pass_prop": true,
+   "count_cas": 154,
+   "rate_cas": 0.0545,
+   "lift_cas": 0.9858,
+   "p_cas": 0.585111309378055,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (26%)",
+   "top_spread": "합성수지 (13%)",
+   "score_prop": 79.6,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(기둥벽):철골조"
+   ],
+   "total_fires": 17922,
+   "count_prop": 3044,
+   "rate_prop": 0.1698,
+   "lift_prop": 3.3969,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 884,
+   "rate_cas": 0.0493,
+   "lift_cas": 0.8916,
+   "p_cas": 0.999932114806412,
+   "pass_cas": false,
+   "top_cause": "부주의 (32%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 79.1,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:가을",
+    "구조(기둥벽):철골조"
+   ],
+   "total_fires": 4358,
+   "count_prop": 734,
+   "rate_prop": 0.1684,
+   "lift_prop": 3.3685,
+   "p_prop": 1.2754887501608826e-188,
+   "pass_prop": true,
+   "count_cas": 216,
+   "rate_cas": 0.0496,
+   "lift_cas": 0.896,
+   "p_cas": 0.9590876963029912,
+   "pass_cas": false,
+   "top_cause": "부주의 (31%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 79.1,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "시간대:야간(18-24)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 6424,
+   "count_prop": 1079,
+   "rate_prop": 0.168,
+   "lift_prop": 3.3592,
+   "p_prop": 1.1790759520620434e-281,
+   "pass_prop": true,
+   "count_cas": 186,
+   "rate_cas": 0.029,
+   "lift_cas": 0.5234,
+   "p_cas": 0.9999999998388622,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (36%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 78.0,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "시간대:야간(18-24)"
+   ],
+   "total_fires": 4154,
+   "count_prop": 696,
+   "rate_prop": 0.1675,
+   "lift_prop": 3.3509,
+   "p_prop": 3.0531034815820424e-177,
+   "pass_prop": true,
+   "count_cas": 188,
+   "rate_cas": 0.0453,
+   "lift_cas": 0.8181,
+   "p_cas": 0.9986080734522409,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (34%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 77.2,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 9994,
+   "count_prop": 1670,
+   "rate_prop": 0.1671,
+   "lift_prop": 3.342,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 486,
+   "rate_cas": 0.0486,
+   "lift_cas": 0.8791,
+   "p_cas": 0.9990437590536206,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (37%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 76.4,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "습도:습함(60+)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 16154,
+   "count_prop": 2662,
+   "rate_prop": 0.1648,
+   "lift_prop": 3.2957,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 650,
+   "rate_cas": 0.0402,
+   "lift_cas": 0.7274,
+   "p_cas": 0.9999999998056693,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (38%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 75.4,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:봄",
+    "구조(기둥벽):철골조"
+   ],
+   "total_fires": 5211,
+   "count_prop": 858,
+   "rate_prop": 0.1647,
+   "lift_prop": 3.293,
+   "p_prop": 4.4959564044659345e-215,
+   "pass_prop": true,
+   "count_cas": 283,
+   "rate_cas": 0.0543,
+   "lift_cas": 0.9817,
+   "p_cas": 0.6362804313499426,
+   "pass_cas": false,
+   "top_cause": "부주의 (38%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 75.4,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:봄",
+    "장소중:공장시설"
+   ],
+   "total_fires": 3444,
+   "count_prop": 559,
+   "rate_prop": 0.1623,
+   "lift_prop": 3.2462,
+   "p_prop": 2.448864660523164e-135,
+   "pass_prop": true,
+   "count_cas": 206,
+   "rate_cas": 0.0598,
+   "lift_cas": 1.0812,
+   "p_cas": 0.12985489967389172,
+   "pass_cas": false,
+   "top_cause": "부주의 (29%)",
+   "top_spread": "합성수지 (15%)",
+   "score_prop": 75.2,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:가을",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 3944,
+   "count_prop": 627,
+   "rate_prop": 0.159,
+   "lift_prop": 3.1795,
+   "p_prop": 9.318841020844481e-148,
+   "pass_prop": true,
+   "count_cas": 189,
+   "rate_cas": 0.0479,
+   "lift_cas": 0.8663,
+   "p_cas": 0.9834746043440348,
+   "pass_cas": false,
+   "top_cause": "부주의 (33%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 75.0,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "장소중:동식물시설"
+   ],
+   "total_fires": 5435,
+   "count_prop": 859,
+   "rate_prop": 0.158,
+   "lift_prop": 3.161,
+   "p_prop": 4.000008202179873e-203,
+   "pass_prop": true,
+   "count_cas": 131,
+   "rate_cas": 0.0241,
+   "lift_cas": 0.4357,
+   "p_cas": 1.0,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (49%)",
+   "top_spread": "합성수지 (28%)",
+   "score_prop": 74.2,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:가을",
+    "장소대:산업시설"
+   ],
+   "total_fires": 6350,
+   "count_prop": 984,
+   "rate_prop": 0.155,
+   "lift_prop": 3.0992,
+   "p_prop": 1.0217603908750767e-227,
+   "pass_prop": true,
+   "count_cas": 282,
+   "rate_cas": 0.0444,
+   "lift_cas": 0.8028,
+   "p_cas": 0.9999727036297038,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (33%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 73.9,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 5736,
+   "count_prop": 885,
+   "rate_prop": 0.1543,
+   "lift_prop": 3.0857,
+   "p_prop": 2.710570451420109e-202,
+   "pass_prop": true,
+   "count_cas": 252,
+   "rate_cas": 0.0439,
+   "lift_cas": 0.7942,
+   "p_cas": 0.9999685652355869,
+   "pass_cas": false,
+   "top_cause": "부주의 (39%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 73.5,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 6681,
+   "count_prop": 1023,
+   "rate_prop": 0.1531,
+   "lift_prop": 3.0624,
+   "p_prop": 3.8822648735644803e-233,
+   "pass_prop": true,
+   "count_cas": 347,
+   "rate_cas": 0.0519,
+   "lift_cas": 0.9389,
+   "p_cas": 0.8978146296135996,
+   "pass_cas": false,
+   "top_cause": "부주의 (40%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 73.5,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "장소중:동식물시설"
+   ],
+   "total_fires": 1955,
+   "count_prop": 297,
+   "rate_prop": 0.1519,
+   "lift_prop": 3.0383,
+   "p_prop": 4.746601069101331e-65,
+   "pass_prop": true,
+   "count_cas": 40,
+   "rate_cas": 0.0205,
+   "lift_cas": 0.3699,
+   "p_cas": 0.9999999998978779,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (47%)",
+   "top_spread": "합성수지 (28%)",
+   "score_prop": 73.5,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:여름",
+    "구조(기둥벽):철골조"
+   ],
+   "total_fires": 4589,
+   "count_prop": 690,
+   "rate_prop": 0.1504,
+   "lift_prop": 3.0072,
+   "p_prop": 4.167248348896023e-150,
+   "pass_prop": true,
+   "count_cas": 224,
+   "rate_cas": 0.0488,
+   "lift_cas": 0.8824,
+   "p_cas": 0.9783307858394,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (38%)",
+   "top_spread": "합성수지 (15%)",
+   "score_prop": 73.5,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 17442,
+   "count_prop": 2622,
+   "rate_prop": 0.1503,
+   "lift_prop": 3.0065,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 831,
+   "rate_cas": 0.0476,
+   "lift_cas": 0.8612,
+   "p_cas": 0.9999993171340967,
+   "pass_cas": false,
+   "top_cause": "부주의 (35%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 73.0,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "장소대:산업시설"
+   ],
+   "total_fires": 8913,
+   "count_prop": 1337,
+   "rate_prop": 0.15,
+   "lift_prop": 3.0001,
+   "p_prop": 1.319302789282278e-301,
+   "pass_prop": true,
+   "count_cas": 356,
+   "rate_cas": 0.0399,
+   "lift_cas": 0.722,
+   "p_cas": 0.9999999996953374,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (33%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 72.5,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 25866,
+   "count_prop": 3875,
+   "rate_prop": 0.1498,
+   "lift_prop": 2.9962,
+   "p_prop": 0.0,
+   "pass_prop": true,
+   "count_cas": 1060,
+   "rate_cas": 0.041,
+   "lift_cas": 0.7408,
+   "p_cas": 0.9999999998474441,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (34%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 71.8,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:여름",
+    "장소중:공장시설"
+   ],
+   "total_fires": 3158,
+   "count_prop": 471,
+   "rate_prop": 0.1491,
+   "lift_prop": 2.9829,
+   "p_prop": 2.5007680733662823e-100,
+   "pass_prop": true,
+   "count_cas": 155,
+   "rate_cas": 0.0491,
+   "lift_cas": 0.8872,
+   "p_cas": 0.946039307630026,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (32%)",
+   "top_spread": "합성수지 (12%)",
+   "score_prop": 71.8,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:봄",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 4863,
+   "count_prop": 725,
+   "rate_prop": 0.1491,
+   "lift_prop": 2.9817,
+   "p_prop": 5.983235585678799e-156,
+   "pass_prop": true,
+   "count_cas": 282,
+   "rate_cas": 0.058,
+   "lift_cas": 1.0483,
+   "p_cas": 0.21205083679602107,
+   "pass_cas": false,
+   "top_cause": "부주의 (40%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 71.8,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "습도:보통(30-60)",
+    "장소중:공장시설"
+   ],
+   "total_fires": 4469,
+   "count_prop": 662,
+   "rate_prop": 0.1481,
+   "lift_prop": 2.9626,
+   "p_prop": 1.4938811764507357e-140,
+   "pass_prop": true,
+   "count_cas": 255,
+   "rate_cas": 0.0571,
+   "lift_cas": 1.0315,
+   "p_cas": 0.31186864642598383,
+   "pass_cas": false,
+   "top_cause": "부주의 (31%)",
+   "top_spread": "합성수지 (14%)",
+   "score_prop": 71.8,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(지붕):칼라피복철판",
+    "장소대:산업시설"
+   ],
+   "total_fires": 2304,
+   "count_prop": 338,
+   "rate_prop": 0.1467,
+   "lift_prop": 2.934,
+   "p_prop": 4.185057303436925e-70,
+   "pass_prop": true,
+   "count_cas": 77,
+   "rate_cas": 0.0334,
+   "lift_cas": 0.6041,
+   "p_cas": 0.999999739940499,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (33%)",
+   "top_spread": "종이,목재,건초등 (17%)",
+   "score_prop": 71.8,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:봄",
+    "장소대:산업시설"
+   ],
+   "total_fires": 8005,
+   "count_prop": 1154,
+   "rate_prop": 0.1442,
+   "lift_prop": 2.8832,
+   "p_prop": 9.563561013842822e-242,
+   "pass_prop": true,
+   "count_cas": 389,
+   "rate_cas": 0.0486,
+   "lift_cas": 0.8784,
+   "p_cas": 0.9972546754407249,
+   "pass_cas": false,
+   "top_cause": "부주의 (34%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(기둥벽):샌드위치패널조",
+    "장소대:산업시설"
+   ],
+   "total_fires": 2805,
+   "count_prop": 397,
+   "rate_prop": 0.1415,
+   "lift_prop": 2.8306,
+   "p_prop": 9.223502469736114e-78,
+   "pass_prop": true,
+   "count_cas": 98,
+   "rate_cas": 0.0349,
+   "lift_cas": 0.6316,
+   "p_cas": 0.9999998521044536,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (35%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:여름",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 4003,
+   "count_prop": 565,
+   "rate_prop": 0.1411,
+   "lift_prop": 2.8228,
+   "p_prop": 1.2659019770521042e-110,
+   "pass_prop": true,
+   "count_cas": 177,
+   "rate_cas": 0.0442,
+   "lift_cas": 0.7993,
+   "p_cas": 0.9994168939308125,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (37%)",
+   "top_spread": "합성수지 (15%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "건물규모:중층(3~5)",
+    "장소중:공장시설"
+   ],
+   "total_fires": 2532,
+   "count_prop": 355,
+   "rate_prop": 0.1402,
+   "lift_prop": 2.8041,
+   "p_prop": 1.736630252860955e-68,
+   "pass_prop": true,
+   "count_cas": 149,
+   "rate_cas": 0.0588,
+   "lift_cas": 1.0638,
+   "p_cas": 0.22814184408020574,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (28%)",
+   "top_spread": "합성수지 (11%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 6243,
+   "count_prop": 873,
+   "rate_prop": 0.1398,
+   "lift_prop": 2.7967,
+   "p_prop": 5.16398100748505e-171,
+   "pass_prop": true,
+   "count_cas": 307,
+   "rate_cas": 0.0492,
+   "lift_cas": 0.8889,
+   "p_cas": 0.9871040405941294,
+   "pass_cas": false,
+   "top_cause": "부주의 (43%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "건물규모:중층(3~5)",
+    "구조(기둥벽):철골조"
+   ],
+   "total_fires": 1936,
+   "count_prop": 269,
+   "rate_prop": 0.1389,
+   "lift_prop": 2.7789,
+   "p_prop": 2.6691899208781518e-51,
+   "pass_prop": true,
+   "count_cas": 111,
+   "rate_cas": 0.0573,
+   "lift_cas": 1.0364,
+   "p_cas": 0.3620078185683421,
+   "pass_cas": false,
+   "top_cause": "부주의 (33%)",
+   "top_spread": "합성수지 (12%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "건물용도:근린생활시설",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 1954,
+   "count_prop": 269,
+   "rate_prop": 0.1377,
+   "lift_prop": 2.7533,
+   "p_prop": 1.5869053878580768e-50,
+   "pass_prop": true,
+   "count_cas": 112,
+   "rate_cas": 0.0573,
+   "lift_cas": 1.0361,
+   "p_cas": 0.3624492197232572,
+   "pass_cas": false,
+   "top_cause": "부주의 (39%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "장소대:산업시설",
+    "풍속:5m/s이상"
+   ],
+   "total_fires": 2018,
+   "count_prop": 277,
+   "rate_prop": 0.1373,
+   "lift_prop": 2.7453,
+   "p_prop": 9.485901406396823e-52,
+   "pass_prop": true,
+   "count_cas": 89,
+   "rate_cas": 0.0441,
+   "lift_cas": 0.7972,
+   "p_cas": 0.9901893479895724,
+   "pass_cas": false,
+   "top_cause": "부주의 (37%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "습도:건조(<30)"
+   ],
+   "total_fires": 1603,
+   "count_prop": 220,
+   "rate_prop": 0.1372,
+   "lift_prop": 2.7448,
+   "p_prop": 2.558640926841035e-41,
+   "pass_prop": true,
+   "count_cas": 93,
+   "rate_cas": 0.058,
+   "lift_cas": 1.0487,
+   "p_cas": 0.33250939643130645,
+   "pass_cas": false,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "합성수지 (14%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "구조(지붕):칼라피복철판"
+   ],
+   "total_fires": 2014,
+   "count_prop": 273,
+   "rate_prop": 0.1356,
+   "lift_prop": 2.711,
+   "p_prop": 5.862822261415879e-50,
+   "pass_prop": true,
+   "count_cas": 85,
+   "rate_cas": 0.0422,
+   "lift_cas": 0.7629,
+   "p_cas": 0.9968992781134449,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (32%)",
+   "top_spread": "종이,목재,건초등 (14%)",
+   "score_prop": 71.7,
+   "grade_prop": "B"
+  },
+  {
+   "items": [
+    "계절:여름",
+    "장소대:산업시설"
+   ],
+   "total_fires": 6694,
+   "count_prop": 905,
+   "rate_prop": 0.1352,
+   "lift_prop": 2.7039,
+   "p_prop": 6.9283727431799985e-168,
+   "pass_prop": true,
+   "count_cas": 279,
+   "rate_cas": 0.0417,
+   "lift_cas": 0.7534,
+   "p_cas": 0.9999999123513026,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (38%)",
+   "top_spread": "합성수지 (14%)",
+   "score_prop": 71.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "습도:보통(30-60)",
+    "장소중:동식물시설"
+   ],
+   "total_fires": 1810,
+   "count_prop": 240,
+   "rate_prop": 0.1326,
+   "lift_prop": 2.6519,
+   "p_prop": 1.942916947223298e-42,
+   "pass_prop": true,
+   "count_cas": 60,
+   "rate_cas": 0.0331,
+   "lift_cas": 0.5992,
+   "p_cas": 0.9999967660148227,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (43%)",
+   "top_spread": "합성수지 (27%)",
+   "score_prop": 71.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "건물규모:중층(3~5)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 3413,
+   "count_prop": 450,
+   "rate_prop": 0.1318,
+   "lift_prop": 2.6369,
+   "p_prop": 2.7650364650773855e-78,
+   "pass_prop": true,
+   "count_cas": 212,
+   "rate_cas": 0.0621,
+   "lift_cas": 1.1228,
+   "p_cas": 0.04461179639596056,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (29%)",
+   "top_spread": "합성수지 (10%)",
+   "score_prop": 71.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "습도:보통(30-60)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 10204,
+   "count_prop": 1339,
+   "rate_prop": 0.1312,
+   "lift_prop": 2.6244,
+   "p_prop": 4.225485826595486e-243,
+   "pass_prop": true,
+   "count_cas": 478,
+   "rate_cas": 0.0468,
+   "lift_cas": 0.8468,
+   "p_cas": 0.9999671240863712,
+   "pass_cas": false,
+   "top_cause": "부주의 (37%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 71.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "시간대:주간(06-18)",
+    "장소중:동식물시설"
+   ],
+   "total_fires": 3318,
+   "count_prop": 435,
+   "rate_prop": 0.1311,
+   "lift_prop": 2.622,
+   "p_prop": 6.531754699072929e-75,
+   "pass_prop": true,
+   "count_cas": 102,
+   "rate_cas": 0.0307,
+   "lift_cas": 0.5557,
+   "p_cas": 0.9999999996045893,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (47%)",
+   "top_spread": "합성수지 (25%)",
+   "score_prop": 71.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "시간대:야간(18-24)",
+    "장소중:창고시설"
+   ],
+   "total_fires": 1753,
+   "count_prop": 227,
+   "rate_prop": 0.1295,
+   "lift_prop": 2.5898,
+   "p_prop": 1.3623916319695653e-38,
+   "pass_prop": true,
+   "count_cas": 42,
+   "rate_cas": 0.024,
+   "lift_cas": 0.4331,
+   "p_cas": 0.9999999997097605,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (36%)",
+   "top_spread": "종이,목재,건초등 (15%)",
+   "score_prop": 71.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(지붕):스레트가",
+    "장소대:산업시설"
+   ],
+   "total_fires": 1788,
+   "count_prop": 229,
+   "rate_prop": 0.1281,
+   "lift_prop": 2.5615,
+   "p_prop": 3.5609872551293914e-38,
+   "pass_prop": true,
+   "count_cas": 61,
+   "rate_cas": 0.0341,
+   "lift_cas": 0.6167,
+   "p_cas": 0.9999903640362021,
+   "pass_cas": false,
+   "top_cause": "부주의 (34%)",
+   "top_spread": "종이,목재,건초등 (17%)",
+   "score_prop": 71.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 12365,
+   "count_prop": 1576,
+   "rate_prop": 0.1275,
+   "lift_prop": 2.5491,
+   "p_prop": 9.218944845761687e-277,
+   "pass_prop": true,
+   "count_cas": 674,
+   "rate_cas": 0.0545,
+   "lift_cas": 0.9853,
+   "p_cas": 0.6658199033058444,
+   "pass_cas": false,
+   "top_cause": "부주의 (38%)",
+   "top_spread": "합성수지 (15%)",
+   "score_prop": 71.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 11749,
+   "count_prop": 1489,
+   "rate_prop": 0.1267,
+   "lift_prop": 2.5346,
+   "p_prop": 4.785796839227343e-257,
+   "pass_prop": true,
+   "count_cas": 697,
+   "rate_cas": 0.0593,
+   "lift_cas": 1.0724,
+   "p_cas": 0.025983909696208646,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (41%)",
+   "top_spread": "합성수지 (14%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "시간대:주간(06-18)",
+    "장소중:공장시설"
+   ],
+   "total_fires": 8228,
+   "count_prop": 1039,
+   "rate_prop": 0.1263,
+   "lift_prop": 2.5255,
+   "p_prop": 2.35476141700184e-172,
+   "pass_prop": true,
+   "count_cas": 535,
+   "rate_cas": 0.065,
+   "lift_cas": 1.1754,
+   "p_cas": 5.9460156870222565e-05,
+   "pass_cas": true,
+   "top_cause": "부주의 (31%)",
+   "top_spread": "합성수지 (13%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "건물용도:근린생활시설",
+    "구조(기둥벽):철골조"
+   ],
+   "total_fires": 2796,
+   "count_prop": 352,
+   "rate_prop": 0.1259,
+   "lift_prop": 2.5178,
+   "p_prop": 2.183004041978973e-56,
+   "pass_prop": true,
+   "count_cas": 134,
+   "rate_cas": 0.0479,
+   "lift_cas": 0.8663,
+   "p_cas": 0.9637308672887032,
+   "pass_cas": false,
+   "top_cause": "부주의 (41%)",
+   "top_spread": "합성수지 (15%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "계절:가을",
+    "장소중:창고시설"
+   ],
+   "total_fires": 1756,
+   "count_prop": 217,
+   "rate_prop": 0.1236,
+   "lift_prop": 2.4715,
+   "p_prop": 5.585981093888916e-34,
+   "pass_prop": true,
+   "count_cas": 61,
+   "rate_cas": 0.0347,
+   "lift_cas": 0.628,
+   "p_cas": 0.999979543177223,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (36%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "습도:건조(<30)"
+   ],
+   "total_fires": 1585,
+   "count_prop": 194,
+   "rate_prop": 0.1224,
+   "lift_prop": 2.4479,
+   "p_prop": 5.458243615572679e-30,
+   "pass_prop": true,
+   "count_cas": 78,
+   "rate_cas": 0.0492,
+   "lift_cas": 0.8896,
+   "p_cas": 0.870688300485615,
+   "pass_cas": false,
+   "top_cause": "부주의 (52%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "습도:습함(60+)",
+    "장소중:창고시설"
+   ],
+   "total_fires": 4241,
+   "count_prop": 511,
+   "rate_prop": 0.1205,
+   "lift_prop": 2.4098,
+   "p_prop": 2.0649220272450857e-75,
+   "pass_prop": true,
+   "count_cas": 152,
+   "rate_cas": 0.0358,
+   "lift_cas": 0.6479,
+   "p_cas": 0.9999999989814189,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (41%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "장소대:산업시설"
+   ],
+   "total_fires": 5808,
+   "count_prop": 691,
+   "rate_prop": 0.119,
+   "lift_prop": 2.3794,
+   "p_prop": 3.4965964692112533e-100,
+   "pass_prop": true,
+   "count_cas": 300,
+   "rate_cas": 0.0517,
+   "lift_cas": 0.9337,
+   "p_cas": 0.9000138263901571,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (32%)",
+   "top_spread": "합성수지 (10%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 11567,
+   "count_prop": 1358,
+   "rate_prop": 0.1174,
+   "lift_prop": 2.348,
+   "p_prop": 1.1752891436003394e-200,
+   "pass_prop": true,
+   "count_cas": 572,
+   "rate_cas": 0.0495,
+   "lift_cas": 0.8939,
+   "p_cas": 0.9983470054041597,
+   "pass_cas": false,
+   "top_cause": "부주의 (41%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(지붕):슬라브가",
+    "장소중:공장시설"
+   ],
+   "total_fires": 4163,
+   "count_prop": 480,
+   "rate_prop": 0.1153,
+   "lift_prop": 2.306,
+   "p_prop": 7.5310295582827654e-65,
+   "pass_prop": true,
+   "count_cas": 240,
+   "rate_cas": 0.0577,
+   "lift_cas": 1.0421,
+   "p_cas": 0.26149341008492244,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (30%)",
+   "top_spread": "합성수지 (11%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "습도:건조(<30)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 2345,
+   "count_prop": 269,
+   "rate_prop": 0.1147,
+   "lift_prop": 2.2942,
+   "p_prop": 3.2214758683029115e-36,
+   "pass_prop": true,
+   "count_cas": 133,
+   "rate_cas": 0.0567,
+   "lift_cas": 1.0252,
+   "p_cas": 0.39553236002221415,
+   "pass_cas": false,
+   "top_cause": "부주의 (45%)",
+   "top_spread": "합성수지 (15%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(지붕):슬라브가",
+    "장소대:산업시설"
+   ],
+   "total_fires": 6625,
+   "count_prop": 759,
+   "rate_prop": 0.1146,
+   "lift_prop": 2.2913,
+   "p_prop": 2.542793589346051e-102,
+   "pass_prop": true,
+   "count_cas": 362,
+   "rate_cas": 0.0546,
+   "lift_cas": 0.9877,
+   "p_cas": 0.6055062256874968,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (32%)",
+   "top_spread": "합성수지 (10%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "시간대:주간(06-18)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 18724,
+   "count_prop": 2141,
+   "rate_prop": 0.1143,
+   "lift_prop": 2.2869,
+   "p_prop": 4.486e-321,
+   "pass_prop": true,
+   "count_cas": 958,
+   "rate_cas": 0.0512,
+   "lift_cas": 0.9249,
+   "p_cas": 0.9965562640651499,
+   "pass_cas": false,
+   "top_cause": "부주의 (35%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "장소중:공장시설"
+   ],
+   "total_fires": 3846,
+   "count_prop": 437,
+   "rate_prop": 0.1136,
+   "lift_prop": 2.2725,
+   "p_prop": 2.9065986597033953e-57,
+   "pass_prop": true,
+   "count_cas": 200,
+   "rate_cas": 0.052,
+   "lift_cas": 0.94,
+   "p_cas": 0.8281074416758227,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (29%)",
+   "top_spread": "합성수지 (10%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "장소중:창고시설"
+   ],
+   "total_fires": 2242,
+   "count_prop": 253,
+   "rate_prop": 0.1128,
+   "lift_prop": 2.2569,
+   "p_prop": 5.184349022389084e-33,
+   "pass_prop": true,
+   "count_cas": 69,
+   "rate_cas": 0.0308,
+   "lift_cas": 0.5563,
+   "p_cas": 0.9999999896288082,
+   "pass_cas": false,
+   "top_cause": "부주의 (45%)",
+   "top_spread": "종이,목재,건초등 (16%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "장소중:창고시설"
+   ],
+   "total_fires": 7655,
+   "count_prop": 849,
+   "rate_prop": 0.1109,
+   "lift_prop": 2.2181,
+   "p_prop": 1.98245015330808e-107,
+   "pass_prop": true,
+   "count_cas": 261,
+   "rate_cas": 0.0341,
+   "lift_cas": 0.6163,
+   "p_cas": 0.9999999996797785,
+   "pass_cas": false,
+   "top_cause": "부주의 (39%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "시간대:심야(00-06)",
+    "장소중:단독주택"
+   ],
+   "total_fires": 4545,
+   "count_prop": 182,
+   "rate_prop": 0.04,
+   "lift_prop": 0.8009,
+   "p_prop": 0.9994416284668977,
+   "pass_prop": false,
+   "count_cas": 555,
+   "rate_cas": 0.1221,
+   "lift_cas": 2.2074,
+   "p_cas": 1.0272266885978912e-68,
+   "pass_cas": true,
+   "top_cause": "부주의 (40%)",
+   "top_spread": "종이,목재,건초등 (12%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:여름",
+    "장소중:창고시설"
+   ],
+   "total_fires": 1789,
+   "count_prop": 193,
+   "rate_prop": 0.1079,
+   "lift_prop": 2.1576,
+   "p_prop": 3.221190940234149e-23,
+   "pass_prop": true,
+   "count_cas": 67,
+   "rate_cas": 0.0375,
+   "lift_cas": 0.677,
+   "p_cas": 0.9998168443036601,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (42%)",
+   "top_spread": "합성수지 (15%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "시간대:심야(00-06)",
+    "장소대:주거"
+   ],
+   "total_fires": 9270,
+   "count_prop": 289,
+   "rate_prop": 0.0312,
+   "lift_prop": 0.6235,
+   "p_prop": 0.9999999998764851,
+   "pass_prop": false,
+   "count_cas": 1106,
+   "rate_cas": 0.1193,
+   "lift_cas": 2.1567,
+   "p_cas": 1.2253489532284804e-133,
+   "pass_cas": true,
+   "top_cause": "부주의 (43%)",
+   "top_spread": "종이,목재,건초등 (8%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:봄",
+    "장소중:창고시설"
+   ],
+   "total_fires": 2281,
+   "count_prop": 240,
+   "rate_prop": 0.1052,
+   "lift_prop": 2.1043,
+   "p_prop": 5.2751739290481354e-27,
+   "pass_prop": true,
+   "count_cas": 83,
+   "rate_cas": 0.0364,
+   "lift_cas": 0.6578,
+   "p_cas": 0.9999903592559176,
+   "pass_cas": false,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "종이,목재,건초등 (18%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "장소중:단독주택"
+   ],
+   "total_fires": 1803,
+   "count_prop": 189,
+   "rate_prop": 0.1048,
+   "lift_prop": 2.0965,
+   "p_prop": 2.193908873808015e-21,
+   "pass_prop": true,
+   "count_cas": 118,
+   "rate_cas": 0.0654,
+   "lift_cas": 1.1831,
+   "p_cas": 0.03530668287548293,
+   "pass_cas": false,
+   "top_cause": "부주의 (39%)",
+   "top_spread": "종이,목재,건초등 (15%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "습도:보통(30-60)",
+    "장소중:창고시설"
+   ],
+   "total_fires": 2776,
+   "count_prop": 289,
+   "rate_prop": 0.1041,
+   "lift_prop": 2.0821,
+   "p_prop": 1.7003722911211019e-31,
+   "pass_prop": true,
+   "count_cas": 93,
+   "rate_cas": 0.0335,
+   "lift_cas": 0.6056,
+   "p_cas": 0.9999999794432718,
+   "pass_cas": false,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (17%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(지붕):슬라브가",
+    "장소중:숙박시설"
+   ],
+   "total_fires": 1768,
+   "count_prop": 38,
+   "rate_prop": 0.0215,
+   "lift_prop": 0.4299,
+   "p_prop": 0.9999999993150837,
+   "pass_prop": false,
+   "count_cas": 203,
+   "rate_cas": 0.1148,
+   "lift_cas": 2.0756,
+   "p_cas": 1.7936943668542872e-22,
+   "pass_cas": true,
+   "top_cause": "전기적 요인 (39%)",
+   "top_spread": "침구,직물류 (4%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "시간대:심야(00-06)",
+    "장소중:공동주택"
+   ],
+   "total_fires": 4320,
+   "count_prop": 98,
+   "rate_prop": 0.0227,
+   "lift_prop": 0.4537,
+   "p_prop": 0.9999999997069257,
+   "pass_prop": false,
+   "count_cas": 496,
+   "rate_cas": 0.1148,
+   "lift_cas": 2.0755,
+   "p_cas": 2.262793165177305e-53,
+   "pass_cas": true,
+   "top_cause": "부주의 (47%)",
+   "top_spread": "침구,직물류 (4%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 2275,
+   "count_prop": 233,
+   "rate_prop": 0.1024,
+   "lift_prop": 2.0483,
+   "p_prop": 1.0877730618525025e-24,
+   "pass_prop": true,
+   "count_cas": 111,
+   "rate_cas": 0.0488,
+   "lift_cas": 0.882,
+   "p_cas": 0.9241418510338831,
+   "pass_cas": false,
+   "top_cause": "부주의 (36%)",
+   "top_spread": "합성수지 (11%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(기둥벽):벽돌조",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 1831,
+   "count_prop": 62,
+   "rate_prop": 0.0339,
+   "lift_prop": 0.6772,
+   "p_prop": 0.9996866436271664,
+   "pass_prop": false,
+   "count_cas": 205,
+   "rate_cas": 0.112,
+   "lift_cas": 2.0239,
+   "p_cas": 2.1216700975828857e-21,
+   "pass_cas": true,
+   "top_cause": "전기적 요인 (36%)",
+   "top_spread": "종이,목재,건초등 (10%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "장소중:숙박시설"
+   ],
+   "total_fires": 1772,
+   "count_prop": 36,
+   "rate_prop": 0.0203,
+   "lift_prop": 0.4063,
+   "p_prop": 0.999999999639832,
+   "pass_prop": false,
+   "count_cas": 197,
+   "rate_cas": 0.1112,
+   "lift_cas": 2.0097,
+   "p_cas": 2.7731356956127565e-20,
+   "pass_cas": true,
+   "top_cause": "전기적 요인 (39%)",
+   "top_spread": "침구,직물류 (4%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):철골조",
+    "장소대:주거"
+   ],
+   "total_fires": 1959,
+   "count_prop": 196,
+   "rate_prop": 0.1001,
+   "lift_prop": 2.001,
+   "p_prop": 7.028056465234829e-20,
+   "pass_prop": true,
+   "count_cas": 131,
+   "rate_cas": 0.0669,
+   "lift_cas": 1.2088,
+   "p_cas": 0.015725176164997384,
+   "pass_cas": false,
+   "top_cause": "부주의 (39%)",
+   "top_spread": "종이,목재,건초등 (15%)",
+   "score_prop": 67.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(기둥벽):샌드위치패널조",
+    "시간대:야간(18-24)"
+   ],
+   "total_fires": 1527,
+   "count_prop": 144,
+   "rate_prop": 0.0943,
+   "lift_prop": 1.886,
+   "p_prop": 5.063064832932628e-13,
+   "pass_prop": true,
+   "count_cas": 66,
+   "rate_cas": 0.0432,
+   "lift_cas": 0.7813,
+   "p_cas": 0.986109313305716,
+   "pass_cas": false,
+   "top_cause": "부주의 (35%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 67.4,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(기둥벽):샌드위치패널조",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 3568,
+   "count_prop": 333,
+   "rate_prop": 0.0933,
+   "lift_prop": 1.8666,
+   "p_prop": 1.7270084612426154e-27,
+   "pass_prop": true,
+   "count_cas": 155,
+   "rate_cas": 0.0434,
+   "lift_cas": 0.7853,
+   "p_cas": 0.9994893184034196,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (38%)",
+   "top_spread": "합성수지 (19%)",
+   "score_prop": 67.3,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "장소중:판매시설"
+   ],
+   "total_fires": 2438,
+   "count_prop": 219,
+   "rate_prop": 0.0898,
+   "lift_prop": 1.7965,
+   "p_prop": 1.0752282268681183e-16,
+   "pass_prop": true,
+   "count_cas": 83,
+   "rate_cas": 0.034,
+   "lift_cas": 0.6154,
+   "p_cas": 0.999999719046698,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (42%)",
+   "top_spread": "합성수지 (9%)",
+   "score_prop": 66.4,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(지붕):칼라피복철판",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 3228,
+   "count_prop": 288,
+   "rate_prop": 0.0892,
+   "lift_prop": 1.7844,
+   "p_prop": 4.136741939816835e-21,
+   "pass_prop": true,
+   "count_cas": 200,
+   "rate_cas": 0.062,
+   "lift_cas": 1.12,
+   "p_cas": 0.053476765649471,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (33%)",
+   "top_spread": "종이,목재,건초등 (22%)",
+   "score_prop": 65.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "시간대:주간(06-18)",
+    "장소중:창고시설"
+   ],
+   "total_fires": 5175,
+   "count_prop": 459,
+   "rate_prop": 0.0887,
+   "lift_prop": 1.7739,
+   "p_prop": 1.7603875389475034e-32,
+   "pass_prop": true,
+   "count_cas": 193,
+   "rate_cas": 0.0373,
+   "lift_cas": 0.6742,
+   "p_cas": 0.9999999993629961,
+   "pass_cas": false,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "합성수지 (16%)",
+   "score_prop": 65.6,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(기둥벽):블록조",
+    "장소대:주거"
+   ],
+   "total_fires": 3620,
+   "count_prop": 67,
+   "rate_prop": 0.0185,
+   "lift_prop": 0.3702,
+   "p_prop": 0.9999999994907277,
+   "pass_prop": false,
+   "count_cas": 334,
+   "rate_cas": 0.0923,
+   "lift_cas": 1.6679,
+   "p_cas": 8.764366181083435e-20,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (19%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):칼라피복철판",
+    "장소대:주거"
+   ],
+   "total_fires": 2506,
+   "count_prop": 89,
+   "rate_prop": 0.0355,
+   "lift_prop": 0.7103,
+   "p_prop": 0.9998187030751675,
+   "pass_prop": false,
+   "count_cas": 231,
+   "rate_cas": 0.0922,
+   "lift_cas": 1.6663,
+   "p_cas": 4.5713674013583746e-14,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (32%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):블록조",
+    "장소중:단독주택"
+   ],
+   "total_fires": 3422,
+   "count_prop": 65,
+   "rate_prop": 0.019,
+   "lift_prop": 0.3799,
+   "p_prop": 0.9999999998572079,
+   "pass_prop": false,
+   "count_cas": 314,
+   "rate_cas": 0.0918,
+   "lift_cas": 1.6587,
+   "p_cas": 2.423365389613679e-18,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (20%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(기둥벽):샌드위치패널조"
+   ],
+   "total_fires": 6559,
+   "count_prop": 543,
+   "rate_prop": 0.0828,
+   "lift_prop": 1.6557,
+   "p_prop": 9.425874227526438e-31,
+   "pass_prop": true,
+   "count_cas": 272,
+   "rate_cas": 0.0415,
+   "lift_cas": 0.7496,
+   "p_cas": 0.9999999248558166,
+   "pass_cas": false,
+   "top_cause": "부주의 (40%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 65.4,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "장소대:생활서비스"
+   ],
+   "total_fires": 1720,
+   "count_prop": 142,
+   "rate_prop": 0.0826,
+   "lift_prop": 1.6511,
+   "p_prop": 6.1570660873081416e-09,
+   "pass_prop": true,
+   "count_cas": 88,
+   "rate_cas": 0.0512,
+   "lift_cas": 0.9249,
+   "p_cas": 0.7900030675286969,
+   "pass_cas": false,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "합성수지 (12%)",
+   "score_prop": 65.4,
+   "grade_prop": "C"
+  },
+  {
+   "items": [
+    "구조(지붕):칼라피복철판",
+    "장소중:단독주택"
+   ],
+   "total_fires": 2364,
+   "count_prop": 88,
+   "rate_prop": 0.0372,
+   "lift_prop": 0.7445,
+   "p_prop": 0.9988134845669593,
+   "pass_prop": false,
+   "count_cas": 215,
+   "rate_cas": 0.0909,
+   "lift_cas": 1.644,
+   "p_cas": 1.218027759318324e-12,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (32%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 42055,
+   "count_prop": 3454,
+   "rate_prop": 0.0821,
+   "lift_prop": 1.6426,
+   "p_prop": 6.229177955660824e-256,
+   "pass_prop": true,
+   "count_cas": 2195,
+   "rate_cas": 0.0522,
+   "lift_cas": 0.9435,
+   "p_cas": 0.9995847241746176,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (38%)",
+   "top_spread": "합성수지 (12%)",
+   "score_prop": 55.1,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(지붕):칼라피복철판"
+   ],
+   "total_fires": 5831,
+   "count_prop": 477,
+   "rate_prop": 0.0818,
+   "lift_prop": 1.6361,
+   "p_prop": 5.526089986165941e-26,
+   "pass_prop": true,
+   "count_cas": 346,
+   "rate_cas": 0.0593,
+   "lift_cas": 1.0726,
+   "p_cas": 0.09106897431553554,
+   "pass_cas": false,
+   "top_cause": "부주의 (41%)",
+   "top_spread": "종이,목재,건초등 (24%)",
+   "score_prop": 54.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "장소중:공동주택"
+   ],
+   "total_fires": 7210,
+   "count_prop": 120,
+   "rate_prop": 0.0166,
+   "lift_prop": 0.3329,
+   "p_prop": 0.9999999994858796,
+   "pass_prop": false,
+   "count_cas": 651,
+   "rate_cas": 0.0903,
+   "lift_cas": 1.6322,
+   "p_cas": 4.437098703640595e-35,
+   "pass_cas": true,
+   "top_cause": "부주의 (54%)",
+   "top_spread": "침구,직물류 (5%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):벽돌조",
+    "장소대:주거"
+   ],
+   "total_fires": 9147,
+   "count_prop": 162,
+   "rate_prop": 0.0177,
+   "lift_prop": 0.3542,
+   "p_prop": 0.9999999997068008,
+   "pass_prop": false,
+   "count_cas": 822,
+   "rate_cas": 0.0899,
+   "lift_cas": 1.6245,
+   "p_cas": 1.0338201968741539e-43,
+   "pass_cas": true,
+   "top_cause": "부주의 (48%)",
+   "top_spread": "종이,목재,건초등 (12%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):샌드위치패널조",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 2284,
+   "count_prop": 185,
+   "rate_prop": 0.081,
+   "lift_prop": 1.6199,
+   "p_prop": 1.5712000334648309e-10,
+   "pass_prop": true,
+   "count_cas": 93,
+   "rate_cas": 0.0407,
+   "lift_cas": 0.7361,
+   "p_cas": 0.9994329741996382,
+   "pass_cas": false,
+   "top_cause": "부주의 (48%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 54.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "계절:봄",
+    "구조(기둥벽):샌드위치패널조"
+   ],
+   "total_fires": 1794,
+   "count_prop": 145,
+   "rate_prop": 0.0808,
+   "lift_prop": 1.6165,
+   "p_prop": 1.6104184124651038e-08,
+   "pass_prop": true,
+   "count_cas": 85,
+   "rate_cas": 0.0474,
+   "lift_cas": 0.8565,
+   "p_cas": 0.9399247789267785,
+   "pass_cas": false,
+   "top_cause": "부주의 (44%)",
+   "top_spread": "합성수지 (19%)",
+   "score_prop": 54.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "구조(기둥벽):벽돌조"
+   ],
+   "total_fires": 3685,
+   "count_prop": 107,
+   "rate_prop": 0.029,
+   "lift_prop": 0.5807,
+   "p_prop": 0.9999999995761828,
+   "pass_prop": false,
+   "count_cas": 327,
+   "rate_cas": 0.0887,
+   "lift_cas": 1.6041,
+   "p_cas": 5.404848139906664e-17,
+   "pass_cas": true,
+   "top_cause": "부주의 (48%)",
+   "top_spread": "종이,목재,건초등 (13%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "구조(지붕):칼라피복철판"
+   ],
+   "total_fires": 1958,
+   "count_prop": 157,
+   "rate_prop": 0.0802,
+   "lift_prop": 1.6037,
+   "p_prop": 7.1452795283889844e-09,
+   "pass_prop": true,
+   "count_cas": 121,
+   "rate_cas": 0.0618,
+   "lift_cas": 1.1171,
+   "p_cas": 0.11382220946643867,
+   "pass_cas": false,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "종이,목재,건초등 (27%)",
+   "score_prop": 54.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "구조(지붕):스레트가",
+    "장소중:단독주택"
+   ],
+   "total_fires": 3106,
+   "count_prop": 45,
+   "rate_prop": 0.0145,
+   "lift_prop": 0.2898,
+   "p_prop": 0.9999999996676634,
+   "pass_prop": false,
+   "count_cas": 275,
+   "rate_cas": 0.0885,
+   "lift_cas": 1.6005,
+   "p_cas": 2.1462389248609104e-14,
+   "pass_cas": true,
+   "top_cause": "부주의 (53%)",
+   "top_spread": "종이,목재,건초등 (27%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):벽돌조",
+    "장소중:단독주택"
+   ],
+   "total_fires": 8289,
+   "count_prop": 157,
+   "rate_prop": 0.0189,
+   "lift_prop": 0.3788,
+   "p_prop": 0.9999999995567969,
+   "pass_prop": false,
+   "count_cas": 730,
+   "rate_cas": 0.0881,
+   "lift_cas": 1.592,
+   "p_cas": 6.077487049520931e-36,
+   "pass_cas": true,
+   "top_cause": "부주의 (48%)",
+   "top_spread": "종이,목재,건초등 (12%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "장소대:주거"
+   ],
+   "total_fires": 18117,
+   "count_prop": 484,
+   "rate_prop": 0.0267,
+   "lift_prop": 0.5343,
+   "p_prop": 0.9999999995797255,
+   "pass_prop": false,
+   "count_cas": 1590,
+   "rate_cas": 0.0878,
+   "lift_cas": 1.5865,
+   "p_cas": 1.7624867775502011e-81,
+   "pass_cas": true,
+   "top_cause": "부주의 (52%)",
+   "top_spread": "종이,목재,건초등 (11%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):기와",
+    "장소대:주거"
+   ],
+   "total_fires": 3055,
+   "count_prop": 113,
+   "rate_prop": 0.037,
+   "lift_prop": 0.7398,
+   "p_prop": 0.999783599954184,
+   "pass_prop": false,
+   "count_cas": 267,
+   "rate_cas": 0.0874,
+   "lift_cas": 1.5799,
+   "p_cas": 2.1459465435061526e-13,
+   "pass_cas": true,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "종이,목재,건초등 (21%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "장소중:단독주택"
+   ],
+   "total_fires": 9969,
+   "count_prop": 343,
+   "rate_prop": 0.0344,
+   "lift_prop": 0.6881,
+   "p_prop": 0.999999999435119,
+   "pass_prop": false,
+   "count_cas": 869,
+   "rate_cas": 0.0872,
+   "lift_cas": 1.5758,
+   "p_cas": 2.606439852065543e-41,
+   "pass_cas": true,
+   "top_cause": "부주의 (51%)",
+   "top_spread": "종이,목재,건초등 (17%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):칼라피복철판",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 2020,
+   "count_prop": 159,
+   "rate_prop": 0.0787,
+   "lift_prop": 1.5742,
+   "p_prop": 1.9316529495941485e-08,
+   "pass_prop": true,
+   "count_cas": 111,
+   "rate_cas": 0.055,
+   "lift_cas": 0.9933,
+   "p_cas": 0.5430427712085247,
+   "pass_cas": false,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "종이,목재,건초등 (25%)",
+   "score_prop": 54.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "계절:봄",
+    "장소중:단독주택"
+   ],
+   "total_fires": 7918,
+   "count_prop": 208,
+   "rate_prop": 0.0263,
+   "lift_prop": 0.5254,
+   "p_prop": 0.9999999997332282,
+   "pass_prop": false,
+   "count_cas": 687,
+   "rate_cas": 0.0868,
+   "lift_cas": 1.5684,
+   "p_cas": 6.109728814264911e-32,
+   "pass_cas": true,
+   "top_cause": "부주의 (54%)",
+   "top_spread": "종이,목재,건초등 (16%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):기와",
+    "장소중:단독주택"
+   ],
+   "total_fires": 2850,
+   "count_prop": 108,
+   "rate_prop": 0.0379,
+   "lift_prop": 0.7579,
+   "p_prop": 0.9991944858218128,
+   "pass_prop": false,
+   "count_cas": 247,
+   "rate_cas": 0.0867,
+   "lift_cas": 1.5667,
+   "p_cas": 3.922859800933823e-12,
+   "pass_cas": true,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "종이,목재,건초등 (22%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):스레트가",
+    "장소대:주거"
+   ],
+   "total_fires": 3314,
+   "count_prop": 48,
+   "rate_prop": 0.0145,
+   "lift_prop": 0.2897,
+   "p_prop": 0.9999999996591684,
+   "pass_prop": false,
+   "count_cas": 287,
+   "rate_cas": 0.0866,
+   "lift_cas": 1.5655,
+   "p_cas": 7.886044136911887e-14,
+   "pass_cas": true,
+   "top_cause": "부주의 (53%)",
+   "top_spread": "종이,목재,건초등 (26%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):샌드위치패널조",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 5035,
+   "count_prop": 394,
+   "rate_prop": 0.0783,
+   "lift_prop": 1.565,
+   "p_prop": 1.9577564724505268e-18,
+   "pass_prop": true,
+   "count_cas": 208,
+   "rate_cas": 0.0413,
+   "lift_cas": 0.7468,
+   "p_cas": 0.9999982589075012,
+   "pass_cas": false,
+   "top_cause": "부주의 (41%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 54.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "장소중:단독주택"
+   ],
+   "total_fires": 2544,
+   "count_prop": 198,
+   "rate_prop": 0.0778,
+   "lift_prop": 1.5566,
+   "p_prop": 9.296006774011041e-10,
+   "pass_prop": true,
+   "count_cas": 173,
+   "rate_cas": 0.068,
+   "lift_cas": 1.2293,
+   "p_cas": 0.00344002047103792,
+   "pass_cas": false,
+   "top_cause": "부주의 (44%)",
+   "top_spread": "합성수지 (18%)",
+   "score_prop": 54.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "습도:습함(60+)",
+    "장소중:단독주택"
+   ],
+   "total_fires": 16538,
+   "count_prop": 499,
+   "rate_prop": 0.0302,
+   "lift_prop": 0.6035,
+   "p_prop": 0.9999999997504564,
+   "pass_prop": false,
+   "count_cas": 1423,
+   "rate_cas": 0.086,
+   "lift_cas": 1.5554,
+   "p_cas": 1.537615175862603e-66,
+   "pass_cas": true,
+   "top_cause": "부주의 (43%)",
+   "top_spread": "종이,목재,건초등 (13%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):벽돌조",
+    "시간대:야간(18-24)"
+   ],
+   "total_fires": 3349,
+   "count_prop": 71,
+   "rate_prop": 0.0212,
+   "lift_prop": 0.424,
+   "p_prop": 0.9999999995866676,
+   "pass_prop": false,
+   "count_cas": 288,
+   "rate_cas": 0.086,
+   "lift_cas": 1.5545,
+   "p_cas": 1.6064266102088972e-13,
+   "pass_cas": true,
+   "top_cause": "부주의 (47%)",
+   "top_spread": "종이,목재,건초등 (12%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "구조(기둥벽):샌드위치패널조"
+   ],
+   "total_fires": 2144,
+   "count_prop": 166,
+   "rate_prop": 0.0774,
+   "lift_prop": 1.5485,
+   "p_prop": 2.8493483880286188e-08,
+   "pass_prop": true,
+   "count_cas": 87,
+   "rate_cas": 0.0406,
+   "lift_cas": 0.7335,
+   "p_cas": 0.9992785436262903,
+   "pass_cas": false,
+   "top_cause": "부주의 (45%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 54.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "계절:가을"
+   ],
+   "total_fires": 17089,
+   "count_prop": 1314,
+   "rate_prop": 0.0769,
+   "lift_prop": 1.5378,
+   "p_prop": 1.2322359060656761e-58,
+   "pass_prop": true,
+   "count_cas": 887,
+   "rate_cas": 0.0519,
+   "lift_cas": 0.9383,
+   "p_cas": 0.9824834200849886,
+   "pass_cas": false,
+   "top_cause": "부주의 (39%)",
+   "top_spread": "합성수지 (11%)",
+   "score_prop": 52.2,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "계절:겨울"
+   ],
+   "total_fires": 24658,
+   "count_prop": 1888,
+   "rate_prop": 0.0766,
+   "lift_prop": 1.5313,
+   "p_prop": 1.134961825743532e-87,
+   "pass_prop": true,
+   "count_cas": 1315,
+   "rate_cas": 0.0533,
+   "lift_cas": 0.964,
+   "p_cas": 0.9352767574091762,
+   "pass_cas": false,
+   "top_cause": "부주의 (41%)",
+   "top_spread": "종이,목재,건초등 (14%)",
+   "score_prop": 48.1,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "시간대:야간(18-24)",
+    "장소중:단독주택"
+   ],
+   "total_fires": 8470,
+   "count_prop": 231,
+   "rate_prop": 0.0273,
+   "lift_prop": 0.5454,
+   "p_prop": 0.9999999994923505,
+   "pass_prop": false,
+   "count_cas": 715,
+   "rate_cas": 0.0844,
+   "lift_cas": 1.526,
+   "p_cas": 8.507303311793581e-30,
+   "pass_cas": true,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "종이,목재,건초등 (14%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "시간대:야간(18-24)"
+   ],
+   "total_fires": 19130,
+   "count_prop": 1458,
+   "rate_prop": 0.0762,
+   "lift_prop": 1.5243,
+   "p_prop": 1.5441141718694132e-63,
+   "pass_prop": true,
+   "count_cas": 973,
+   "rate_cas": 0.0509,
+   "lift_cas": 0.9194,
+   "p_cas": 0.9983334689717974,
+   "pass_cas": false,
+   "top_cause": "부주의 (38%)",
+   "top_spread": "종이,목재,건초등 (13%)",
+   "score_prop": 47.0,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "장소대:판매,업무시설"
+   ],
+   "total_fires": 4322,
+   "count_prop": 328,
+   "rate_prop": 0.0759,
+   "lift_prop": 1.5178,
+   "p_prop": 7.69575079087027e-14,
+   "pass_prop": true,
+   "count_cas": 182,
+   "rate_cas": 0.0421,
+   "lift_cas": 0.7612,
+   "p_cas": 0.9999731302555003,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (43%)",
+   "top_spread": "합성수지 (9%)",
+   "score_prop": 46.9,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "구조(기둥벽):벽돌조",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 6513,
+   "count_prop": 130,
+   "rate_prop": 0.02,
+   "lift_prop": 0.3992,
+   "p_prop": 0.999999999734181,
+   "pass_prop": false,
+   "count_cas": 546,
+   "rate_cas": 0.0838,
+   "lift_cas": 1.5154,
+   "p_cas": 3.3008598452721467e-22,
+   "pass_cas": true,
+   "top_cause": "부주의 (41%)",
+   "top_spread": "종이,목재,건초등 (10%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:봄",
+    "구조(기둥벽):목조"
+   ],
+   "total_fires": 1606,
+   "count_prop": 84,
+   "rate_prop": 0.0523,
+   "lift_prop": 1.0461,
+   "p_prop": 0.35093711097975516,
+   "pass_prop": false,
+   "count_cas": 134,
+   "rate_cas": 0.0834,
+   "lift_cas": 1.5083,
+   "p_cas": 2.1358475009400714e-06,
+   "pass_cas": true,
+   "top_cause": "부주의 (54%)",
+   "top_spread": "종이,목재,건초등 (35%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "장소중:단독주택",
+    "풍속:5m/s이상"
+   ],
+   "total_fires": 1868,
+   "count_prop": 63,
+   "rate_prop": 0.0337,
+   "lift_prop": 0.6745,
+   "p_prop": 0.999753222903164,
+   "pass_prop": false,
+   "count_cas": 154,
+   "rate_cas": 0.0824,
+   "lift_cas": 1.4903,
+   "p_cas": 7.872891475380293e-07,
+   "pass_cas": true,
+   "top_cause": "부주의 (53%)",
+   "top_spread": "종이,목재,건초등 (20%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:중층(3~5)",
+    "장소중:단독주택"
+   ],
+   "total_fires": 7956,
+   "count_prop": 104,
+   "rate_prop": 0.0131,
+   "lift_prop": 0.2614,
+   "p_prop": 0.999999999604779,
+   "pass_prop": false,
+   "count_cas": 653,
+   "rate_cas": 0.0821,
+   "lift_cas": 1.4837,
+   "p_cas": 3.605505486806988e-24,
+   "pass_cas": true,
+   "top_cause": "부주의 (53%)",
+   "top_spread": "합성수지 (4%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:중층(3~5)",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 6455,
+   "count_prop": 286,
+   "rate_prop": 0.0443,
+   "lift_prop": 0.8861,
+   "p_prop": 0.9863446759984897,
+   "pass_prop": false,
+   "count_cas": 529,
+   "rate_cas": 0.082,
+   "lift_cas": 1.4814,
+   "p_cas": 1.4083536218107904e-19,
+   "pass_cas": true,
+   "top_cause": "부주의 (40%)",
+   "top_spread": "합성수지 (5%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:고층(6+)",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 4675,
+   "count_prop": 127,
+   "rate_prop": 0.0272,
+   "lift_prop": 0.5433,
+   "p_prop": 0.9999999997557529,
+   "pass_prop": false,
+   "count_cas": 382,
+   "rate_cas": 0.0817,
+   "lift_cas": 1.4771,
+   "p_cas": 2.8750243409895217e-14,
+   "pass_cas": true,
+   "top_cause": "부주의 (48%)",
+   "top_spread": "합성수지 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "습도:습함(60+)",
+    "장소대:주거"
+   ],
+   "total_fires": 33589,
+   "count_prop": 783,
+   "rate_prop": 0.0233,
+   "lift_prop": 0.4662,
+   "p_prop": 0.9999999996448785,
+   "pass_prop": false,
+   "count_cas": 2738,
+   "rate_cas": 0.0815,
+   "lift_cas": 1.4735,
+   "p_cas": 6.514596359407156e-116,
+   "pass_cas": true,
+   "top_cause": "부주의 (44%)",
+   "top_spread": "종이,목재,건초등 (8%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:중층(3~5)",
+    "장소대:주거"
+   ],
+   "total_fires": 17057,
+   "count_prop": 245,
+   "rate_prop": 0.0144,
+   "lift_prop": 0.2873,
+   "p_prop": 0.9999999997962391,
+   "pass_prop": false,
+   "count_cas": 1390,
+   "rate_cas": 0.0815,
+   "lift_cas": 1.4731,
+   "p_cas": 2.454258155894756e-51,
+   "pass_cas": true,
+   "top_cause": "부주의 (53%)",
+   "top_spread": "합성수지 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "구조(기둥벽):블록조"
+   ],
+   "total_fires": 1906,
+   "count_prop": 87,
+   "rate_prop": 0.0456,
+   "lift_prop": 0.9129,
+   "p_prop": 0.8236004231107871,
+   "pass_prop": false,
+   "count_cas": 155,
+   "rate_cas": 0.0813,
+   "lift_cas": 1.47,
+   "p_cas": 1.5737020514149439e-06,
+   "pass_cas": true,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "종이,목재,건초등 (20%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):목조",
+    "장소대:주거"
+   ],
+   "total_fires": 4419,
+   "count_prop": 214,
+   "rate_prop": 0.0484,
+   "lift_prop": 0.9685,
+   "p_prop": 0.6967364182528039,
+   "pass_prop": false,
+   "count_cas": 357,
+   "rate_cas": 0.0808,
+   "lift_cas": 1.4604,
+   "p_cas": 8.700241110541103e-13,
+   "pass_cas": true,
+   "top_cause": "부주의 (51%)",
+   "top_spread": "종이,목재,건초등 (33%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:봄",
+    "구조(기둥벽):벽돌조"
+   ],
+   "total_fires": 3058,
+   "count_prop": 71,
+   "rate_prop": 0.0232,
+   "lift_prop": 0.4643,
+   "p_prop": 0.9999999996228747,
+   "pass_prop": false,
+   "count_cas": 246,
+   "rate_cas": 0.0804,
+   "lift_cas": 1.4542,
+   "p_cas": 4.34792435770841e-09,
+   "pass_cas": true,
+   "top_cause": "부주의 (53%)",
+   "top_spread": "종이,목재,건초등 (13%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "장소중:단독주택"
+   ],
+   "total_fires": 23295,
+   "count_prop": 792,
+   "rate_prop": 0.034,
+   "lift_prop": 0.68,
+   "p_prop": 0.999999999690444,
+   "pass_prop": false,
+   "count_cas": 1870,
+   "rate_cas": 0.0803,
+   "lift_cas": 1.4511,
+   "p_cas": 4.302669201405255e-67,
+   "pass_cas": true,
+   "top_cause": "부주의 (47%)",
+   "top_spread": "종이,목재,건초등 (17%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:봄",
+    "장소대:주거"
+   ],
+   "total_fires": 15242,
+   "count_prop": 329,
+   "rate_prop": 0.0216,
+   "lift_prop": 0.4317,
+   "p_prop": 0.999999999742846,
+   "pass_prop": false,
+   "count_cas": 1222,
+   "rate_cas": 0.0802,
+   "lift_cas": 1.4493,
+   "p_cas": 2.5210303853118534e-41,
+   "pass_cas": true,
+   "top_cause": "부주의 (55%)",
+   "top_spread": "종이,목재,건초등 (10%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):목조",
+    "장소중:단독주택"
+   ],
+   "total_fires": 4241,
+   "count_prop": 209,
+   "rate_prop": 0.0493,
+   "lift_prop": 0.9856,
+   "p_prop": 0.5965719590530829,
+   "pass_prop": false,
+   "count_cas": 340,
+   "rate_cas": 0.0802,
+   "lift_cas": 1.4492,
+   "p_cas": 7.6324789327894e-12,
+   "pass_cas": true,
+   "top_cause": "부주의 (51%)",
+   "top_spread": "종이,목재,건초등 (33%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:중층(3~5)",
+    "장소중:공동주택"
+   ],
+   "total_fires": 8679,
+   "count_prop": 138,
+   "rate_prop": 0.0159,
+   "lift_prop": 0.318,
+   "p_prop": 0.999999999379874,
+   "pass_prop": false,
+   "count_cas": 695,
+   "rate_cas": 0.0801,
+   "lift_cas": 1.4476,
+   "p_cas": 5.403924150585195e-23,
+   "pass_cas": true,
+   "top_cause": "부주의 (54%)",
+   "top_spread": "침구,직물류 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "계절:봄"
+   ],
+   "total_fires": 20513,
+   "count_prop": 1484,
+   "rate_prop": 0.0723,
+   "lift_prop": 1.4469,
+   "p_prop": 2.692505254132227e-51,
+   "pass_prop": true,
+   "count_cas": 1147,
+   "rate_cas": 0.0559,
+   "lift_cas": 1.0108,
+   "p_cas": 0.34867522672135637,
+   "pass_cas": false,
+   "top_cause": "부주의 (45%)",
+   "top_spread": "종이,목재,건초등 (14%)",
+   "score_prop": 44.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "장소대:주거"
+   ],
+   "total_fires": 26786,
+   "count_prop": 856,
+   "rate_prop": 0.032,
+   "lift_prop": 0.6391,
+   "p_prop": 0.999999999480981,
+   "pass_prop": false,
+   "count_cas": 2140,
+   "rate_cas": 0.0799,
+   "lift_cas": 1.4442,
+   "p_cas": 4.329170855945262e-77,
+   "pass_cas": true,
+   "top_cause": "부주의 (47%)",
+   "top_spread": "종이,목재,건초등 (17%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):벽돌조",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 8260,
+   "count_prop": 106,
+   "rate_prop": 0.0128,
+   "lift_prop": 0.2567,
+   "p_prop": 0.9999999993966205,
+   "pass_prop": false,
+   "count_cas": 659,
+   "rate_cas": 0.0798,
+   "lift_cas": 1.4422,
+   "p_cas": 1.886945451417557e-21,
+   "pass_cas": true,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "종이,목재,건초등 (7%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):슬라브가",
+    "장소중:단독주택"
+   ],
+   "total_fires": 17759,
+   "count_prop": 265,
+   "rate_prop": 0.0149,
+   "lift_prop": 0.2984,
+   "p_prop": 0.9999999996483161,
+   "pass_prop": false,
+   "count_cas": 1416,
+   "rate_cas": 0.0797,
+   "lift_cas": 1.4413,
+   "p_cas": 2.841382662173947e-47,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (7%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "장소대:주거",
+    "풍속:5m/s이상"
+   ],
+   "total_fires": 3339,
+   "count_prop": 94,
+   "rate_prop": 0.0282,
+   "lift_prop": 0.563,
+   "p_prop": 0.9999999996389307,
+   "pass_prop": false,
+   "count_cas": 266,
+   "rate_cas": 0.0797,
+   "lift_cas": 1.4401,
+   "p_cas": 2.5535503519330332e-09,
+   "pass_cas": true,
+   "top_cause": "부주의 (53%)",
+   "top_spread": "종이,목재,건초등 (14%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "풍속:5m/s이상"
+   ],
+   "total_fires": 5397,
+   "count_prop": 385,
+   "rate_prop": 0.0713,
+   "lift_prop": 1.4267,
+   "p_prop": 2.581029250281267e-12,
+   "pass_prop": true,
+   "count_cas": 278,
+   "rate_cas": 0.0515,
+   "lift_cas": 0.9311,
+   "p_cas": 0.9002585952162381,
+   "pass_cas": false,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "종이,목재,건초등 (16%)",
+   "score_prop": 44.2,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "계절:가을",
+    "구조(기둥벽):벽돌조"
+   ],
+   "total_fires": 2806,
+   "count_prop": 68,
+   "rate_prop": 0.0242,
+   "lift_prop": 0.4847,
+   "p_prop": 0.9999999994372043,
+   "pass_prop": false,
+   "count_cas": 221,
+   "rate_cas": 0.0788,
+   "lift_cas": 1.4237,
+   "p_cas": 1.2870956023134202e-07,
+   "pass_cas": true,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "종이,목재,건초등 (10%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):기와",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 2071,
+   "count_prop": 114,
+   "rate_prop": 0.055,
+   "lift_prop": 1.1009,
+   "p_prop": 0.15620823847209464,
+   "pass_prop": false,
+   "count_cas": 163,
+   "rate_cas": 0.0787,
+   "lift_cas": 1.4227,
+   "p_cas": 5.5074233968865374e-06,
+   "pass_cas": true,
+   "top_cause": "부주의 (42%)",
+   "top_spread": "종이,목재,건초등 (18%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:가을",
+    "장소중:단독주택"
+   ],
+   "total_fires": 7182,
+   "count_prop": 200,
+   "rate_prop": 0.0278,
+   "lift_prop": 0.5569,
+   "p_prop": 0.9999999996234535,
+   "pass_prop": false,
+   "count_cas": 561,
+   "rate_cas": 0.0781,
+   "lift_cas": 1.412,
+   "p_cas": 1.308264513310831e-16,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (13%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(지붕):기와"
+   ],
+   "total_fires": 3838,
+   "count_prop": 195,
+   "rate_prop": 0.0508,
+   "lift_prop": 1.0161,
+   "p_prop": 0.4187243667700623,
+   "pass_prop": false,
+   "count_cas": 299,
+   "rate_cas": 0.0779,
+   "lift_cas": 1.4083,
+   "p_cas": 2.5026611323724437e-09,
+   "pass_cas": true,
+   "top_cause": "부주의 (47%)",
+   "top_spread": "종이,목재,건초등 (21%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "건물용도:근린생활시설"
+   ],
+   "total_fires": 8068,
+   "count_prop": 565,
+   "rate_prop": 0.07,
+   "lift_prop": 1.4006,
+   "p_prop": 4.608398915899111e-16,
+   "pass_prop": true,
+   "count_cas": 349,
+   "rate_cas": 0.0433,
+   "lift_cas": 0.782,
+   "p_cas": 0.9999997986615143,
+   "pass_cas": false,
+   "top_cause": "부주의 (41%)",
+   "top_spread": "합성수지 (9%)",
+   "score_prop": 44.1,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "구조(지붕):슬라브가",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 14250,
+   "count_prop": 531,
+   "rate_prop": 0.0373,
+   "lift_prop": 0.7453,
+   "p_prop": 0.9999999996667601,
+   "pass_prop": false,
+   "count_cas": 1096,
+   "rate_cas": 0.0769,
+   "lift_cas": 1.3903,
+   "p_cas": 7.466613061580944e-30,
+   "pass_cas": true,
+   "top_cause": "부주의 (40%)",
+   "top_spread": "합성수지 (4%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "장소대:주거"
+   ],
+   "total_fires": 3023,
+   "count_prop": 210,
+   "rate_prop": 0.0695,
+   "lift_prop": 1.3893,
+   "p_prop": 1.454556807905566e-06,
+   "pass_prop": true,
+   "count_cas": 201,
+   "rate_cas": 0.0665,
+   "lift_cas": 1.2019,
+   "p_cas": 0.004529673642710219,
+   "pass_cas": false,
+   "top_cause": "부주의 (44%)",
+   "top_spread": "합성수지 (19%)",
+   "score_prop": 44.1,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(기둥벽):벽돌조"
+   ],
+   "total_fires": 10781,
+   "count_prop": 268,
+   "rate_prop": 0.0249,
+   "lift_prop": 0.4972,
+   "p_prop": 0.9999999995732697,
+   "pass_prop": false,
+   "count_cas": 828,
+   "rate_cas": 0.0768,
+   "lift_cas": 1.3883,
+   "p_cas": 3.0548574531816964e-22,
+   "pass_cas": true,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "종이,목재,건초등 (12%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "습도:습함(60+)",
+    "장소중:공동주택"
+   ],
+   "total_fires": 15568,
+   "count_prop": 251,
+   "rate_prop": 0.0161,
+   "lift_prop": 0.3225,
+   "p_prop": 0.9999999995754929,
+   "pass_prop": false,
+   "count_cas": 1190,
+   "rate_cas": 0.0764,
+   "lift_cas": 1.3818,
+   "p_cas": 1.6972380147486054e-31,
+   "pass_cas": true,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "침구,직물류 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "장소중:단독주택"
+   ],
+   "total_fires": 11159,
+   "count_prop": 189,
+   "rate_prop": 0.0169,
+   "lift_prop": 0.3387,
+   "p_prop": 0.9999999999151364,
+   "pass_prop": false,
+   "count_cas": 847,
+   "rate_cas": 0.0759,
+   "lift_cas": 1.3721,
+   "p_cas": 2.324524917291169e-21,
+   "pass_cas": true,
+   "top_cause": "부주의 (51%)",
+   "top_spread": "종이,목재,건초등 (5%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):슬라브가",
+    "장소대:주거"
+   ],
+   "total_fires": 45481,
+   "count_prop": 671,
+   "rate_prop": 0.0148,
+   "lift_prop": 0.2951,
+   "p_prop": 0.9999999996545287,
+   "pass_prop": false,
+   "count_cas": 3435,
+   "rate_cas": 0.0755,
+   "lift_cas": 1.3653,
+   "p_cas": 5.0452910051084046e-108,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (4%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "계절:여름"
+   ],
+   "total_fires": 16707,
+   "count_prop": 1138,
+   "rate_prop": 0.0681,
+   "lift_prop": 1.3623,
+   "p_prop": 5.901355299692528e-28,
+   "pass_prop": true,
+   "count_cas": 761,
+   "rate_cas": 0.0455,
+   "lift_cas": 0.8234,
+   "p_cas": 0.9999999988042484,
+   "pass_cas": false,
+   "top_cause": "전기적 요인 (41%)",
+   "top_spread": "합성수지 (11%)",
+   "score_prop": 43.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "습도:보통(30-60)",
+    "장소중:단독주택"
+   ],
+   "total_fires": 11082,
+   "count_prop": 308,
+   "rate_prop": 0.0278,
+   "lift_prop": 0.5558,
+   "p_prop": 0.9999999996923883,
+   "pass_prop": false,
+   "count_cas": 835,
+   "rate_cas": 0.0753,
+   "lift_cas": 1.362,
+   "p_cas": 3.1763589383404576e-20,
+   "pass_cas": true,
+   "top_cause": "부주의 (56%)",
+   "top_spread": "종이,목재,건초등 (15%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:가을",
+    "장소대:주거"
+   ],
+   "total_fires": 14649,
+   "count_prop": 308,
+   "rate_prop": 0.021,
+   "lift_prop": 0.4205,
+   "p_prop": 0.9999999996361284,
+   "pass_prop": false,
+   "count_cas": 1094,
+   "rate_cas": 0.0747,
+   "lift_cas": 1.35,
+   "p_cas": 2.7260501664502437e-25,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (8%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 27154,
+   "count_prop": 1829,
+   "rate_prop": 0.0674,
+   "lift_prop": 1.3471,
+   "p_prop": 1.1102803258026737e-44,
+   "pass_prop": true,
+   "count_cas": 1399,
+   "rate_cas": 0.0515,
+   "lift_cas": 0.9313,
+   "p_cas": 0.9989217590926742,
+   "pass_cas": false,
+   "top_cause": "부주의 (47%)",
+   "top_spread": "종이,목재,건초등 (13%)",
+   "score_prop": 43.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "시간대:야간(18-24)",
+    "장소대:주거"
+   ],
+   "total_fires": 17673,
+   "count_prop": 352,
+   "rate_prop": 0.0199,
+   "lift_prop": 0.3983,
+   "p_prop": 0.999999999638991,
+   "pass_prop": false,
+   "count_cas": 1312,
+   "rate_cas": 0.0742,
+   "lift_cas": 1.342,
+   "p_cas": 1.3700810749351916e-29,
+   "pass_cas": true,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "종이,목재,건초등 (8%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 12701,
+   "count_prop": 499,
+   "rate_prop": 0.0393,
+   "lift_prop": 0.7858,
+   "p_prop": 0.9999999985443887,
+   "pass_prop": false,
+   "count_cas": 942,
+   "rate_cas": 0.0742,
+   "lift_cas": 1.3407,
+   "p_cas": 7.628709398515004e-21,
+   "pass_cas": true,
+   "top_cause": "부주의 (41%)",
+   "top_spread": "합성수지 (4%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "습도:건조(<30)",
+    "장소중:단독주택"
+   ],
+   "total_fires": 2557,
+   "count_prop": 71,
+   "rate_prop": 0.0278,
+   "lift_prop": 0.5553,
+   "p_prop": 0.9999999934502203,
+   "pass_prop": false,
+   "count_cas": 189,
+   "rate_cas": 0.0739,
+   "lift_cas": 1.3361,
+   "p_cas": 4.211919044909513e-05,
+   "pass_cas": true,
+   "top_cause": "부주의 (60%)",
+   "top_spread": "종이,목재,건초등 (18%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "습도:보통(30-60)",
+    "장소대:주거"
+   ],
+   "total_fires": 21669,
+   "count_prop": 480,
+   "rate_prop": 0.0222,
+   "lift_prop": 0.443,
+   "p_prop": 0.9999999996722514,
+   "pass_prop": false,
+   "count_cas": 1582,
+   "rate_cas": 0.073,
+   "lift_cas": 1.3197,
+   "p_cas": 9.034068012913501e-33,
+   "pass_cas": true,
+   "top_cause": "부주의 (54%)",
+   "top_spread": "종이,목재,건초등 (9%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):칼라피복철판",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 3647,
+   "count_prop": 240,
+   "rate_prop": 0.0658,
+   "lift_prop": 1.3161,
+   "p_prop": 1.2283299436485917e-05,
+   "pass_prop": true,
+   "count_cas": 211,
+   "rate_cas": 0.0579,
+   "lift_cas": 1.0458,
+   "p_cas": 0.2585640529431731,
+   "pass_cas": false,
+   "top_cause": "부주의 (45%)",
+   "top_spread": "종이,목재,건초등 (24%)",
+   "score_prop": 43.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "장소대:주거"
+   ],
+   "total_fires": 38929,
+   "count_prop": 612,
+   "rate_prop": 0.0157,
+   "lift_prop": 0.3144,
+   "p_prop": 0.9999999993841361,
+   "pass_prop": false,
+   "count_cas": 2832,
+   "rate_cas": 0.0727,
+   "lift_cas": 1.315,
+   "p_cas": 2.455904244779183e-65,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "합성수지 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):슬라브가",
+    "장소중:공동주택"
+   ],
+   "total_fires": 26971,
+   "count_prop": 395,
+   "rate_prop": 0.0146,
+   "lift_prop": 0.2929,
+   "p_prop": 0.999999999596873,
+   "pass_prop": false,
+   "count_cas": 1958,
+   "rate_cas": 0.0726,
+   "lift_cas": 1.3123,
+   "p_cas": 2.148351787597275e-40,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "침구,직물류 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:봄",
+    "장소중:공동주택"
+   ],
+   "total_fires": 6615,
+   "count_prop": 110,
+   "rate_prop": 0.0166,
+   "lift_prop": 0.3326,
+   "p_prop": 0.9999999994862488,
+   "pass_prop": false,
+   "count_cas": 479,
+   "rate_cas": 0.0724,
+   "lift_cas": 1.309,
+   "p_cas": 1.3584329167158548e-09,
+   "pass_cas": true,
+   "top_cause": "부주의 (58%)",
+   "top_spread": "침구,직물류 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):벽돌조",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 4300,
+   "count_prop": 118,
+   "rate_prop": 0.0274,
+   "lift_prop": 0.5488,
+   "p_prop": 0.999999999702235,
+   "pass_prop": false,
+   "count_cas": 311,
+   "rate_cas": 0.0723,
+   "lift_cas": 1.3074,
+   "p_cas": 1.1646951774044663e-06,
+   "pass_cas": true,
+   "top_cause": "부주의 (53%)",
+   "top_spread": "종이,목재,건초등 (12%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "습도:건조(<30)",
+    "장소대:주거"
+   ],
+   "total_fires": 4568,
+   "count_prop": 98,
+   "rate_prop": 0.0215,
+   "lift_prop": 0.4291,
+   "p_prop": 0.9999999995185714,
+   "pass_prop": false,
+   "count_cas": 330,
+   "rate_cas": 0.0722,
+   "lift_cas": 1.3059,
+   "p_cas": 6.157407867116432e-07,
+   "pass_cas": true,
+   "top_cause": "부주의 (62%)",
+   "top_spread": "종이,목재,건초등 (12%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(기둥벽):샌드위치패널조",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 4257,
+   "count_prop": 275,
+   "rate_prop": 0.0646,
+   "lift_prop": 1.292,
+   "p_prop": 1.1481178350788112e-05,
+   "pass_prop": true,
+   "count_cas": 170,
+   "rate_cas": 0.0399,
+   "lift_cas": 0.7219,
+   "p_cas": 0.999998688000258,
+   "pass_cas": false,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "합성수지 (17%)",
+   "score_prop": 43.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "장소중:공동주택"
+   ],
+   "total_fires": 27187,
+   "count_prop": 417,
+   "rate_prop": 0.0153,
+   "lift_prop": 0.3068,
+   "p_prop": 0.9999999997546268,
+   "pass_prop": false,
+   "count_cas": 1941,
+   "rate_cas": 0.0714,
+   "lift_cas": 1.2906,
+   "p_cas": 1.0365620797728305e-35,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "침구,직물류 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:가을",
+    "장소중:공동주택"
+   ],
+   "total_fires": 6855,
+   "count_prop": 97,
+   "rate_prop": 0.0142,
+   "lift_prop": 0.283,
+   "p_prop": 0.9999999994133303,
+   "pass_prop": false,
+   "count_cas": 487,
+   "rate_cas": 0.071,
+   "lift_cas": 1.2842,
+   "p_cas": 1.1259171666826431e-08,
+   "pass_cas": true,
+   "top_cause": "부주의 (51%)",
+   "top_spread": "합성수지 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(기둥벽):블록조"
+   ],
+   "total_fires": 5552,
+   "count_prop": 230,
+   "rate_prop": 0.0414,
+   "lift_prop": 0.8285,
+   "p_prop": 0.9990193388890675,
+   "pass_prop": false,
+   "count_cas": 393,
+   "rate_cas": 0.0708,
+   "lift_cas": 1.2796,
+   "p_cas": 4.2423747775349335e-07,
+   "pass_cas": true,
+   "top_cause": "부주의 (47%)",
+   "top_spread": "종이,목재,건초등 (18%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(기둥벽):목조"
+   ],
+   "total_fires": 5943,
+   "count_prop": 322,
+   "rate_prop": 0.0542,
+   "lift_prop": 1.0836,
+   "p_prop": 0.07085085454136897,
+   "pass_prop": false,
+   "count_cas": 419,
+   "rate_cas": 0.0705,
+   "lift_cas": 1.2745,
+   "p_cas": 2.679893432641604e-07,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "종이,목재,건초등 (31%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "습도:보통(30-60)",
+    "장소중:공동주택"
+   ],
+   "total_fires": 9617,
+   "count_prop": 153,
+   "rate_prop": 0.0159,
+   "lift_prop": 0.3182,
+   "p_prop": 0.9999999997339898,
+   "pass_prop": false,
+   "count_cas": 676,
+   "rate_cas": 0.0703,
+   "lift_cas": 1.2707,
+   "p_cas": 8.283396048793053e-11,
+   "pass_cas": true,
+   "top_cause": "부주의 (54%)",
+   "top_spread": "합성수지 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:고층(6+)",
+    "장소중:공동주택"
+   ],
+   "total_fires": 18540,
+   "count_prop": 283,
+   "rate_prop": 0.0153,
+   "lift_prop": 0.3053,
+   "p_prop": 0.9999999997995455,
+   "pass_prop": false,
+   "count_cas": 1285,
+   "rate_cas": 0.0693,
+   "lift_cas": 1.2529,
+   "p_cas": 3.2731743999056165e-18,
+   "pass_cas": true,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "침구,직물류 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:고층(6+)",
+    "장소대:주거"
+   ],
+   "total_fires": 18801,
+   "count_prop": 286,
+   "rate_prop": 0.0152,
+   "lift_prop": 0.3042,
+   "p_prop": 0.9999999996755308,
+   "pass_prop": false,
+   "count_cas": 1297,
+   "rate_cas": 0.069,
+   "lift_cas": 1.247,
+   "p_cas": 9.745836854565975e-18,
+   "pass_cas": true,
+   "top_cause": "부주의 (49%)",
+   "top_spread": "침구,직물류 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:중층(3~5)",
+    "계절:겨울"
+   ],
+   "total_fires": 10535,
+   "count_prop": 309,
+   "rate_prop": 0.0293,
+   "lift_prop": 0.5866,
+   "p_prop": 0.9999999997584613,
+   "pass_prop": false,
+   "count_cas": 725,
+   "rate_cas": 0.0688,
+   "lift_cas": 1.244,
+   "p_cas": 6.352139526536512e-10,
+   "pass_cas": true,
+   "top_cause": "부주의 (46%)",
+   "top_spread": "합성수지 (5%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:고층(6+)",
+    "계절:겨울"
+   ],
+   "total_fires": 7401,
+   "count_prop": 139,
+   "rate_prop": 0.0188,
+   "lift_prop": 0.3756,
+   "p_prop": 0.9999999995266201,
+   "pass_prop": false,
+   "count_cas": 509,
+   "rate_cas": 0.0688,
+   "lift_cas": 1.2432,
+   "p_cas": 2.7740000121713895e-07,
+   "pass_cas": true,
+   "top_cause": "부주의 (54%)",
+   "top_spread": "합성수지 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "시간대:주간(06-18)",
+    "장소중:단독주택"
+   ],
+   "total_fires": 18485,
+   "count_prop": 487,
+   "rate_prop": 0.0263,
+   "lift_prop": 0.5269,
+   "p_prop": 0.9999999996685547,
+   "pass_prop": false,
+   "count_cas": 1264,
+   "rate_cas": 0.0684,
+   "lift_cas": 1.2361,
+   "p_cas": 4.1349931151931133e-16,
+   "pass_cas": true,
+   "top_cause": "부주의 (51%)",
+   "top_spread": "종이,목재,건초등 (14%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "습도:건조(<30)"
+   ],
+   "total_fires": 6445,
+   "count_prop": 394,
+   "rate_prop": 0.0611,
+   "lift_prop": 1.2226,
+   "p_prop": 2.6274582881252216e-05,
+   "pass_prop": true,
+   "count_cas": 370,
+   "rate_cas": 0.0574,
+   "lift_cas": 1.0378,
+   "p_cas": 0.23393992885807724,
+   "pass_cas": false,
+   "top_cause": "부주의 (55%)",
+   "top_spread": "종이,목재,건초등 (17%)",
+   "score_prop": 43.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "시간대:주간(06-18)",
+    "장소대:주거"
+   ],
+   "total_fires": 35854,
+   "count_prop": 748,
+   "rate_prop": 0.0209,
+   "lift_prop": 0.4172,
+   "p_prop": 0.9999999995774288,
+   "pass_prop": false,
+   "count_cas": 2411,
+   "rate_cas": 0.0672,
+   "lift_cas": 1.2156,
+   "p_cas": 6.44553551287043e-29,
+   "pass_cas": true,
+   "top_cause": "부주의 (51%)",
+   "top_spread": "종이,목재,건초등 (9%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 24049,
+   "count_prop": 674,
+   "rate_prop": 0.028,
+   "lift_prop": 0.5605,
+   "p_prop": 0.9999999994723354,
+   "pass_prop": false,
+   "count_cas": 1603,
+   "rate_cas": 0.0667,
+   "lift_cas": 1.2049,
+   "p_cas": 1.306047088089882e-16,
+   "pass_cas": true,
+   "top_cause": "부주의 (47%)",
+   "top_spread": "합성수지 (5%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:저층(1~2)",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 48088,
+   "count_prop": 2877,
+   "rate_prop": 0.0598,
+   "lift_prop": 1.1965,
+   "p_prop": 1.1257936853178508e-32,
+   "pass_prop": true,
+   "count_cas": 2440,
+   "rate_cas": 0.0507,
+   "lift_cas": 0.9172,
+   "p_cas": 0.9999999650647707,
+   "pass_cas": false,
+   "top_cause": "부주의 (43%)",
+   "top_spread": "종이,목재,건초등 (12%)",
+   "score_prop": 43.3,
+   "grade_prop": "D"
+  },
+  {
+   "items": [
+    "시간대:주간(06-18)",
+    "장소중:공동주택"
+   ],
+   "total_fires": 15697,
+   "count_prop": 228,
+   "rate_prop": 0.0145,
+   "lift_prop": 0.2905,
+   "p_prop": 0.9999999995442206,
+   "pass_prop": false,
+   "count_cas": 1027,
+   "rate_cas": 0.0654,
+   "lift_cas": 1.1827,
+   "p_cas": 5.747042676887152e-09,
+   "pass_cas": true,
+   "top_cause": "부주의 (51%)",
+   "top_spread": "합성수지 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "시간대:야간(18-24)",
+    "장소중:공동주택"
+   ],
+   "total_fires": 8479,
+   "count_prop": 107,
+   "rate_prop": 0.0126,
+   "lift_prop": 0.2524,
+   "p_prop": 0.9999999996112268,
+   "pass_prop": false,
+   "count_cas": 551,
+   "rate_cas": 0.065,
+   "lift_cas": 1.1747,
+   "p_cas": 4.892899621451209e-05,
+   "pass_cas": true,
+   "top_cause": "부주의 (50%)",
+   "top_spread": "침구,직물류 (3%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:겨울",
+    "구조(기둥벽):철근콘크리트조"
+   ],
+   "total_fires": 21111,
+   "count_prop": 575,
+   "rate_prop": 0.0272,
+   "lift_prop": 0.5447,
+   "p_prop": 0.9999999994706568,
+   "pass_prop": false,
+   "count_cas": 1348,
+   "rate_cas": 0.0639,
+   "lift_cas": 1.1543,
+   "p_cas": 4.921006349515044e-09,
+   "pass_cas": true,
+   "top_cause": "부주의 (48%)",
+   "top_spread": "합성수지 (5%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "계절:여름",
+    "장소대:주거"
+   ],
+   "total_fires": 14789,
+   "count_prop": 268,
+   "rate_prop": 0.0181,
+   "lift_prop": 0.3624,
+   "p_prop": 0.999999999775381,
+   "pass_prop": false,
+   "count_cas": 923,
+   "rate_cas": 0.0624,
+   "lift_cas": 1.1282,
+   "p_cas": 4.917882944121894e-05,
+   "pass_cas": true,
+   "top_cause": "전기적 요인 (42%)",
+   "top_spread": "종이,목재,건초등 (5%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "건물규모:중층(3~5)",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 21234,
+   "count_prop": 659,
+   "rate_prop": 0.031,
+   "lift_prop": 0.6207,
+   "p_prop": 0.999999999792073,
+   "pass_prop": false,
+   "count_cas": 1302,
+   "rate_cas": 0.0613,
+   "lift_cas": 1.1084,
+   "p_cas": 2.4377249558268795e-05,
+   "pass_cas": true,
+   "top_cause": "부주의 (40%)",
+   "top_spread": "합성수지 (4%)",
+   "score_prop": null,
+   "grade_prop": null
+  },
+  {
+   "items": [
+    "구조(지붕):슬라브가",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 48104,
+   "count_prop": 1288,
+   "rate_prop": 0.0268,
+   "lift_prop": 0.5355,
+   "p_prop": 0.9999999994454704,
+   "pass_prop": false,
+   "count_cas": 2852,
+   "rate_cas": 0.0593,
+   "lift_cas": 1.0717,
+   "p_cas": 2.160177327491542e-06,
+   "pass_cas": true,
+   "top_cause": "부주의 (41%)",
+   "top_spread": "합성수지 (4%)",
+   "score_prop": null,
+   "grade_prop": null
+  }
+ ],
+ "rejected": [
+  {
+   "target": "prop",
+   "items": [
+    "구조(기둥벽):목조",
+    "구조(지붕):기와"
+   ],
+   "total_fires": 1649,
+   "count": 118,
+   "lift": 1.4312,
+   "p": 8.086179529903714e-05
+  },
+  {
+   "target": "prop",
+   "items": [
+    "계절:봄",
+    "구조(지붕):칼라피복철판"
+   ],
+   "total_fires": 1623,
+   "count": 109,
+   "lift": 1.3432,
+   "p": 0.0013369116159880692
+  },
+  {
+   "target": "prop",
+   "items": [
+    "구조(기둥벽):철골조",
+    "장소대:생활서비스"
+   ],
+   "total_fires": 2444,
+   "count": 154,
+   "lift": 1.2602,
+   "p": 0.002279251024391029
+  },
+  {
+   "target": "prop",
+   "items": [
+    "구조(기둥벽):목조",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 3137,
+   "count": 196,
+   "lift": 1.2496,
+   "p": 0.0009647007966935115
+  },
+  {
+   "target": "prop",
+   "items": [
+    "건물용도:근린생활시설",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 3670,
+   "count": 223,
+   "lift": 1.2152,
+   "p": 0.0017986324632859743
+  },
+  {
+   "target": "prop",
+   "items": [
+    "습도:습함(60+)",
+    "장소중:판매시설"
+   ],
+   "total_fires": 3153,
+   "count": 182,
+   "lift": 1.1544,
+   "p": 0.026313733528520324
+  },
+  {
+   "target": "prop",
+   "items": [
+    "구조(지붕):스레트가",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 3261,
+   "count": 186,
+   "lift": 1.1407,
+   "p": 0.03604796547547326
+  },
+  {
+   "target": "prop",
+   "items": [
+    "계절:겨울",
+    "구조(기둥벽):목조"
+   ],
+   "total_fires": 2199,
+   "count": 125,
+   "lift": 1.1369,
+   "p": 0.07777222218357142
+  },
+  {
+   "target": "prop",
+   "items": [
+    "계절:겨울",
+    "장소중:판매시설"
+   ],
+   "total_fires": 1573,
+   "count": 89,
+   "lift": 1.1316,
+   "p": 0.1269540232789251
+  },
+  {
+   "target": "prop",
+   "items": [
+    "구조(기둥벽):목조",
+    "시간대:야간(18-24)"
+   ],
+   "total_fires": 1636,
+   "count": 92,
+   "lift": 1.1247,
+   "p": 0.13496504349313898
+  },
+  {
+   "target": "prop",
+   "items": [
+    "구조(지붕):기와",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 2071,
+   "count": 114,
+   "lift": 1.1009,
+   "p": 0.15620823847209464
+  },
+  {
+   "target": "prop",
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(기둥벽):목조"
+   ],
+   "total_fires": 5943,
+   "count": 322,
+   "lift": 1.0836,
+   "p": 0.07085085454136897
+  },
+  {
+   "target": "prop",
+   "items": [
+    "구조(기둥벽):블록조",
+    "구조(지붕):스레트가"
+   ],
+   "total_fires": 2089,
+   "count": 111,
+   "lift": 1.0627,
+   "p": 0.2673847079301381
+  },
+  {
+   "target": "prop",
+   "items": [
+    "시간대:심야(00-06)",
+    "장소대:판매,업무시설"
+   ],
+   "total_fires": 2628,
+   "count": 139,
+   "lift": 1.0578,
+   "p": 0.2582620814373144
+  },
+  {
+   "target": "prop",
+   "items": [
+    "계절:봄",
+    "구조(기둥벽):목조"
+   ],
+   "total_fires": 1606,
+   "count": 84,
+   "lift": 1.0461,
+   "p": 0.35093711097975516
+  },
+  {
+   "target": "prop",
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(기둥벽):철근콘크리트조"
+   ],
+   "total_fires": 15590,
+   "count": 796,
+   "lift": 1.0212,
+   "p": 0.2663335722152387
+  },
+  {
+   "target": "prop",
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(지붕):기와"
+   ],
+   "total_fires": 3838,
+   "count": 195,
+   "lift": 1.0161,
+   "p": 0.4187243667700623
+  },
+  {
+   "target": "prop",
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(지붕):스레트가"
+   ],
+   "total_fires": 6052,
+   "count": 303,
+   "lift": 1.0013,
+   "p": 0.4991893506124646
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):목조",
+    "구조(지붕):기와"
+   ],
+   "total_fires": 1649,
+   "count": 124,
+   "lift": 1.3593,
+   "p": 0.0004135044746923334
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):블록조",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 3079,
+   "count": 219,
+   "lift": 1.2857,
+   "p": 0.00010822472492416704
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):목조",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 3137,
+   "count": 223,
+   "lift": 1.285,
+   "p": 9.734768557889369e-05
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:겨울",
+    "구조(지붕):스레트가"
+   ],
+   "total_fires": 2046,
+   "count": 145,
+   "lift": 1.2811,
+   "p": 0.0016105815832574597
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):블록조",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 1990,
+   "count": 140,
+   "lift": 1.2717,
+   "p": 0.002482645503066556
+  },
+  {
+   "target": "cas",
+   "items": [
+    "습도:건조(<30)",
+    "장소중:공동주택"
+   ],
+   "total_fires": 1773,
+   "count": 123,
+   "lift": 1.2541,
+   "p": 0.0066205441428092765
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):목조",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 3558,
+   "count": 246,
+   "lift": 1.2498,
+   "p": 0.00023349814409705257
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):목조",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 2104,
+   "count": 145,
+   "lift": 1.2458,
+   "p": 0.004379752819940364
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:봄",
+    "구조(지붕):스레트가"
+   ],
+   "total_fires": 1672,
+   "count": 114,
+   "lift": 1.2325,
+   "p": 0.013827781080192543
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "장소중:단독주택"
+   ],
+   "total_fires": 2544,
+   "count": 173,
+   "lift": 1.2293,
+   "p": 0.00344002047103792
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):스레트가",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 3261,
+   "count": 219,
+   "lift": 1.214,
+   "p": 0.0020262828884297437
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):철골조",
+    "장소대:주거"
+   ],
+   "total_fires": 1959,
+   "count": 131,
+   "lift": 1.2088,
+   "p": 0.015725176164997384
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):블록조",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 1691,
+   "count": 113,
+   "lift": 1.208,
+   "p": 0.023623795966557535
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):샌드위치패널",
+    "장소대:주거"
+   ],
+   "total_fires": 3023,
+   "count": 201,
+   "lift": 1.2019,
+   "p": 0.004529673642710219
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):블록조",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 3434,
+   "count": 227,
+   "lift": 1.1949,
+   "p": 0.0035274382029110768
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):기와",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 2467,
+   "count": 163,
+   "lift": 1.1944,
+   "p": 0.011886468806127683
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):벽돌조",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 7100,
+   "count": 466,
+   "lift": 1.1864,
+   "p": 7.926142324636294e-05
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):샌드위치패널조",
+    "장소대:주거"
+   ],
+   "total_fires": 1601,
+   "count": 105,
+   "lift": 1.1855,
+   "p": 0.042594078098327874
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):철골조",
+    "장소중:단독주택"
+   ],
+   "total_fires": 1803,
+   "count": 118,
+   "lift": 1.1831,
+   "p": 0.03530668287548293
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:여름",
+    "장소중:단독주택"
+   ],
+   "total_fires": 6431,
+   "count": 417,
+   "lift": 1.1721,
+   "p": 0.0004599747125492977
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):블록조",
+    "시간대:야간(18-24)"
+   ],
+   "total_fires": 1514,
+   "count": 97,
+   "lift": 1.1582,
+   "p": 0.07718069471837902
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):블록조",
+    "구조(지붕):스레트가"
+   ],
+   "total_fires": 2089,
+   "count": 133,
+   "lift": 1.1509,
+   "p": 0.053564873482536336
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:고층(6+)",
+    "계절:봄"
+   ],
+   "total_fires": 6713,
+   "count": 425,
+   "lift": 1.1444,
+   "p": 0.0021711105552635252
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "계절:가을"
+   ],
+   "total_fires": 9300,
+   "count": 578,
+   "lift": 1.1235,
+   "p": 0.0018152379850744616
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(지붕):스레트가"
+   ],
+   "total_fires": 6052,
+   "count": 376,
+   "lift": 1.1231,
+   "p": 0.010608961936354789
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 3413,
+   "count": 212,
+   "lift": 1.1228,
+   "p": 0.04461179639596056
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "풍속:5m/s이상"
+   ],
+   "total_fires": 2014,
+   "count": 125,
+   "lift": 1.1219,
+   "p": 0.10098966052466639
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):칼라피복철판",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 3228,
+   "count": 200,
+   "lift": 1.12,
+   "p": 0.053476765649471
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:겨울",
+    "구조(지붕):칼라피복철판"
+   ],
+   "total_fires": 1958,
+   "count": 121,
+   "lift": 1.1171,
+   "p": 0.11382220946643867
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):목조",
+    "시간대:야간(18-24)"
+   ],
+   "total_fires": 1636,
+   "count": 101,
+   "lift": 1.116,
+   "p": 0.13899303480954725
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):스레트가",
+    "시간대:야간(18-24)"
+   ],
+   "total_fires": 1591,
+   "count": 98,
+   "lift": 1.1135,
+   "p": 0.14802256422409518
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:봄",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 21470,
+   "count": 1305,
+   "lift": 1.0988,
+   "p": 9.684047509490125e-05
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:여름",
+    "구조(기둥벽):벽돌조"
+   ],
+   "total_fires": 2731,
+   "count": 165,
+   "lift": 1.0922,
+   "p": 0.12904418371978763
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:고층(6+)",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 15991,
+   "count": 965,
+   "lift": 1.0909,
+   "p": 0.0018977448154175191
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):스레트가",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 3810,
+   "count": 229,
+   "lift": 1.0865,
+   "p": 0.10253109164630501
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:봄",
+    "장소중:공장시설"
+   ],
+   "total_fires": 3444,
+   "count": 206,
+   "lift": 1.0812,
+   "p": 0.12985489967389172
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:겨울",
+    "구조(기둥벽):목조"
+   ],
+   "total_fires": 2199,
+   "count": 131,
+   "lift": 1.0769,
+   "p": 0.20151520652741
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(지붕):칼라피복철판"
+   ],
+   "total_fires": 5831,
+   "count": 346,
+   "lift": 1.0726,
+   "p": 0.09106897431553554
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:저층(1~2)",
+    "시간대:심야(00-06)"
+   ],
+   "total_fires": 11749,
+   "count": 697,
+   "lift": 1.0724,
+   "p": 0.025983909696208646
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 13867,
+   "count": 821,
+   "lift": 1.0702,
+   "p": 0.01933867112018552
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):슬라브가",
+    "습도:건조(<30)"
+   ],
+   "total_fires": 5964,
+   "count": 353,
+   "lift": 1.0699,
+   "p": 0.09681801983128739
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 36142,
+   "count": 2139,
+   "lift": 1.0698,
+   "p": 0.00012762091445317697
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):슬라브가",
+    "풍속:5m/s이상"
+   ],
+   "total_fires": 4486,
+   "count": 265,
+   "lift": 1.0678,
+   "p": 0.1396208439083212
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "장소중:공장시설"
+   ],
+   "total_fires": 2532,
+   "count": 149,
+   "lift": 1.0638,
+   "p": 0.22814184408020574
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:고층(6+)",
+    "습도:건조(<30)"
+   ],
+   "total_fires": 1752,
+   "count": 103,
+   "lift": 1.0627,
+   "p": 0.2753894893961122
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:고층(6+)",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 27634,
+   "count": 1618,
+   "lift": 1.0584,
+   "p": 0.005007125041588193
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:여름",
+    "장소중:공동주택"
+   ],
+   "total_fires": 7816,
+   "count": 457,
+   "lift": 1.0569,
+   "p": 0.11065500750690362
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "구조(기둥벽):철근콘크리트조"
+   ],
+   "total_fires": 35297,
+   "count": 2060,
+   "lift": 1.055,
+   "p": 0.0022807360780798796
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):스레트가",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 2178,
+   "count": 127,
+   "lift": 1.0541,
+   "p": 0.28194933400386046
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:고층(6+)",
+    "구조(기둥벽):철근콘크리트조"
+   ],
+   "total_fires": 28345,
+   "count": 1649,
+   "lift": 1.0516,
+   "p": 0.010355767679665078
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):철골조",
+    "습도:건조(<30)"
+   ],
+   "total_fires": 1603,
+   "count": 93,
+   "lift": 1.0487,
+   "p": 0.33250939643130645
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:봄",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 4863,
+   "count": 282,
+   "lift": 1.0483,
+   "p": 0.21205083679602107
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 22096,
+   "count": 1279,
+   "lift": 1.0464,
+   "p": 0.03719057507554205
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):칼라피복철판",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 3647,
+   "count": 211,
+   "lift": 1.0458,
+   "p": 0.2585640529431731
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "계절:봄"
+   ],
+   "total_fires": 9769,
+   "count": 565,
+   "lift": 1.0455,
+   "p": 0.1353187637104757
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "습도:건조(<30)"
+   ],
+   "total_fires": 5293,
+   "count": 306,
+   "lift": 1.0451,
+   "p": 0.217530840153291
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):슬라브가",
+    "장소중:공장시설"
+   ],
+   "total_fires": 4163,
+   "count": 240,
+   "lift": 1.0421,
+   "p": 0.26149341008492244
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):슬라브가",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 30768,
+   "count": 1770,
+   "lift": 1.0399,
+   "p": 0.02987375362473769
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:가을",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 20833,
+   "count": 1198,
+   "lift": 1.0395,
+   "p": 0.07106331175614898
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:저층(1~2)",
+    "습도:건조(<30)"
+   ],
+   "total_fires": 6445,
+   "count": 370,
+   "lift": 1.0378,
+   "p": 0.23393992885807724
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "구조(기둥벽):철골조"
+   ],
+   "total_fires": 1936,
+   "count": 111,
+   "lift": 1.0364,
+   "p": 0.3620078185683421
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물용도:근린생활시설",
+    "구조(지붕):샌드위치패널"
+   ],
+   "total_fires": 1954,
+   "count": 112,
+   "lift": 1.0361,
+   "p": 0.3624492197232572
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:고층(6+)",
+    "습도:보통(30-60)"
+   ],
+   "total_fires": 9827,
+   "count": 562,
+   "lift": 1.0338,
+   "p": 0.20661682788837787
+  },
+  {
+   "target": "cas",
+   "items": [
+    "습도:보통(30-60)",
+    "장소중:공장시설"
+   ],
+   "total_fires": 4469,
+   "count": 255,
+   "lift": 1.0315,
+   "p": 0.31186864642598383
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "습도:습함(60+)"
+   ],
+   "total_fires": 42999,
+   "count": 2449,
+   "lift": 1.0296,
+   "p": 0.04053625115054129
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:봄",
+    "구조(기둥벽):철근콘크리트조"
+   ],
+   "total_fires": 19058,
+   "count": 1085,
+   "lift": 1.0291,
+   "p": 0.15255764889226864
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:중층(3~5)",
+    "습도:건조(<30)"
+   ],
+   "total_fires": 2813,
+   "count": 160,
+   "lift": 1.0282,
+   "p": 0.3691216167920837
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "풍속:5m/s이상"
+   ],
+   "total_fires": 3888,
+   "count": 221,
+   "lift": 1.0275,
+   "p": 0.34693474785581496
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:가을",
+    "구조(기둥벽):철근콘크리트조"
+   ],
+   "total_fires": 18600,
+   "count": 1057,
+   "lift": 1.0273,
+   "p": 0.17220632011595166
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:저층(1~2)",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 25197,
+   "count": 1431,
+   "lift": 1.0266,
+   "p": 0.13420839613216098
+  },
+  {
+   "target": "cas",
+   "items": [
+    "습도:건조(<30)",
+    "장소대:산업시설"
+   ],
+   "total_fires": 2345,
+   "count": 133,
+   "lift": 1.0252,
+   "p": 0.39553236002221415
+  },
+  {
+   "target": "cas",
+   "items": [
+    "계절:봄",
+    "구조(지붕):칼라피복철판"
+   ],
+   "total_fires": 1623,
+   "count": 91,
+   "lift": 1.0135,
+   "p": 0.4625805813409167
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(기둥벽):철근콘크리트조",
+    "구조(지붕):슬라브가"
+   ],
+   "total_fires": 74285,
+   "count": 4163,
+   "lift": 1.013,
+   "p": 0.11394487834858723
+  },
+  {
+   "target": "cas",
+   "items": [
+    "시간대:심야(00-06)",
+    "장소대:판매,업무시설"
+   ],
+   "total_fires": 2628,
+   "count": 147,
+   "lift": 1.0111,
+   "p": 0.45675106877904337
+  },
+  {
+   "target": "cas",
+   "items": [
+    "건물규모:저층(1~2)",
+    "계절:봄"
+   ],
+   "total_fires": 20513,
+   "count": 1147,
+   "lift": 1.0108,
+   "p": 0.34867522672135637
+  },
+  {
+   "target": "cas",
+   "items": [
+    "구조(지붕):슬라브가",
+    "시간대:주간(06-18)"
+   ],
+   "total_fires": 49812,
+   "count": 2756,
+   "lift": 1.0002,
+   "p": 0.500303452569533
+  }
+ ]
+}

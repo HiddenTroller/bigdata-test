@@ -1,23 +1,18 @@
-"""장바구니 품목으로 학습하는 작은 결정 트리 (CART, 지니 불순도, 교재 12장).
+"""장바구니 품목으로 학습하는 결정 트리 (CART, 지니 불순도, 교재 12장).
 
 각 품목을 '있다/없다'로 나누는 이진 분할만 쓴다. 행 집합은 파이썬 정수 비트셋으로 표현해서
 15만 건을 표준 라이브러리만으로 몇 초 안에 학습한다.
 
-validate_scores.py(시간 분할 검증)가 쓴다. 지도용 인명피해 트리(data/casualty_tree.json)는 disaster-blueprint-docx 브랜치의
-train_casualty_tree.py가 같은 함수로 학습했다.
+쓰는 곳: train_casualty_tree.py(지도용 인명피해 트리), validate_scores.py(시간 분할 검증)
+깊이는 여기서 정하지 않는다. validate_scores.py가 2020-2023년 안에서 연도별 교차검증으로 고른다.
 """
 
 from __future__ import annotations
 
 from typing import Any, Iterable, Sequence
 
-# 과적합을 막기 위해 얕게(깊이 4), 잎마다 최소 300건
-DEFAULT_MAX_DEPTH = 4
+# 잎 하나의 비율을 믿을 수 있도록 잎마다 최소 300건을 남긴다.
 DEFAULT_MIN_LEAF = 300
-
-# 지도의 인명피해 트리: 깊이 6 + 연면적 품목 (tree_experiment.py 결과로 정함).
-# 깊이 4는 주거 건물이 받을 수 있는 점수가 8가지뿐이라 연중 지도가 '주거 vs 비주거'로만 갈렸다.
-CASUALTY_MAX_DEPTH = 6
 
 
 def casualty_basket(record: dict[str, Any]) -> set[str]:
@@ -58,16 +53,17 @@ def encode(baskets: Sequence[set[str]], labels: Sequence[bool]) -> tuple[list[st
     """
     vocab = sorted({item for b in baskets for item in b})
     index = {item: k for k, item in enumerate(vocab)}
-    feature_bits = [0] * len(vocab)
-    label_bits = 0
+    n_bytes = len(baskets) // 8 + 1
+    features = [bytearray(n_bytes) for _ in vocab]
+    label = bytearray(n_bytes)
     for row_i, (basket, flag) in enumerate(zip(baskets, labels)):
-        bit = 1 << row_i
+        byte, bit = row_i >> 3, 1 << (row_i & 7)
         for item in basket:
-            feature_bits[index[item]] |= bit
+            features[index[item]][byte] |= bit
         if flag:
-            label_bits |= bit
+            label[byte] |= bit
     all_bits = (1 << len(baskets)) - 1
-    return vocab, feature_bits, label_bits, all_bits
+    return vocab, [int.from_bytes(f, "little") for f in features], int.from_bytes(label, "little"), all_bits
 
 
 def fit_tree(
@@ -75,7 +71,8 @@ def fit_tree(
     label_bits: int,
     all_bits: int,
     depth: int = 0,
-    max_depth: int = DEFAULT_MAX_DEPTH,
+    *,
+    max_depth: int,
     min_leaf: int = DEFAULT_MIN_LEAF,
 ) -> Node:
     """지니 불순도를 가장 많이 줄이는 품목으로 나누기를 반복한다 (탐욕적, 되돌리지 않음)."""
@@ -103,17 +100,33 @@ def fit_tree(
         return node
 
     node.feature = best[1]
-    node.yes = fit_tree(feature_bits, label_bits, best[2], depth + 1, max_depth, min_leaf)
-    node.no = fit_tree(feature_bits, label_bits, best[3], depth + 1, max_depth, min_leaf)
+    node.yes = fit_tree(feature_bits, label_bits, best[2], depth + 1, max_depth=max_depth, min_leaf=min_leaf)
+    node.no = fit_tree(feature_bits, label_bits, best[3], depth + 1, max_depth=max_depth, min_leaf=min_leaf)
     return node
+
+
+def train(baskets: Sequence[Iterable[str]], labels: Sequence[bool], max_depth: int) -> tuple[Node, list[str]]:
+    vocab, feature_bits, label_bits, all_bits = encode([set(b) for b in baskets], labels)
+    return fit_tree(feature_bits, label_bits, all_bits, max_depth=max_depth), vocab
 
 
 def predict(node: Node, basket: set[str] | Iterable[str], vocab: list[str]) -> float:
     """장바구니가 도착하는 잎의 피해 비율을 돌려준다."""
+    return rates_by_depth(node, basket, vocab)[-1]
+
+
+def rates_by_depth(node: Node, basket: set[str] | Iterable[str], vocab: list[str]) -> list[float]:
+    """뿌리에서 잎까지 지나는 마디들의 피해 비율.
+
+    탐욕적으로 키운 트리는 깊이 d에서 자른 것이 곧 깊이 d 트리이므로, d번째 값(잎에 먼저 닿으면 마지막 값)이
+    깊이 d 트리의 예측이다.
+    """
     basket = basket if isinstance(basket, set) else set(basket)
+    path = [node.rate]
     while node.feature is not None:
         node = node.yes if vocab[node.feature] in basket else node.no  # type: ignore[assignment]
-    return node.rate
+        path.append(node.rate)
+    return path
 
 
 def leaf_paths(node: Node, vocab: list[str], path: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], Node]]:
@@ -129,7 +142,7 @@ def tree_size(node: Node) -> int:
 
 
 def to_dict(node: Node, vocab: list[str], base_rate: float) -> dict[str, Any]:
-    """브라우저(app.js)에서 그대로 따라 내려갈 수 있는 중첩 JSON으로 바꾼다."""
+    """브라우저(static/scoring.js)에서 그대로 따라 내려갈 수 있는 중첩 JSON으로 바꾼다."""
     if node.feature is None:
         return {
             "n": node.n,

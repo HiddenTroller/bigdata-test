@@ -1,0 +1,32 @@
+{
+ "n_queries": 300,
+ "top_k": 3,
+ "hashes": 40,
+ "bands": 10,
+ "rows": 4,
+ "indexed_fires": 148338,
+ "unique_patterns": 22314,
+ "build_seconds": 10.31,
+ "full_scan_fires": {
+  "mean_ms": 69.89,
+  "median_ms": 72.14
+ },
+ "full_scan_patterns": {
+  "mean_ms": 6.83,
+  "median_ms": 6.22
+ },
+ "lsh": {
+  "mean_ms": 0.77,
+  "median_ms": 0.57
+ },
+ "speedup_vs_patterns_median": 10.9,
+ "speedup_vs_patterns_mean": 8.8,
+ "speedup_vs_fires_median": 126.6,
+ "speedup_vs_fires_mean": 90.4,
+ "skipped_pct_mean": 95.17,
+ "skipped_pct_median": 97.41,
+ "full_scan_share": 0.0133,
+ "recall_at_k": 0.9789,
+ "minhash_mae": 0.0621,
+ "environment": "Python 3.13.18 / Linux x86_64"
+}
