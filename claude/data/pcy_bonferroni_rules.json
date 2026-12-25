@@ -26,7 +26,7 @@
    "frequent_buckets": 400,
    "c2_candidates": 404,
    "l2_frequent_pairs": 400,
-   "seconds": 1.392
+   "seconds": 1.382
   },
   "bonferroni": {
    "test": "단측 피셔 정확검정",

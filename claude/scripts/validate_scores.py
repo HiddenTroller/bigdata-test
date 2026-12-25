@@ -278,10 +278,13 @@ def main() -> None:
         methods = {
             "map": ("지도 점수", map_scores),
             "rules": ("PCY + 본페로니 규칙의 최고 향상도", rule_scores),
-            "rules_no_weather": ("위에서 습도·풍속이 든 규칙을 뺀 것", [scoring.best_lift(f["basket"], indexed_nw, key) or 0.0 for f in test]),
+            "rules_no_weather": ("PCY + 본페로니 규칙에서 습도·풍속 규칙을 뺀 것", [scoring.best_lift(f["basket"], indexed_nw, key) or 0.0 for f in test]),
             "single": ("단순 기준: 조건 하나의 최고 향상도 (쌍 없음)", single_scores),
             "tree": (f"결정 트리 (깊이 {depth}{', 연면적 포함' if key == 'cas' else ''})", tree_scores),
         }
+        if key == "cas":  # 피해 종류마다 점수를 따로 두는 까닭
+            by_prop = scoring.index_rules(rules, "prop")
+            methods["other_target"] = ("재산피해 점수를 인명피해에 그대로 쓰면", [scoring.property_result(f["basket"], by_prop)[0] for f in test])
         res = {k: {"label": label, **summarize(v, y)} for k, (label, v) in methods.items()}
         res["map"].update(bootstrap_diff(map_scores, single_scores, y))
         report["targets"][key] = {
@@ -296,7 +299,7 @@ def main() -> None:
         print(f"      [{NAMES[key]}] 기본 비율 {sum(y) / len(y):.2%}")
         for m in res.values():
             print(f"        {m['label']:<38} AUC {m['auc']:.4f}  PR-AUC {m['pr_auc']:.4f}  상위10% {m['top10_rate']:.1%} ({m['top10_vs_base']}배)")
-        print(f"        지도 − 단순 기준: AUC 차이 95% 구간 {res['map']['auc_diff_ci95']}, 상위10% 차이 {res['map']['top10_diff_ci95']}")
+        print(f"        지도 - 단순 기준: AUC 차이 95% 구간 {res['map']['auc_diff_ci95']}, 상위10% 차이 {res['map']['top10_diff_ci95']}")
         print("        등급별 실제 피해: " + " ".join(f"{g['grade']}={g['rate']:.1%}" for g in report["targets"][key]["grades"]))
         for g, r in report["targets"][key]["retention"].items():
             print(f"        {g}: {r}")

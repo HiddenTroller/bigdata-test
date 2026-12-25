@@ -11,7 +11,7 @@
  "max_depth": 6,
  "min_leaf": 300,
  "n_leaves": 48,
- "n_items": 59,
+ "n_items": 63,
  "score_definition": "과거 건축물 화재 중 이 잎보다 인명피해 비율이 낮은 화재의 비율(%)",
  "grade_definition": "모든 화재를 잎의 인명피해 비율 순으로 5등분 (A = 상위 20%)",
  "tree": {

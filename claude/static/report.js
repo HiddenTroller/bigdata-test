@@ -45,7 +45,7 @@
       `빈발 항목 ${m.pcy.l1_frequent_items}개 → 가능한 쌍 ${num(bench.possible_pairs)} → 후보 ${num(bench.chosen.c2_candidates)} → 빈발 쌍 ${num(bench.frequent_pairs)}`,
       `시간: A-Priori ${bench.apriori.seconds}초 / PCY ${bench.chosen.seconds}초`,
       `2회차 메모리(교재 방식): A-Priori ${num(bench.apriori.pass2_bytes)}바이트 / PCY ${num(bench.chosen.pass2_bytes)}바이트`,
-      bench.pcy_saves_memory ? "이 자료에서는 PCY가 메모리를 덜 씁니다." : "항목 수가 적은 이 자료에서는 PCY가 메모리나 시간을 아껴 주지는 않습니다.",
+      `항목 수가 적은 이 자료에서 PCY는 A-Priori보다 메모리를 ${bench.pcy_saves_memory ? "덜" : "더"} 쓰고, 시간도 ${bench.chosen.seconds < bench.apriori.seconds ? "덜" : "더"} 걸립니다.`,
     ]) +
     stage("s2", "2단계 · 우연 거르기", "본페로니 보정", `용도와 용도처럼 겹치는 조합을 뺀 ${b.n_pairs}쌍을 두 가지 피해로 검정해 모두 ${b.n_tests}번입니다. 유의수준은 0.05 ÷ ${b.n_tests} = ${b.alpha_adjusted.toExponential(2)}입니다.`, [
       `대형 재산피해: 향상도 > 1인 ${b.prop.lift_above_1}쌍 중 통과 ${b.prop.passed}, 기각 ${b.prop.rejected}`,

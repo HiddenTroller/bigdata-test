@@ -62,7 +62,7 @@ def main() -> None:
         s["identical_to_apriori"] = found == base
         sweep.append(s)
         print(
-            f"PCY {n_buckets:>6}  후보 {s['c2_candidates']} (−{s['reduction_vs_possible']:.1%})  시간 {s['seconds']}초  "
+            f"PCY {n_buckets:>6}  후보 {s['c2_candidates']} ({s['reduction_vs_possible']:.1%} 절감)  시간 {s['seconds']}초  "
             f"2회차 {s['pass2_bytes']:,}바이트  파이썬 피크 {s['python_peak_kb']}KB  결과 일치 {s['identical_to_apriori']}"
         )
 

@@ -221,7 +221,10 @@
     el.coverage.textContent = gaps.length ? `건물 속성 4가지 중 ${4 - gaps.length}가지 확인 · 미확인: ${gaps.join(", ")} (미확인 속성의 규칙은 적용하지 못함)` : "건물 속성 4가지(용도·구조·지붕·층수) 모두 확인";
     el.coverage.classList.toggle("partial", gaps.length > 0);
 
-    if (previous?.properties.id !== p.id) setDetail(false);
+    if (previous?.properties.id !== p.id) {
+      setDetail(false);
+      el.card.scrollTop = 0;
+    }
     el.detailToggle.classList.toggle("hidden", !ev);
     el.detail.innerHTML = detailHtml(p, ev);
     el.casualty.classList.toggle("hidden", state.mode !== "casualty");

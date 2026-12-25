@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import threading
 import time
@@ -244,12 +245,17 @@ class FireRiskRequestHandler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
+class FireRiskServer(ThreadingHTTPServer):
+    # Windows에서는 이 설정이 켜져 있으면 이미 쓰는 포트도 겹쳐 열려서, 먼저 켠 서버가 응답하게 된다.
+    allow_reuse_address = os.name != "nt"
+
+
 def make_server(host: str, port: int) -> ThreadingHTTPServer:
     """port부터 10개 안에서 비어 있는 포트를 쓴다. port가 0이면 운영체제가 고른다."""
     handler = partial(FireRiskRequestHandler, directory=str(BUNDLE_DIR))
     for candidate in range(port, port + 11) if port else (0,):
         try:
-            return ThreadingHTTPServer((host, candidate), handler)
+            return FireRiskServer((host, candidate), handler)
         except OSError:
             continue
     raise OSError(f"포트 {port}-{port + 10}을 모두 다른 프로그램이 쓰고 있습니다.")

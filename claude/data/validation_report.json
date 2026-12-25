@@ -102,7 +102,7 @@
      "distinct_scores": 62
     },
     "rules_no_weather": {
-     "label": "위에서 습도·풍속이 든 규칙을 뺀 것",
+     "label": "PCY + 본페로니 규칙에서 습도·풍속 규칙을 뺀 것",
      "auc": 0.7613,
      "pr_auc": 0.1794,
      "top10_rate": 0.2142,
@@ -217,7 +217,7 @@
      "distinct_scores": 50
     },
     "rules_no_weather": {
-     "label": "위에서 습도·풍속이 든 규칙을 뺀 것",
+     "label": "PCY + 본페로니 규칙에서 습도·풍속 규칙을 뺀 것",
      "auc": 0.6091,
      "pr_auc": 0.0862,
      "top10_rate": 0.1118,
@@ -239,6 +239,14 @@
      "top10_rate": 0.112,
      "top10_vs_base": 1.94,
      "distinct_scores": 45
+    },
+    "other_target": {
+     "label": "재산피해 점수를 인명피해에 그대로 쓰면",
+     "auc": 0.4855,
+     "pr_auc": 0.0555,
+     "top10_rate": 0.0529,
+     "top10_vs_base": 0.91,
+     "distinct_scores": 51
     }
    },
    "grades": [

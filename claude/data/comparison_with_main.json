@@ -1,0 +1,59 @@
+{
+ "test_years": [
+  2024,
+  2025
+ ],
+ "n_test": 48865,
+ "label": "건축물 화재 재산피해 48,638천원 이상 (2,828건, 5.79%)",
+ "main_threshold_thousand_krw": 35492.0,
+ "main_rules": 125,
+ "main_pcy": {
+  "auc": 0.7517,
+  "pr_auc": 0.176,
+  "top10_rate": 0.2148,
+  "top10_vs_base": 3.71,
+  "distinct_scores": 34
+ },
+ "main_map": {
+  "auc": 0.7491,
+  "pr_auc": 0.1662,
+  "top10_rate": 0.1979,
+  "top10_vs_base": 3.42,
+  "distinct_scores": 91
+ },
+ "claude": {
+  "auc": 0.7607,
+  "pr_auc": 0.1791,
+  "top10_rate": 0.2142,
+  "top10_vs_base": 3.7,
+  "distinct_scores": 51
+ },
+ "claude_minus_main_map": {
+  "auc_ci95": [
+   0.7503,
+   0.7699
+  ],
+  "auc_diff_ci95": [
+   0.0064,
+   0.0167
+  ],
+  "top10_diff_ci95": [
+   0.0089,
+   0.0233
+  ]
+ },
+ "claude_minus_main_pcy": {
+  "auc_ci95": [
+   0.7515,
+   0.7706
+  ],
+  "auc_diff_ci95": [
+   0.0034,
+   0.0148
+  ],
+  "top10_diff_ci95": [
+   -0.0062,
+   0.0042
+  ]
+ }
+}
