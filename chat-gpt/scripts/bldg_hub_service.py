@@ -1,356 +1,279 @@
-"""국토교통부 건축HUB(건축물대장정보 서비스) 표제부 API 연동 및 법정동 단위 캐싱 모듈.
+"""국토교통부 건축HUB 건축물대장(표제부) 조회와 법정동 단위 캐시.
 
-- 브이월드 `bd_mgt_sn` 앞 10자리(`sigunguCd` + `bjdongCd`)를 추출해 법정동 단위로 `getBrTitleInfo` 일괄 조회
-- 조회한 법정동은 메모리 LRU + 로컬 디스크(`.json.gz`)에 캐싱해 재조회 비용을 줄인다
-- 실측 지붕 재질(`roofCdNm` + `etcRoof` -> PCY 규칙 표준 지붕명), 실측 사용승인일(`useAprDay`),
-  실측 주구조(`strctCdNm` + `etcStrct`), 실측 주용도(`mainPurpsCdNm`)를 제공한다.
+- 브이월드 건물관리번호 앞 10자리(시군구 5 + 법정동 5)로 그 동의 표제부를 한꺼번에 받아 둔다.
+- 받은 동은 메모리와 디스크(data/bldg_hub_cache)에 30일 동안 저장해 같은 동을 다시 묻지 않는다.
+- 건물과 대장을 잇는 데 확신이 없으면(한 필지에 여러 동이 있고 이름도 안 맞으면) 후보가 모두 같은 값만 쓴다.
 """
 
 from __future__ import annotations
 
 import gzip
-from datetime import date
-import time
 import json
-import os
 import re
 import sys
 import threading
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
+
+from scripts import config
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-IS_FROZEN = getattr(sys, "frozen", False)
-BLDG_HUB_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
-HTTP_HEADERS = {"User-Agent": "FireRiskMapBldgHub/1.0"}
+API_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
+HTTP_HEADERS = {"User-Agent": "FireRiskMap/2.0"}
+PAGE_SIZE, MAX_PAGES = 100, 25
+CACHE_VERSION = "v3"  # 저장하는 항목이 바뀌면 올린다
+CACHE_SECONDS = 30 * 86_400
 
-# 구 행정구역 코드 -> 현행 시군구 코드 매핑 (예: 구 충남 연기군 44730 -> 세종시 36110)
-OLD_SIGUNGU_REMAP: dict[str, str] = {
-    "44730": "36110",
-}
+# 세종시 출범 전 충남 연기군 번호로 남아 있는 건물
+OLD_SIGUNGU = {"44730": "36110"}
 
-_MEM_LOCK = threading.Lock()
-_DONG_MEM_CACHE: OrderedDict[tuple[str, str], dict[str, Any]] = OrderedDict()
-_DONG_FETCH_LOCKS: dict[tuple[str, str], threading.Lock] = {}
-MAX_MEM_DONGS = 128
+DongKey = tuple[str, str]
+FIELDS = ("built_year", "use", "use_detail", "structure", "structure_detail", "roof", "roof_detail", "floors", "total_area", "lot_address")
+
+_LOCK = threading.Lock()
+_MEMORY: OrderedDict[DongKey, dict[str, Any]] = OrderedDict()
+_FETCH_LOCKS: dict[DongKey, threading.Lock] = {}
+MAX_MEMORY = 128
 
 
-def _get_cache_dir() -> Path:
-    if IS_FROZEN:
+def _cache_dir() -> Path:
+    if getattr(sys, "frozen", False):
         base = Path(sys.executable).resolve().parent / "bldg_hub_cache"
     else:
         base = ROOT_DIR / "data" / "bldg_hub_cache"
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def parse_year(day: str | None) -> int | None:
+    s = (day or "").strip()
+    if len(s) >= 4 and s[:4].isdigit() and 1900 <= int(s[:4]) <= date.today().year:
+        return int(s[:4])
+    return None
+
+
+def norm(s: str | None) -> str:
+    return re.sub(r"[\s()·\-]+", "", s or "").lower()
+
+
+def road_token(address: str | None) -> str:
+    """'서울특별시 종로구 삼청로 37 (세종로)' → '삼청로 37'. 건물번호가 다르면 다른 값이 된다."""
+    m = re.search(r"([가-힣0-9]+(?:로|길))\s*(\d+(?:-\d+)?)", (address or "").split("(")[0])
+    return f"{m.group(1)} {m.group(2)}" if m else ""
+
+
+def _number(v: Any) -> float:
     try:
-        base.mkdir(parents=True, exist_ok=True)
-        return base
-    except OSError:
-        import tempfile
-
-        fallback = Path(tempfile.gettempdir()) / "fire_risk_bldg_hub_cache"
-        fallback.mkdir(parents=True, exist_ok=True)
-        return fallback
-
-
-def load_bldg_hub_key() -> str:
-    """시스템 환경변수 또는 외부 .env 파일에서 BLDG_HUB_API_KEY(또는 FIRE_API_KEY)를 읽어온다."""
-    from scripts import vworld_service
-
-    env_vals, _ = vworld_service.read_external_env()
-    for key in ("BLDG_HUB_API_KEY", "DATA_GO_KR_API_KEY", "FIRE_API_KEY"):
-        value = vworld_service.configured_key(os.environ.get(key) or env_vals.get(key) or "")
-        if value:
-            return value
-    return ""
-
-
-def normalize_hub_roof(roof_cd_nm: str, etc_roof: str) -> str | None:
-    """건축HUB 지붕코드명·기타지붕 텍스트를 PCY 표준 지붕 분류로 정규화한다."""
-    combined = f"{roof_cd_nm or ''} {etc_roof or ''}".strip()
-    if not combined:
-        return None
-    if any(k in combined for k in ("샌드위치", "판넬", "패널", "조립식")):
-        return "샌드위치패널"
-    if any(k in combined for k in ("스레트", "스레이트", "슬레이트")):
-        return "스레트가"
-    if "기와" in combined:
-        return "기와"
-    if any(k in combined for k in ("콘크리트", "슬라브", "스라브", "라멘", "철근")):
-        return "슬라브가"
-    return None
-
-
-def normalize_hub_structure(strct_cd_nm: str, etc_strct: str) -> str | None:
-    """건축HUB 구조명·기타구조를 표준 주구조로 정규화한다."""
-    combined = f"{strct_cd_nm or ''} {etc_strct or ''}".strip()
-    if not combined:
-        return None
-    if any(k in combined for k in ("샌드위치", "판넬", "패널")):
-        return "경량철골조(샌드위치패널)"
-    if "목조" in combined or "목구조" in combined or "통나무" in combined:
-        return "일반목구조"
-    if "철골" in combined and "철근콘크리트" not in combined:
-        return "일반철골조"
-    if any(k in combined for k in ("벽돌", "조적", "블록", "시멘트벽돌", "연와")):
-        return "벽돌조"
-    if any(k in combined for k in ("철근콘크리트", "철골철근콘크리트", "프리캐스트", "PC")):
-        return "철근콘크리트조"
-    return None
-
-
-def _norm_text(s: str) -> str:
-    return re.sub(r"[\s()·\-]+", "", (s or "").strip()).lower()
-
-
-def _extract_road_token(new_plat_plc: str) -> str:
-    """'서울특별시 종로구 삼청로 37 (세종로)' -> '삼청로 37' 형태로 도로명+건물번호 추출."""
-    s = (new_plat_plc or "").split("(")[0].strip()
-    m = re.search(r"([가-힣0-9]+(?:로|길)\s*\d+(?:-\d+)?)", s)
-    if m:
-        return _norm_text(m.group(1))
-    return ""
-
-
-def _parse_apr_year(use_apr_day: str) -> int | None:
-    s = (use_apr_day or "").strip()
-    if len(s) >= 4 and s[:4].isdigit():
-        yr = int(s[:4])
-        if 1900 <= yr <= date.today().year:
-            return yr
-    return None
-
-
-def _simplify_item(it: dict[str, Any]) -> dict[str, Any]:
-    roof_cd_nm = (it.get("roofCdNm") or "").strip()
-    etc_roof = (it.get("etcRoof") or "").strip()
-    strct_cd_nm = (it.get("strctCdNm") or "").strip()
-    etc_strct = (it.get("etcStrct") or "").strip()
-    use_apr_day = (it.get("useAprDay") or "").strip()
-    bld_nm = (it.get("bldNm") or "").strip()
-    dong_nm = (it.get("dongNm") or "").strip()
-    new_plat = (it.get("newPlatPlc") or "").strip()
-    try:
-        tot_area = float(it.get("totArea") or 0)
+        return float(v or 0)
     except (TypeError, ValueError):
-        tot_area = 0.0
-    try:
-        grnd_flr = int(float(it.get("grndFlrCnt") or 0))
-    except (TypeError, ValueError):
-        grnd_flr = 0
+        return 0.0
+
+
+def simplify(it: dict[str, Any]) -> dict[str, Any]:
+    def text(key: str) -> str:
+        return str(it.get(key) or "").strip()
 
     return {
-        "sigunguCd": str(it.get("sigunguCd") or "").strip(),
-        "bjdongCd": str(it.get("bjdongCd") or "").strip(),
-        "platGbCd": str(it.get("platGbCd") or "0").strip(),
-        "bun": str(it.get("bun") or "").strip().zfill(4),
-        "ji": str(it.get("ji") or "").strip().zfill(4),
-        "bld_nm": bld_nm,
-        "dong_nm": dong_nm,
-        "road_tok": _extract_road_token(new_plat),
-        "roof": normalize_hub_roof(roof_cd_nm, etc_roof),
-        "roof_raw": etc_roof or roof_cd_nm,
-        "structure": normalize_hub_structure(strct_cd_nm, etc_strct),
-        "built_year": _parse_apr_year(use_apr_day),
-        "grnd_flr": grnd_flr,
-        "tot_area": tot_area,
-        "purps": (it.get("mainPurpsCdNm") or "").strip(),
+        "lot": f"{text('sigunguCd')}{text('bjdongCd')}{text('platGbCd') or '0'}{text('bun').zfill(4)}{text('ji').zfill(4)}",
+        "road": road_token(text("newPlatPlc")),
+        "name": text("bldNm"),
+        "dong": text("dongNm"),
+        "built_year": parse_year(text("useAprDay")),
+        "use": text("mainPurpsCdNm") or None,
+        "use_detail": text("etcPurps") or None,
+        "structure": text("strctCdNm") or None,
+        "structure_detail": text("etcStrct") or None,
+        "roof": text("roofCdNm") or None,
+        "roof_detail": text("etcRoof") or None,
+        "floors": int(_number(it.get("grndFlrCnt"))) or None,
+        "total_area": _number(it.get("totArea")) or None,
+        "lot_address": text("platPlc") or None,  # 지번 주소
     }
 
 
-def _build_dong_lookup(records: list[dict[str, Any]]) -> dict[str, Any]:
+# 공공데이터포털 공통 오류 코드 (https://www.data.go.kr/tcs/dss/selectErrCodePopupView.do)
+HUB_ERRORS = {
+    "20": "이 키에는 건축HUB 건축물대장정보 서비스 권한이 없습니다. 공공데이터포털에서 활용신청을 확인하세요.",
+    "22": "오늘 쓸 수 있는 요청 수를 넘었습니다. 내일 다시 시도하세요.",
+    "23": "짧은 시간에 요청이 몰렸습니다. 잠시 뒤 다시 시도하세요.",
+    "30": "등록되지 않은 키입니다. 공공데이터포털의 일반 인증키를 .env의 BLDG_HUB_API_KEY에 넣었는지, 활용신청이 끝났는지 확인하세요.",
+    "31": "사용 기간이 지난 키입니다. 공공데이터포털에서 연장하세요.",
+}
+
+
+def _parse(raw: str) -> dict[str, Any]:
+    """정상 응답의 JSON. 키 오류는 JSON을 달라고 해도 XML로 오므로 따로 읽는다."""
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        code = re.search(r"<returnReasonCode>(\d+)<", raw)
+        text = re.search(r"<(?:returnAuthMsg|errMsg)>([^<]+)<", raw)
+        _fail(code.group(1).zfill(2) if code else "", text.group(1) if text else "응답을 읽을 수 없습니다")
+    header = payload.get("response", {}).get("header", {})
+    code = str(header.get("resultCode", ""))
+    if code.zfill(2) != "00":
+        _fail(code.zfill(2), str(header.get("resultMsg") or code))
+    return payload["response"].get("body") or {}
+
+
+class TooFast(RuntimeError):
+    """초당 요청 수를 넘음. 잠깐 쉬면 풀린다."""
+
+
+def _fail(code: str, text: str) -> NoReturn:
+    message = HUB_ERRORS.get(code, text)
+    if code == "22":
+        config.pause("building_hub", message)
+    raise (TooFast if code == "23" else RuntimeError)(f"건축HUB 응답 오류: {message}")
+
+
+def _ask(url: str) -> dict[str, Any]:
+    req = urllib.request.Request(url, headers=HTTP_HEADERS)
+    for wait in (0.7, 1.5, None):
+        try:
+            try:
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    raw = resp.read()
+            except urllib.error.HTTPError as exc:  # 오류 코드가 본문에 들어 있을 수 있다
+                raw = exc.read()
+                if not raw.strip().startswith((b"{", b"<")):
+                    raise RuntimeError(f"건축HUB 응답 오류: HTTP {exc.code}") from exc
+            return _parse(raw.decode("utf-8", errors="replace"))
+        except TooFast:
+            if wait is None:
+                raise
+            time.sleep(wait)
+    raise AssertionError("여기에는 오지 않는다")
+
+
+def fetch_dong(key: DongKey, api_key: str) -> tuple[list[dict[str, Any]], bool]:
+    """(표제부 목록, 다 받았는지)."""
+    config.check_pause("building_hub")
+    if "%" in api_key:  # 포털의 Encoding 키를 넣은 경우. 그대로 쓰면 두 번 인코딩되어 '등록되지 않은 키'가 된다
+        api_key = urllib.parse.unquote(api_key)
+    records: list[dict[str, Any]] = []
+    for page in range(1, MAX_PAGES + 1):
+        query = urllib.parse.urlencode(
+            {"serviceKey": api_key, "sigunguCd": key[0], "bjdongCd": key[1], "numOfRows": PAGE_SIZE, "pageNo": page, "_type": "json"}
+        )
+        body = _ask(f"{API_URL}?{query}")
+        items = (body.get("items") or {}) if isinstance(body.get("items"), dict) else {}
+        rows = items.get("item") or []
+        rows = [rows] if isinstance(rows, dict) else rows
+        records += [simplify(r) for r in rows]
+        if not rows or len(records) >= int(body.get("totalCount") or 0):
+            return records, True
+    return records, False
+
+
+def index_dong(records: list[dict[str, Any]], complete: bool) -> dict[str, Any]:
     by_lot: dict[str, list[dict[str, Any]]] = {}
     by_road: dict[str, list[dict[str, Any]]] = {}
-    for rec in records:
-        lot_key = f"{rec['sigunguCd']}{rec['bjdongCd']}{rec['platGbCd']}{rec['bun']}{rec['ji']}"
-        by_lot.setdefault(lot_key, []).append(rec)
-        if rec["road_tok"]:
-            by_road.setdefault(rec["road_tok"], []).append(rec)
-    return {"count": len(records), "by_lot": by_lot, "by_road": by_road}
+    for r in records:
+        by_lot.setdefault(r["lot"], []).append(r)
+        if r["road"]:
+            by_road.setdefault(r["road"], []).append(r)
+    return {"by_lot": by_lot, "by_road": by_road, "count": len(records), "complete": complete}
 
 
-def _fetch_dong_from_api(sigungu_cd: str, bjdong_cd: str, api_key: str) -> list[dict[str, Any]]:
-    all_items: list[dict[str, Any]] = []
-    max_pages = 25  # BldRgstHubService는 페이지당 최대 100건 반환 -> 최대 2,500건 수집
-    for page in range(1, max_pages + 1):
-        params = urllib.parse.urlencode({
-            "serviceKey": api_key,
-            "sigunguCd": sigungu_cd,
-            "bjdongCd": bjdong_cd,
-            "numOfRows": "100",
-            "pageNo": str(page),
-            "_type": "json",
-        })
-        url = f"{BLDG_HUB_URL}?{params}"
-        req = urllib.request.Request(url, headers=HTTP_HEADERS)
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
-        header = payload.get("response", {}).get("header", {})
-        if str(header.get("resultCode")) not in ("00", "0"):
-            raise RuntimeError("건축HUB 조회 오류")
-        body = payload.get("response", {}).get("body", {})
-        total_count = int(body.get("totalCount") or 0)
-        items_obj = body.get("items") or {}
-        if isinstance(items_obj, str) or not items_obj:
-            break
-        raw_items = items_obj.get("item") or []
-        if isinstance(raw_items, dict):
-            raw_items = [raw_items]
-        if not raw_items:
-            break
-        for it in raw_items:
-            all_items.append(_simplify_item(it))
-        if len(all_items) >= total_count:
-            break
-    if len(all_items) < total_count:
-        raise RuntimeError("건축HUB 조회 미완료")
-    return all_items
-
-
-def get_dong_index(sigungu_cd: str, bjdong_cd: str, api_key: str) -> dict[str, Any] | None:
-    """법정동(sigunguCd, bjdongCd)의 건축HUB 표제부 인덱스를 메모리/디스크 캐시 또는 API에서 반환한다."""
-    key = (sigungu_cd, bjdong_cd)
-    with _MEM_LOCK:
-        if key in _DONG_MEM_CACHE:
-            _DONG_MEM_CACHE.move_to_end(key)
-            return _DONG_MEM_CACHE[key]
-        dong_lock = _DONG_FETCH_LOCKS.setdefault(key, threading.Lock())
-
-    with dong_lock:
-        with _MEM_LOCK:
-            if key in _DONG_MEM_CACHE:
-                _DONG_MEM_CACHE.move_to_end(key)
-                return _DONG_MEM_CACHE[key]
-
-        cache_file = _get_cache_dir() / f"{sigungu_cd}_{bjdong_cd}.json.gz"
-        records: list[dict[str, Any]] | None = None
-        if cache_file.is_file() and time.time() - cache_file.stat().st_mtime < 86400:
+def get_dong(key: DongKey, api_key: str) -> dict[str, Any]:
+    with _LOCK:
+        if key in _MEMORY:
+            _MEMORY.move_to_end(key)
+            return _MEMORY[key]
+        lock = _FETCH_LOCKS.setdefault(key, threading.Lock())
+    with lock:
+        with _LOCK:
+            if key in _MEMORY:
+                return _MEMORY[key]
+        path = _cache_dir() / f"{key[0]}_{key[1]}_{CACHE_VERSION}.json.gz"
+        saved = None
+        if path.is_file() and time.time() - path.stat().st_mtime < CACHE_SECONDS:
             try:
-                with gzip.open(cache_file, "rt", encoding="utf-8") as f:
-                    records = json.load(f)
-            except Exception:
-                records = None
-
-        if records is None:
-            if not api_key:
-                return None
-            try:
-                records = _fetch_dong_from_api(sigungu_cd, bjdong_cd, api_key)
-                if records:
-                    try:
-                        with gzip.open(cache_file, "wt", encoding="utf-8") as f:
-                            json.dump(records, f, ensure_ascii=False, separators=(",", ":"))
-                    except OSError:
-                        pass
-            except Exception:
-                return None
-
-        lookup = _build_dong_lookup(records)
-        with _MEM_LOCK:
-            _DONG_MEM_CACHE[key] = lookup
-            if len(_DONG_MEM_CACHE) > MAX_MEM_DONGS:
-                _DONG_MEM_CACHE.popitem(last=False)
-        return lookup
+                with gzip.open(path, "rt", encoding="utf-8") as f:
+                    saved = json.load(f)
+            except (OSError, ValueError, EOFError):
+                saved = None
+        if saved is None:
+            records, complete = fetch_dong(key, api_key)
+            saved = {"records": records, "complete": complete}
+            if records:
+                with gzip.open(path, "wt", encoding="utf-8") as f:
+                    json.dump(saved, f, ensure_ascii=False, separators=(",", ":"))
+        found = index_dong(saved["records"], saved["complete"])
+        with _LOCK:
+            _MEMORY[key] = found
+            while len(_MEMORY) > MAX_MEMORY:
+                _MEMORY.popitem(last=False)
+        return found
 
 
-def prefetch_dongs_for_spbd(spbd_raw: list[dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]:
-    """SPBD 피처 목록의 `bd_mgt_sn`에서 법정동 코드들을 추출해 병렬로 일괄 로드한다."""
-    api_key = load_bldg_hub_key()
+def dong_key(building_id: str) -> DongKey | None:
+    if len(building_id) >= 19 and building_id[:19].isdigit():
+        return OLD_SIGUNGU.get(building_id[:5], building_id[:5]), building_id[5:10]
+    return None
+
+
+def load_dongs(building_ids: list[str]) -> tuple[dict[DongKey, dict[str, Any]], dict[str, Any]]:
+    """화면에 나온 건물들의 법정동을 모두 받아 온다. (동별 색인, 상태). 상태는 화면에 그대로 알린다."""
+    api_key = config.api_key("building_hub")
     if not api_key:
-        return {}
-
-    dong_keys: set[tuple[str, str]] = set()
-    for feat in spbd_raw:
-        props = feat.get("properties") or {}
-        sn = str(props.get("bd_mgt_sn") or props.get("BD_MGT_SN") or "").strip()
-        if len(sn) >= 19 and sn[:10].isdigit():
-            sgg = OLD_SIGUNGU_REMAP.get(sn[:5], sn[:5])
-            dong_keys.add((sgg, sn[5:10]))
-
-    if not dong_keys:
-        return {}
-
-    result: dict[tuple[str, str], dict[str, Any]] = {}
-    with ThreadPoolExecutor(max_workers=min(6, len(dong_keys))) as pool:
-        futs = {dk: pool.submit(get_dong_index, dk[0], dk[1], api_key) for dk in dong_keys}
-        for dk, fut in futs.items():
-            try:
-                idx = fut.result()
-                if idx is not None:
-                    result[dk] = idx
-            except Exception:
-                continue
-    return result
+        return {}, {"state": "no_key", "message": "건축HUB 키(BLDG_HUB_API_KEY)가 없어 지붕·세부 용도를 확인하지 못했습니다."}
+    keys = sorted({k for k in map(dong_key, building_ids) if k})
+    dongs: dict[DongKey, dict[str, Any]] = {}
+    errors: list[str] = []
+    if keys:
+        with ThreadPoolExecutor(max_workers=min(6, len(keys))) as pool:
+            for key, fut in {k: pool.submit(get_dong, k, api_key) for k in keys}.items():
+                try:
+                    dongs[key] = fut.result()
+                except Exception as exc:  # 한 동이 실패해도 나머지는 쓴다
+                    errors.append(config.mask_keys(str(exc)))
+    if errors:
+        return dongs, {"state": "error", "message": f"건축HUB 조회 실패 {len(errors)}/{len(keys)}개 동: {errors[0]}"}
+    partial = sum(not d["complete"] for d in dongs.values())
+    if partial:
+        return dongs, {"state": "partial", "message": f"건물이 많은 {partial}개 동은 대장을 {PAGE_SIZE * MAX_PAGES:,}건까지만 확인했습니다."}
+    return dongs, {"state": "ok", "message": ""}
 
 
-def match_building_hub_record(
-    dong_indexes: dict[tuple[str, str], dict[str, Any]],
-    bd_mgt_sn: str,
-    rd_nm: str,
-    buld_no: str,
-    bld_nm: str,
-    dong_nm: str,
+def consensus(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """후보 대장들이 모두 같은 값을 적은 항목만 남긴다."""
+    out: dict[str, Any] = {}
+    for field in FIELDS:
+        values = {r[field] for r in records}
+        out[field] = values.pop() if len(values) == 1 else None
+    return out
+
+
+def match_record(
+    dongs: dict[DongKey, dict[str, Any]], building_id: str, road: str, number: str, name: str, dong_name: str
 ) -> dict[str, Any] | None:
-    """단일 건물에 대응하는 건축HUB 표제부 실측 레코드를 탐색한다."""
-    if not dong_indexes:
+    key = dong_key(building_id)
+    found = dongs.get(key) if key else None
+    if not found or key is None:
         return None
+    # 건물관리번호·PNU의 11번째 자리: 1 = 대지, 2 = 산  /  건축HUB: 0 = 대지, 1 = 산
+    land = {"1": "0", "2": "1"}.get(building_id[10])
+    token = f"{road} {number}" if road and number else ""
+    candidates = found["by_lot"].get(f"{key[0]}{key[1]}{land}{building_id[11:19]}", []) if land else []
+    if not candidates and token:
+        candidates = found["by_road"].get(token, [])
+    if len(candidates) <= 1:
+        return candidates[0] if candidates else None
 
-    cands: list[dict[str, Any]] = []
-    road_tok = _norm_text(f"{rd_nm} {buld_no}") if rd_nm and buld_no else ""
-    q_full = _norm_text(f"{bld_nm} {dong_nm}")
-    q_dong = _norm_text(dong_nm)
-    q_bld = _norm_text(bld_nm)
-
-    if len(bd_mgt_sn) >= 19 and bd_mgt_sn[:19].isdigit():
-        sgg = OLD_SIGUNGU_REMAP.get(bd_mgt_sn[:5], bd_mgt_sn[:5])
-        bjd = bd_mgt_sn[5:10]
-        idx = dong_indexes.get((sgg, bjd))
-        if idx:
-            daeji_cd = bd_mgt_sn[10]
-            plat_gb = "0" if daeji_cd == "1" else ("1" if daeji_cd == "2" else "0")
-            lot_key = f"{sgg}{bjd}{plat_gb}{bd_mgt_sn[11:19]}"
-            cands = idx["by_lot"].get(lot_key) or []
-            if not cands and road_tok:
-                cands = idx["by_road"].get(road_tok) or []
-    elif q_full or q_bld:
-        # BLDGINFO 단독 보완 건물(bd_mgt_sn 미보유)은 로드된 법정동 인덱스에서 건물명+동명으로 매칭
-        for idx in dong_indexes.values():
-            for lot_list in idx["by_lot"].values():
-                for rec in lot_list:
-                    c_full = _norm_text(f"{rec['bld_nm']} {rec['dong_nm']}")
-                    if q_full and c_full == q_full:
-                        cands.append(rec)
-                    elif q_bld and q_dong and _norm_text(rec["bld_nm"]) == q_bld and _norm_text(rec["dong_nm"]) == q_dong:
-                        cands.append(rec)
-
-    if not cands:
-        return None
-    if len(cands) == 1:
-        return cands[0]
-
-    # 동일 필지 내 다수 건물(예: 경복궁, 아파트 단지)일 때 건물명·동명·도로명번호로 정밀 매칭
-    q_full = _norm_text(f"{bld_nm} {dong_nm}")
-    q_dong = _norm_text(dong_nm)
-    q_bld = _norm_text(bld_nm)
-
-    def _score_cand(c: dict[str, Any]) -> tuple[int, int, int, float]:
-        c_full = _norm_text(f"{c['bld_nm']} {c['dong_nm']}")
-        c_dong = _norm_text(c["dong_nm"])
-        c_bld = _norm_text(c["bld_nm"])
-        name_hit = 0
-        if q_full and c_full == q_full:
-            name_hit = 4
-        elif q_dong and (c_dong == q_dong or q_dong in c_full or (c_bld and q_dong in c_bld)):
-            name_hit = 3
-        elif q_bld and c_bld and (c_bld == q_bld or q_bld in c_full):
-            name_hit = 2
-        road_hit = 1 if (road_tok and c["road_tok"] == road_tok) else 0
-        has_roof = 1 if c["roof"] else 0
-        return (name_hit, road_hit, has_roof, c["tot_area"])
-
-    ordered = sorted(cands, key=_score_cand, reverse=True)
-    # Area and data completeness cannot identify a building on a shared parcel.
-    first, second = (_score_cand(r)[:2] for r in ordered[:2])
-    return ordered[0] if any(first) and first != second else None
+    # 한 필지에 여러 동: 이름과 동 이름이 정확히 같은 것 → 도로명 건물번호가 같은 것 순으로 좁힌다.
+    q_name, q_dong = norm(name), norm(dong_name)
+    exact = [c for c in candidates if q_dong and norm(c["dong"]) == q_dong and (not q_name or norm(c["name"]) == q_name)]
+    if not exact and q_name and not q_dong:
+        exact = [c for c in candidates if norm(c["name"]) == q_name and not norm(c["dong"])]
+    if not exact and token:
+        exact = [c for c in candidates if c["road"] == token]
+    return consensus(exact or candidates)

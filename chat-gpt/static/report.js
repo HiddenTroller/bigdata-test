@@ -1,87 +1,163 @@
+/* 분석 보고서. 모든 숫자는 data/의 결과 파일에서 읽는다. */
 "use strict";
-const $ = id=>document.getElementById(id);
-const fmt = v=>v.toLocaleString("ko-KR");
-const pct = (v,d=2)=>(100*v).toFixed(d)+"%";
-function table(id, labels, rows) {
-  const t=document.createElement("table");
-  const head=t.createTHead().insertRow();
-  for(const label of labels) {
-    const th=document.createElement("th");
-    th.textContent=label;head.append(th);
-  }
-  const body=t.createTBody();
-  for (const values of rows) {
-    const tr=body.insertRow();
-    for (const value of values) tr.insertCell().textContent=value;
-  }
-  $(id).replaceChildren(t);
-}
-function cards(id, pairs) {
-  $(id).innerHTML=pairs.map(([num,label])=>`<div><b>${num}</b>${label}</div>`).join("");
-}
-async function init() {
-  const [rules,candidates,v,b,m]=await Promise.all(
-    ["jochiwon_pcy_bonferroni_rules","candidates","validation_report","lsh_benchmark","mining"].map(async name=>{
-      const res=await fetch(`data/${name}.json`);
-      if(!res.ok) throw Error(name);
-      return res.json();
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const fmt = v => Number(v).toLocaleString("ko-KR");
+  const pct = (v, d = 1) => (100 * v).toFixed(d) + "%";
+  const NAMES = {prop: "재산피해", cas: "인명피해", burn: "확산"}, TARGETS = ["prop", "cas", "burn"];
+  const COLOR = {prop: "var(--prop)", cas: "var(--cas)", burn: "var(--burn)"};
+  const html = (id, value) => {$(id).innerHTML = value;};
+  const table = (id, head, rows, {now = [], text = false} = {}) => html(id, `<table${text ? ' class="text"' : ""}><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r, i) => `<tr${now.includes(i) ? ' class="now"' : ""}>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+  const sec = s => `${s.mean.toFixed(2)} ± ${s.sd.toFixed(2)}초`;
+  const kb = b => b >= 1e6 ? (b / 1e6).toFixed(2) + "MB" : (b / 1e3).toFixed(1) + "KB";
+  const won = v => fmt(Math.floor(v / 10)) + "만 원";
+
+  async function start() {
+    const files = ["pcy_rules", "validation_report", "mining", "submission_check", "comparison", "sensitivity", "lsh_benchmark", "lsh_check", "small_fires", "audit", "score_model"];
+    const [rules, v, m, sub, cmp, sens, lsh, check, small, audit, model] = await Promise.all(files.map(async f => {
+      const r = await fetch(`data/${f}.json`);
+      if (!r.ok) throw Error(`data/${f}.json을 읽지 못했습니다. python reproduce.py로 다시 만드세요.`);
+      return r.json();
     }));
-  const meta=rules.metadata;
-  if(meta.n_building!==b.n || meta.n_building!==m.map.n || candidates.length!==meta.m_candidates ||
-    v.n_train+v.n_test!==b.n) throw Error("표본 불일치");
-  cards("cards",[[fmt(meta.n_total_fires),"전국 전체 화재"],[fmt(b.n),"수정 지도 분석 사건"],[meta.rule_count,"한 유형 이상 통과한 쌍"]]);
-  const pairs=[["제출 표본",m.submission],["수정 표본",m.map]];
-  table("steel",["철골조·심야","조건부 대형 피해율","평균 대형 피해율","Lift"],
-    pairs.map(([name,row])=>{
-      const s=row.steel_night;
-      return [name,`${fmt(s.hits)} / ${fmt(s.pair)} (${pct(s.hits/s.pair)})`,`${fmt(s.heavy)} / ${fmt(row.n)} (${pct(s.heavy/row.n)})`,(s.hits/s.pair/(s.heavy/row.n)).toFixed(2)+"배"];
-    }));
-  table("mining",["표본","사건","이론 후보","출현 후보","PCY 후보","빈발쌍","이론 대비 감소"],
-    [["전체 화재",m.all],...pairs].map(([name,k])=>[name,fmt(k.n),fmt(k.apriori.candidates),fmt(k.observed),
-      fmt(k.pcy.candidates),fmt(k.frequent),pct(1-k.pcy.candidates/k.apriori.candidates)]));
-  const cost=x=>`${x.seconds.toFixed(2)}초, ${(x.peak_bytes/1024).toFixed(1)} KiB`;
-  $("cost").textContent=`수정 표본의 실행 시간과 피크 메모리는 Apriori ${cost(m.map.apriori)}, PCY ${cost(m.map.pcy)}였다. 이 환경의 단일 실행에서 후보 감소가 실행 속도 향상으로 이어지지 않았다. 동일 입력을 준비한 뒤 tracemalloc으로 채굴 구간만 쟀다.`;
-  const a=v.targets.property,c=v.targets.casualty;
-  $("split").textContent=`건축물 화재 ${fmt(v.n_train)}건으로 학습했다. 학습 기간 전체 화재 재산피해액의 95백분위수 ${fmt(v.p95_property_damage_thousand_krw_train)}천원을 기준으로 정했다. 시험 ${fmt(v.n_test)}건 중 대형 재산피해는 ${fmt(a.n_test_positive)}건, 인명피해는 ${fmt(c.n_test_positive)}건이다. 아래 표에서는 개별 방법을 비교했다.`;
-  const scores=(t,id)=>{
-    const r=t.methods[id];
-    return [`${r.auc.toFixed(3)} (${r.auc_ci95.map(x=>x.toFixed(3)).join("–")})`,pct(r.top10_hit_rate,1)];
-  };
-  table("metrics",["점수","재산 AUC","상위 10%","인명 AUC","상위 10%"],
-    [["pcy_target_only","유형별 PCY"],["pcy_plus_weather","PCY + 기상 가점"],["mix_current","PCY·구조 60/40"],
-      ["mix_tuned","PCY·구조 90/10"],["baseline_struct","구조"],["baseline_night","심야"],
-      ["baseline_single_item","단일 품목"],["tree","CART 깊이 4 / 6"]].map(([id,label])=>[label,...scores(a,id),...scores(c,id)]));
-  const d=v.top10_prop_minus_single;
-  $("diff").textContent=`재산 PCY의 상위 10% 피해율은 단일 품목보다 ${pct(d.difference)}p 높았다. 같은 사건을 짝지어 ${d.repeats}회 재표집한 95% 구간은 ${d.ci95.map(x=>pct(x)+"p").join(" ~ ")}다. 지역·시간 군집은 고려하지 않았다. 이 표본에서는 재산 CART가 두 지표 모두 더 높았다. 90/10은 2023년 재산 AUC로 고른 구조 혼합 실험이다.`;
-  $("protocol").textContent=`학습 후보 ${v.candidate_count}쌍에 두 유형을 따로 검정했다. 통과한 ${v.rule_count_train}쌍을 고정하고 시험 기간에 같은 유형의 Lift가 1.15 이상이면 유지로 셌다. 시험 미출현은 유지 건수에 넣지 않았다.`;
-  const rate=r=>`${r.maintained} / ${r.total}`;
-  table("hold",["시험 기간","재산피해","인명피해"],Object.entries(v.retention).map(([y,r])=>[y==="combined"?"두 해 합산":y,rate(r.prop),rate(r.cas)]));
-  cards("lsh",[[pct(b.recall,1),"전수 결과 대비 Recall@3"],[b.reduction+"%","평균 후보 감소율"],[b.median_ms+" ms","질의 중앙값"]]);
-  $("speed").textContent=`고정 질의 ${b.queries.length}개 중 ${b.fallbacks}개에서 전수 보충을 포함했다. 색인 ${b.build_sec}초, 첫 질의 ${b.first_query_ms}ms, 전수 대조 중앙값 ${b.exact_median_ms}ms였다. 질의마다 세 번 측정한 중앙값을 사용했다. 반환한 사례에서 MinHash와 실제 자카드 유사도의 평균 절대오차는 ${b.returned_mae}였다. 전수 대조는 동일 필터로 고유 패턴 ${fmt(b.patterns)}개를 모두 비교한다.`;
-  $("deploy").textContent=`전체 ${fmt(meta.n_building)}건에 대한 대형 재산피해 기준은 ${fmt(meta.p95_property_damage_thousand_krw)}천원이다. 후보 ${candidates.length}쌍에서 각 p < 0.05 / (2 × ${candidates.length}) ≈ ${meta.bonferroni_alpha.toExponential(3)}를 적용했다. 재산 ${rules.rules.filter(r=>r.pass_prop).length}쌍, 인명 ${rules.rules.filter(r=>r.pass_cas).length}쌍이 통과했다. 두 유형에 중복된 쌍이 있다.`;
-  let page=0, rows=[];
-  const limit=12, columns=["조건 쌍","피해 / 전체","Lift","비율 배수","단측 p","결과"];
-  function render() {
-    const key=$("target").value, filter=$("passed").value, tokens=$("query").value.trim().split(/\s+/);
-    rows=candidates.filter(r=> (filter==="all" || r["pass_"+key]===(filter==="yes")) &&
-      tokens.every(token=>r.items.join(" ").includes(token))).sort((x,y)=>y["lift_"+key]-x["lift_"+key])
-      .map(r=>[r.items.join(" + "),fmt(r["count_"+key])+" / "+fmt(r.total_fires),r["lift_"+key].toFixed(2),
-        r["ratio_"+key].toFixed(2),r["p_"+key]<1e-16?"<1e-16":r["p_"+key].toExponential(2),r["pass_"+key]?"통과":"미통과"]);
-    $("count").textContent=`${$("target").selectedOptions[0].text} · ${$("passed").selectedOptions[0].text} · ${rows.length}개 중 ${page+1} / ${Math.max(1,Math.ceil(rows.length/limit))}쪽`;
-    table("rules",columns,rows.slice(page*limit,page*limit+limit));
-    $("prev").disabled=!page;
-    $("next").disabled=(page+1)*limit>=rows.length;
+    const meta = rules.metadata, T = v.targets, all = m.basic.all, bld = m.basic.building;
+    if (meta.n_fires !== v.n_train + v.n_test || meta.n_fires !== bld.n || meta.n_fires !== model.metadata.n_fires) throw Error("결과 파일들이 서로 다른 자료로 만들어졌습니다. python reproduce.py로 다시 만드세요.");
+
+    // 요약
+    const kept = T.prop.retention.passed;
+    html("summary", [
+      `소방청 화재 ${fmt(meta.n_all_fires)}건 가운데 건축물 화재 ${fmt(meta.n_fires)}건을 썼다 (${meta.years.join("–")}년).`,
+      `PCY는 후보 쌍을 ${fmt(all.possible_pairs)}개에서 ${fmt(all.pcy_candidates)}개로 ${pct(all.reduction)} 줄였고 결과는 A-Priori와 같았다. 시간은 오히려 더 걸렸다 (${all.seconds.apriori.mean.toFixed(1)}초 대 ${all.seconds.pcy.mean.toFixed(1)}초).`,
+      `${fmt(meta.n_tests)}번의 검정에 본페로니 보정을 해 ${TARGETS.map(t => `${NAMES[t]} ${meta.tally[t].passed}개`).join(", ")}의 규칙을 남겼다. 2020–2023년에 통과한 재산피해 규칙 ${kept.n}개는 2024–2025년에도 ${kept.lift_above_1 === kept.n ? "모두" : kept.lift_above_1 + "개가"} 평균보다 위험했다.`,
+      `지도 점수의 재산피해 AUC는 ${T.prop.methods.map.auc.toFixed(3)}으로 조건 하나(${T.prop.methods.single.auc.toFixed(3)}), 결정 트리(${T.prop.methods.tree.auc.toFixed(3)}), 예전 배점(${T.prop.methods.team.auc.toFixed(3)})보다 높다. 인명피해는 ${T.cas.methods.map.auc.toFixed(3)}으로 어느 방법도 잘 맞히지 못한다.`,
+      `점수는 불이 났을 때 피해가 커질 가능성의 순위다. 불이 날 확률이나 공식 안전등급이 아니다.`
+    ].map(s => `<li>${s}</li>`).join(""));
+
+    // 1
+    html("data", `화재유형이 ‘건축,구조물’인 화재만 분석했다. 전체 ${fmt(meta.n_all_fires)}건에는 차량·임야 화재도 들어 있다. 피해는 세 가지로 나눠 따로 다룬다.`);
+    table("targets", ["피해", "기준", "해당 화재", "비율"], TARGETS.map(t => [`<b>${NAMES[t]}</b>`, t === "cas" ? "사상자 1명 이상" : t === "prop" ? `재산피해 ${won(meta.limits.prop)} 이상 (상위 5%)` : `소실면적 ${fmt(meta.limits.burn)}㎡ 이상 (상위 5%)`, fmt(meta.positives[t]) + "건", pct(meta.base_rates[t], 2)]));
+    const major = T.prop.official_major;
+    html("official", `소방청의 ‘대형화재’는 사망 5명, 사상자 10명, 재산피해 50억 원 가운데 하나를 넘은 화재로 이보다 훨씬 드물다. 시험 기간에 ${major.n}건이 있었고, 그중 ${major.by_grade.A}건이 재산피해 A등급이었다.`);
+
+    // 2
+    table("mining", ["자료", "가능한 쌍", "PCY 후보", "빈발 쌍", "시간 A-Priori", "시간 PCY", "2회차 메모리"],
+      [all, bld].map(r => [`${r.label}<br><small>${fmt(r.n)}건, 최소 지지도 1%</small>`, fmt(r.possible_pairs), `${fmt(r.pcy_candidates)} <small>(−${pct(r.reduction)})</small>`, fmt(r.frequent_pairs), sec(r.seconds.apriori), sec(r.seconds.pcy), `${kb(r.apriori_bytes)} / ${kb(r.pcy_bytes)}`]));
+    html("mining-note", `시간은 순서를 번갈아 5번씩 잰 평균과 표준편차다. 같은 장바구니를 묶어 세도록 고쳐 건축물 화재에서 A-Priori는 ${m.before.seconds.apriori.mean.toFixed(1)}초에서 ${bld.seconds.apriori.mean.toFixed(2)}초로, PCY는 ${m.before.seconds.pcy.mean.toFixed(1)}초에서 ${bld.seconds.pcy.mean.toFixed(2)}초로 줄었다. 고치기 전 문서의 시간은 메모리 추적기를 켜고 재서 실제보다 훨씬 길었다.`);
+    table("detail", ["항목", "최소 지지도", "가능한 쌍", "PCY 후보", "메모리 A-Priori", "메모리 PCY", "시간 A-Priori", "시간 PCY"],
+      m.details.map(r => [`${r.label}<br><small>${fmt(r.items)}종</small>`, pct(r.support), fmt(r.possible_pairs), fmt(r.pcy_candidates), kb(r.apriori_bytes), kb(r.pcy_bytes), sec(r.seconds.apriori), sec(r.seconds.pcy)]));
+
+    // 3
+    html("testing", `건축물 화재에서 1% 이상 나온 쌍 ${fmt(meta.n_pairs)}개를 피해 세 가지로 검정하면 ${fmt(meta.n_tests)}번이다. 이렇게 많이 검정하면 우연히 유의해 보이는 쌍이 나오므로 유의수준을 0.05 ÷ ${fmt(meta.n_tests)} = ${meta.alpha_adjusted.toExponential(2)}로 낮췄다. 어떤 쌍을 검정할지는 피해를 보지 않고 정했다.`);
+    table("rules-future", ["2020–2023년 검정", "쌍", "2024–2025년에도 평균 이상", "다시 유의", "평균 향상도"],
+      TARGETS.flatMap(t => [["passed", "통과"], ["rejected", "기각"]].map(([k, label]) => {const r = T[t].retention[k]; return [`${NAMES[t]} ${label}`, r.n, `${r.lift_above_1} (${pct(r.lift_above_1 / r.n, 0)})`, r.significant_again, `${r.mean_lift_train.toFixed(2)} → ${r.mean_lift_test.toFixed(2)}`];})));
+    table("reproduce", ["실험 조건", "후보 쌍", "통과", "유지 (향상도 1.15 이상)", "다시 유의", "기각한 쌍의 유지"],
+      Object.values(sub.steps).map(s => [s.label, s.pairs, s.passed, `${s.passed_kept}/${s.passed}`, s.passed_significant_again, `${s.rejected_kept}/${s.rejected}`]), {now: [0]});
+
+    // 4
+    html("split", `2020–2023년 화재 ${fmt(v.n_train)}건으로 피해 기준, 규칙, 가중치를 모두 정하고 2024–2025년 화재 ${fmt(v.n_test)}건에 매겼다. 규제 세기 같은 설정은 2020–2023년 안에서 한 해씩 빼 가며 골랐고 시험 기간은 보지 않았다.`);
+    const top = Math.max(...TARGETS.flatMap(t => T[t].grades.map(x => x.rate)));  // 세 피해를 같은 눈금으로 그린다
+    html("grades", TARGETS.map(t => {
+      const g = T[t].grades, base = T[t].base_rate_test;
+      return `<div><h4>${NAMES[t]}</h4><div class="average" style="--at:${base / top}">${g.map(x => `<div class="hbar" title="${x.grade}등급 ${fmt(x.n)}건 가운데 ${fmt(x.hits)}건, 95% 구간 ${pct(x.ci95[0])}–${pct(x.ci95[1])}"><span>${x.grade}</span><i style="width:${100 * x.rate / top}%;background:${COLOR[t]}"></i><b>${pct(x.rate)}</b></div>`).join("")}</div><p class="soft">점선 평균 ${pct(base)}, A는 E의 ${(g[0].rate / g[4].rate).toFixed(1)}배</p></div>`;
+    }).join(""));
+    const order = ["map", "items_only", "tree", "best_rule", "single", "team", "official"];
+    table("methods", ["방법", ...TARGETS.flatMap(t => [`${NAMES[t]}<br>AUC`, "상위 10%"]), "재산 Brier"],
+      order.map(k => [esc(T.prop.methods[k].label.replace(/ \(깊이.*\)/, "")), ...TARGETS.flatMap(t => [T[t].methods[k].auc.toFixed(3), pct(T[t].methods[k].top10_rate)]), T.prop.methods[k].brier.toFixed(4)]), {now: [0]});
+    html("calibration", TARGETS.map(t => {
+      const c = T[t].methods.map.curve, top = Math.max(...c.flatMap(p => [p.predicted, p.observed])) * 1.08, W = 250, H = 170, L = 38, B = 28;
+      const x = p => L + (W - L - 8) * p / top, y = p => H - B - (H - B - 8) * p / top, ticks = [0, .5, 1].map(k => k * top);
+      return `<div><h4>${NAMES[t]}</h4><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${NAMES[t]} 예측 비율과 실제 비율">
+        ${ticks.map(k => `<line x1="${L}" x2="${W - 8}" y1="${y(k)}" y2="${y(k)}" stroke="#e2e8f0"/><text x="${L - 5}" y="${y(k) + 4}" text-anchor="end">${pct(k, 0)}</text><text x="${k === top ? W - 2 : x(k)}" y="${H - B + 15}" text-anchor="${k === top ? "end" : "middle"}">${pct(k, 0)}</text>`).join("")}
+        <line x1="${x(0)}" y1="${y(0)}" x2="${x(top)}" y2="${y(top)}" stroke="#94a3b8" stroke-dasharray="5 4"/>
+        <polyline fill="none" stroke="${COLOR[t]}" stroke-width="2" points="${c.map(p => `${x(p.predicted)},${y(p.observed)}`).join(" ")}"/>
+        ${c.map(p => `<circle cx="${x(p.predicted)}" cy="${y(p.observed)}" r="4" fill="${COLOR[t]}" stroke="#fff" stroke-width="1.5"><title>예측 ${pct(p.predicted)}, 실제 ${pct(p.observed)} (${fmt(p.n)}건)</title></circle>`).join("")}
+        <text x="${W - 8}" y="${H - 1}" text-anchor="end">예측 비율</text></svg></div>`;
+    }).join(""));
+    const limits = audit.by_year.map(r => r.own_limit_prop);
+    html("calibration-note", `예측이 낮은 화재부터 10묶음으로 나눠 묶음마다 예측(가로)과 실제(세로)를 찍었다. 점선에 가까울수록 잘 맞는다. 재산피해는 전체적으로 조금 낮게 예측한다. 상위 5%의 기준이 해마다 올라(2020년 ${won(limits[0])}, 2025년 ${won(limits.at(-1))}) 같은 기준을 넘는 화재가 늘었기 때문이다.`);
+    const Q = cmp.questions, VERSION = {main: "제출본", chatgpt: "1차 수정본", now: "지금"}, keys = Object.keys(VERSION).filter(k => Q.prop_now.rows[k]);
+    table("versions", ["판", `재산피해 AUC<br><small>${won(Q.prop_now.label.match(/[\d,]+/)[0].replaceAll(",", ""))} 기준</small>`, "상위 10%", `재산피해 AUC<br><small>${won(Q.prop_old.label.match(/[\d,]+/)[0].replaceAll(",", ""))} 기준</small>`, "상위 10%", "인명피해 AUC", "상위 10%"],
+      keys.map(k => [VERSION[k], ...["prop_now", "prop_old", "cas"].flatMap(q => [Q[q].rows[k].auc.toFixed(3), pct(Q[q].rows[k].top10_rate)])]), {now: [keys.length - 1]});
+
+    // 5
+    table("three-ways", ["평가", "재산피해 AUC", "인명피해 AUC", "확산 AUC", "지도 점수와의 순위 상관"],
+      [["map", "PCY 기반 점수 (지도)"], ["team", "연구팀 배점 (PCY 60 + 구조 10)"], ["official", "공식 기준 해당 개수 (0~4)"]].map(([k, label]) => [label, ...TARGETS.map(t => T[t].methods[k].auc.toFixed(3)), k === "map" ? "" : T.prop.spearman[k].toFixed(2)]), {now: [0]});
+    // 공식 기준 개수 × 지도 등급. 칸의 진하기는 실제로 재산피해가 컸던 비율
+    const cross = T.prop.by_official_count, rates = cross.flatMap(r => Object.values(r.cells).filter(c => c.n >= 30).map(c => c.hits / c.n)), darkest = Math.max(...rates);
+    table("cross", ["공식 기준에<br>해당하는 개수", ...["A", "B", "C", "D", "E"].map(g => `지도 ${g}등급`)], cross.map(r => [`${r.count}개 <small>(${fmt(r.n)}건)</small>`, ...Object.values(r.cells).map(c => {
+      if (c.n < 30) return `<small>${c.n ? `${c.n}건` : "없음"}</small>`;
+      const rate = c.hits / c.n, share = rate / darkest;
+      return `<span class="heat" style="--p:${Math.round(100 * share)}%;color:${share > .5 ? "#fff" : "inherit"}">${pct(rate)}<br><small>${fmt(c.n)}건</small></span>`;
+    })]));
+    const s30 = sens.targets.prop.unverified_30;
+    html("three-note", `재산피해 비율은 공식 기준에 해당하는 개수가 ${cross.filter(r => r.n >= 300).map(r => `${r.count}개면 ${pct(Object.values(r.cells).reduce((a, c) => a + c.hits, 0) / r.n)}`).join(", ")}다. 개수가 많다고 피해가 더 크지 않았다. 공식 기준은 관리할 대상을 정하는 것이지 피해를 예측하려는 것이 아니다. 규모가 큰 건물은 소방시설을 갖춘 경우가 많겠지만, 화재 기록에 그 칸이 없어 확인하지 못했다. 예전 배점의 나머지 30점(노후도·밀집도·업소)은 화재 기록에 값이 없어 검증할 수 없었다. 그 30점만으로 화재의 ${pct(s30.changes_grade, 0)}에서 등급이 바뀔 수 있고 ${pct(s30.two_or_more, 0)}는 두 등급 이상 바뀔 수 있어 점수에서 뺐다.`);
+    const sp = sens.targets.prop, sc = sens.targets.cas, sb = sens.targets.burn, spread = o => {const x = Object.values(o); return `${Math.min(...x).toFixed(3)}–${Math.max(...x).toFixed(3)}`;};
+    table("sensitivity", ["바꿔 본 설정 (2020–2023년 교차검증 AUC)", "재산피해", "인명피해", "확산"], [
+      ["<b>지금 방식</b>", ...[sp, sc, sb].map(x => `<b>${x.now.toFixed(3)}</b>`)],
+      ["최소 지지도 0.5–5%", ...[sp, sc, sb].map(x => spread(x.support))],
+      ["유의수준 0.01–0.1, 보정 안 함, 검정 안 함", ...[sp, sc, sb].map(x => spread(x.alpha))],
+      ["예전 배점의 PCY 비중 0–100%", ...[sp, sc, sb].map(x => spread(x.weight))],
+      ["예전 배점의 로그 계수 10–40", ...[sp, sc, sb].map(x => spread(x.coef))],
+      ["시도를 조건으로 더함", ...[sp, sc, sb].map(x => x.with_sido.toFixed(3))]
+    ]);
+    const rec = Object.values(audit.recording_by_sido), zero = rec.map(r => r.zero_burnt_area), price = rec.map(r => r.damage_per_m2_thousand_krw);
+    html("sensitivity-note", `예전 배점은 시험해 본 모든 값에서 지금 방식에 못 미쳤다. 본페로니 검정은 예측 성능을 높이지 않았다. 검정을 하지 않고 모든 쌍을 넣어도 AUC는 거의 같다. 검정의 쓸모는 설명으로 보여 줄 규칙을 믿을 만한 것만 남기는 데 있다. 시도를 넣으면 성능이 오르지만 넣지 않았다. 소실면적을 0으로 적은 비율이 시도마다 ${pct(Math.min(...zero), 0)}에서 ${pct(Math.max(...zero), 0)}까지, ㎡당 피해액의 중앙값이 ${Math.min(...price).toFixed(0)}천 원에서 ${Math.max(...price).toFixed(0)}천 원까지 달라, 건물의 위험이 아니라 지역의 기록 방식을 배울 수 있기 때문이다.`);
+    html("unknown", `건축물대장에는 빈칸이 있다. 기록에서 용도가 ‘기타’인 화재는 작은 부속건물이 많아 재산피해 비율이 ${pct(audit.missing["용도"].prop)}뿐이다. 용도를 모르는 건물을 이렇게 다루면 점수가 근거 없이 낮아진다. 그래서 나머지 조건이 같은 과거 화재에서 그 속성이 무엇이었는지의 비율대로 평균한다. 시험 기간 화재의 속성을 일부러 가리고 두 방법을 견줬다.`);
+    table("hidden", ["가린 속성 (재산피해)", "없는 것으로 둠 AUC", "예측 평균", "비율로 평균 AUC", "예측 평균", "실제 비율"],
+      Object.entries(T.prop.hidden).map(([k, r]) => [k, r.empty.auc.toFixed(3), pct(r.empty.mean_predicted), `<b>${r.average.auc.toFixed(3)}</b>`, `<b>${pct(r.average.mean_predicted)}</b>`, pct(r.average.observed)]));
+
+    // 6
+    const ch = lsh.chosen, st = check.previous_queries.by_use["역사·터미널"], nw = check.new_queries.overall, pv = check.previous_queries.overall;
+    html("lsh", `화재 ${fmt(lsh.n_fires)}건은 조건이 같은 것끼리 묶으면 ${fmt(lsh.distinct_sets)}개의 집합이 된다. 집합을 MinHash 서명으로 줄이고 밴드로 나눠 한 밴드라도 같으면 후보로 삼는다. 건물에서 확인하지 못한 조건은 유사도를 잴 때 뺀다. 질의 ${fmt(lsh.n_queries)}개로 밴드 구성을 견줘, 후보가 25% 이하이면서 재현율이 가장 높은 ${ch.bands}밴드 × ${ch.rows}행을 골랐다.`);
+    table("lsh-grid", ["밴드 × 행", "해시 수", "재현율", "같은 용도 안 후보 비율", "질의 시간 중앙값"],
+      [...lsh.grid.map(g => [`${g.bands} × ${g.rows}`, g.hashes, pct(g.recall), pct(g.candidate_share), g.median_ms.toFixed(2) + "ms"]), ["전수 비교", "", "100%", "100%", lsh.exact.median_ms.toFixed(2) + "ms"]], {now: [lsh.grid.findIndex(g => g.bands === ch.bands && g.rows === ch.rows)]});
+    html("lsh-check", `고치기 전의 20밴드 × 2행은 같은 용도 화재의 대부분을 후보로 뽑아 전수 비교보다 느렸다. 역사·터미널은 ‘운수시설’ 항목이 없어 LSH만으로 ${pct(st.before_lsh_only)}, 보충을 해도 ${pct(st.before_automatic, 0)}만 찾았다. 항목을 더하고, 기록이 적은 용도는 처음부터 모두 비교하게 해 ${pct(st.automatic, 0)}가 됐다. 밴드를 고를 때 쓰지 않은 새 질의 ${fmt(nw.n)}개에서는 LSH만으로 ${pct(nw.lsh_only)}, 자동 방식으로 ${pct(nw.automatic)}를 찾았다. 1차 수정본을 점검하던 질의 ${pv.n}개에서는 ${pct(pv.automatic)}다.`);
+
+    // 7
+    const g = small.groups, cause = small.causes["발화요인"], first = small.arrival[0], last = small.arrival.at(-1);
+    html("small", `사상자가 없고 재산피해가 100만 원 미만인 화재가 ${fmt(g.small.n)}건으로 ${pct(g.small.share, 0)}다. 접수부터 완진까지의 중앙값은 ${g.small.median_total_minutes.toFixed(0)}분이고, 재산피해가 상위 5%인 화재는 ${g.large.median_total_minutes.toFixed(0)}분이다. 주방 화재는 소규모의 ${pct(g.small.kitchen)}, 큰 피해의 ${pct(g.large.kitchen)}다. 전기 화재는 두 쪽이 비슷하다 (${pct(g.small.electric)}, ${pct(g.large.electric)}).`);
+    const pair = r => esc(r.items.map(i => (i.startsWith("최초착화물") ? "착화물 " : "") + i.slice(i.indexOf(":") + 1)).join(" + ")), P = small.patterns, left = t => `<span class="left">${t}</span>`;
+    table("small-causes", ["소규모에 몰린 쌍", "소규모", "큰 피해", left("큰 피해에 몰린 쌍"), "큰 피해", "소규모"],
+      P.small.slice(0, 6).map((r, i) => [pair(r), pct(r.share), pct(r.other_share), left(pair(P.large[i])), pct(P.large[i].share), pct(P.large[i].other_share)]));
+    html("arrival", `소방대가 ${first.to}분 안에 도착한 화재는 조건으로 예상한 것의 ${first.ratio.toFixed(2)}배만 큰 피해로 이어졌고, ${last.from}분이 넘은 화재는 ${last.ratio.toFixed(2)}배였다. 도착 시간과 피해가 함께 움직인다는 뜻이다. 먼 곳에 큰 공장이 많은 것 같은 다른 까닭이 남아 있을 수 있어 빨리 도착해서 피해가 줄었다고 단정하지는 않는다. 발화요인은 ${cause.slice(0, 3).map(c => `${esc(c.value)} ${pct(c.small)} 대 ${pct(c.large)}`).join(", ")} (소규모 대 큰 피해)였다.`);
+
+    // 8
+    html("limits", [
+      "불이 날 확률은 알 수 없다. 불이 나지 않은 건물의 자료가 없다.",
+      "조건과 피해의 관계는 상관이다. 조건을 바꾸면 피해가 준다는 뜻이 아니다.",
+      `인명피해는 AUC ${T.cas.methods.map.auc.toFixed(3)}으로 예측이 약하다. 거주자의 나이나 대피 여건처럼 중요한 값이 자료에 없다.`,
+      `같은 용도끼리만 견주면 성능이 낮아진다. 재산피해 AUC가 공장 안에서는 ${(T.prop.groups.use.rows.find(r => r.group === "공장시설") || {auc: NaN}).auc.toFixed(3)}, 공동주택 안에서는 ${(T.prop.groups.use.rows.find(r => r.group === "공동주택") || {auc: NaN}).auc.toFixed(3)}이다.`,
+      "재산피해는 소방서가 추정한 값이라 시장 가격이나 보험금과 다르다.",
+      "노후도, 건물 간격, 소방시설 작동 여부는 화재 기록에 없어 효과를 확인하지 못했다. 지도에는 참고 정보로만 보여 준다.",
+      "실제 API 키로 전국을 조회하는 점검은 키가 있는 컴퓨터에서 python check_live.py로 해야 한다."
+    ].map(x => `<li>${x}</li>`).join(""));
+
+    // 9
+    html("explore-note", `2020–2025년 화재 전체로 검정한 ${fmt(rules.pairs.length)}쌍이다. 향상도는 그 조건의 피해 비율을 전체 평균으로 나눈 값이다. ‘기각’은 관계가 없다는 증명이 아니라 우연과 구별하지 못했다는 뜻이다.`);
+    let page = 0, found = [];
+    const SIZE = 15, HEAD = ["조건 쌍", "피해 / 전체", "피해 비율", "향상도", "p", "결과", "가장 많은 발화요인"];
+    const render = () => {
+      const t = $("target").value, want = $("passed").value, words = $("query").value.trim().split(/\s+/);
+      found = rules.pairs.filter(r => (want === "all" || r["pass_" + t] === (want === "yes")) && words.every(w => r.items.join(" ").includes(w))).sort((a, b) => b["lift_" + t] - a["lift_" + t])
+        .map(r => [esc(r.items.map(i => i.slice(i.indexOf(":") + 1)).join(" + ")), `${fmt(r["count_" + t])} / ${fmt(r.total_fires)}`, pct(r["rate_" + t]), r["lift_" + t].toFixed(2), r["p_" + t] < 1e-16 ? "&lt; 1e-16" : r["p_" + t].toExponential(1), r["pass_" + t] ? "통과" : "기각", esc(r.top_cause)]);
+      page = Math.min(page, Math.max(0, Math.ceil(found.length / SIZE) - 1));
+      html("count", `${NAMES[t]} ${found.length}쌍, ${page + 1}/${Math.max(1, Math.ceil(found.length / SIZE))}쪽`);
+      table("rules", HEAD, found.slice(page * SIZE, page * SIZE + SIZE));
+      $("prev").disabled = page === 0;
+      $("next").disabled = (page + 1) * SIZE >= found.length;
+    };
+    for (const id of ["target", "passed", "query"]) $(id).oninput = () => {page = 0; render();};
+    $("prev").onclick = () => {page--; render();};
+    $("next").onclick = () => {page++; render();};
+    $("save").onclick = () => {
+      const plain = x => String(x).replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+      const url = URL.createObjectURL(new Blob(["\ufeff" + [HEAD, ...found].map(r => r.map(x => `"${plain(x).replaceAll('"', '""')}"`).join(",")).join("\r\n")], {type: "text/csv;charset=utf-8"}));
+      const a = document.createElement("a");
+      a.href = url; a.download = `규칙_${NAMES[$("target").value]}.csv`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    render();
+    document.body.dataset.ready = "yes";
   }
-  for(const id of ["target","passed","query"]) $(id).oninput=()=>{page=0;render();};
-  $("prev").onclick=()=>{page--;render();};
-  $("next").onclick=()=>{page++;render();};
-  $("save").onclick=()=>{
-    const csv=[columns,...rows].map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(",")).join("\r\n");
-    const url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));
-    const a=document.createElement("a");a.href=url;a.download="rules-"+$("target").value+".csv";a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-  };
-  render();
-  $("failure").hidden=true;
-}
-init().catch(e=>$("failure").textContent="검증 데이터 로드 실패 · "+e.message);
+  start().catch(e => {$("failure").textContent = e.message;});
+})();
