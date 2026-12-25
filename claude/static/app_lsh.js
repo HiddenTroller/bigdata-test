@@ -169,6 +169,8 @@
 
   function rulesHtml(ev) {
     const t = mode().target;
+    // 두 조건이 함께라서 위험한지, 한 조건만으로도 위험한지 견줄 수 있게 조건 하나일 때의 비율을 붙인다
+    const alone = (r) => r[`alone_${t}`].map((v, k) => (v === null ? "" : `${esc(short(r.items[k]))}만 맞으면 ${pct(v)}`)).filter(Boolean).join(", ");
     if (!ev?.matched.length) return `<p class="muted-note">지금 조건에서 ${mode().damage} 검정을 통과한 규칙에 걸리지 않습니다.</p>`;
     return ev.matched
       .slice(0, 3)
@@ -180,6 +182,7 @@
             <span class="pcy-lift-badge">평균의 ${r[`lift_${t}`].toFixed(2)}배</span>
           </div>
           <div class="pcy-stats-line">과거 화재 ${num(r.total_fires)}건 중 ${mode().damage} <strong>${num(r[`count_${t}`])}건</strong> (${pct(r[`rate_${t}`])})<br/>
+          ${alone(r)}<br/>
           가장 많은 발화요인: <strong>${esc(r.top_cause)}</strong></div>
         </div>`
       )
@@ -294,7 +297,11 @@
     const national = d.similar_cases.length
       ? `<div class="lsh-sub-title">전국에서 조건이 가장 비슷한 ${what}</div><div class="lsh-case-list">${d.similar_cases.map((c) => caseHtml(c, false)).join("")}</div>`
       : `<p class="muted-note">${use} 가운데 ${what} 기록이 없습니다.</p>`;
-    return `<p class="muted-note">아래는 다른 건물에서 난 실제 화재이며, 이 건물의 화재 이력이 아닙니다.</p><div class="lsh-region-banner">📍 ${banner}</div>${local}${national}`;
+    const a = d.alike;
+    const alike = a.n > d.similar_cases.length
+      ? `<p class="muted-note">유사도 ${Math.round(a.least * 100)}% 이상인 ${what}는 모두 ${num(a.n)}건이고 위 사례는 그 일부입니다. ${num(a.n)}건의 발화요인은 ${a.causes.map((c) => `${esc(c.cause)} ${a.n < 30 ? `${num(c.count)}건` : pct(c.share, 0)}`).join(", ")}입니다.</p>`
+      : "";
+    return `<p class="muted-note">아래는 다른 건물에서 난 실제 화재이며, 이 건물의 화재 이력이 아닙니다.</p><div class="lsh-region-banner">📍 ${banner}</div>${local}${national}${alike}`;
   }
 
   async function loadSimilar(p) {
@@ -366,6 +373,7 @@
     try {
       const similar = state.similar.get(key) || (await loadSimilar(p));
       payload.similar_cases = [...(similar?.regional.cases || []), ...(similar?.similar_cases || [])].slice(0, 4);
+      payload.alike = similar?.alike;
       const data = await postJson("/api/ai/checklist", payload);
       remember(state.checklists, key, data);
       if (showing()) {

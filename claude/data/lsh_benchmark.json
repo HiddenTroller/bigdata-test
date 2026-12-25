@@ -6,27 +6,27 @@
  "rows": 4,
  "indexed_fires": 148338,
  "unique_patterns": 22314,
- "build_seconds": 10.2,
+ "build_seconds": 13.21,
  "full_scan_fires": {
-  "mean_ms": 70.87,
-  "median_ms": 72.79
+  "mean_ms": 91.31,
+  "median_ms": 87.43
  },
  "full_scan_patterns": {
-  "mean_ms": 6.98,
-  "median_ms": 6.4
+  "mean_ms": 8.52,
+  "median_ms": 7.18
  },
  "lsh": {
-  "mean_ms": 0.79,
-  "median_ms": 0.58
+  "mean_ms": 0.98,
+  "median_ms": 0.74
  },
- "speedup_vs_patterns_median": 11.0,
- "speedup_vs_patterns_mean": 8.8,
- "speedup_vs_fires_median": 125.5,
- "speedup_vs_fires_mean": 89.4,
- "skipped_pct_mean": 95.17,
- "skipped_pct_median": 97.41,
+ "speedup_vs_patterns_median": 9.7,
+ "speedup_vs_patterns_mean": 8.7,
+ "speedup_vs_fires_median": 118.2,
+ "speedup_vs_fires_mean": 93.2,
+ "skipped_pct_mean": 95.53,
+ "skipped_pct_median": 97.63,
  "full_scan_share": 0.0133,
- "recall_at_k": 0.9789,
- "minhash_mae": 0.0621,
+ "recall_at_k": 0.9767,
+ "minhash_mae": 0.0594,
  "environment": "Python 3.13.18 / Linux x86_64"
 }

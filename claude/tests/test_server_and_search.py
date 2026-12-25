@@ -92,6 +92,9 @@ class Checklist(unittest.TestCase):
         text = solar.checklist_prompt({"building": {"name": "시험", "roof": None}, "matched_rules": "잘못된 값"})
         self.assertIn("지붕: 미확인", text)
         self.assertNotIn("None", text)
+        causes = [{"cause": "전기적 요인", "share": 0.44}]
+        self.assertIn("화재 1,086건 전체의 발화요인: 전기적 요인 44%", solar.checklist_prompt({"alike": {"n": 1086, "causes": causes}}))
+        self.assertNotIn("전체의 발화요인", solar.checklist_prompt({"alike": {"n": 6, "causes": causes}}))  # 몇 건으로 비율을 말하지 않는다
 
     def test_reply_is_cleaned(self):
         reply = '```json\n{"summary": "요약", "items": [{"priority": "최우선", "title": "점검", "detail": "하기"}, "x"]}\n```'
@@ -125,6 +128,14 @@ class Similar(unittest.TestCase):
         wanted = self.query(static_basket=place, top_k=10)
         self.assertEqual(len(wanted["similar_cases"]), 10)
         self.assertEqual([c["jaccard"] for c in wanted["similar_cases"]], sorted((c["jaccard"] for c in wanted["similar_cases"]), reverse=True))
+
+    def test_causes_come_from_every_similar_fire(self):
+        factory = ["장소대:산업시설", "장소중:공장시설", "구조(기둥벽):철골조", "건물규모:저층(1~2)"]
+        a = self.query(static_basket=factory)["alike"]
+        self.assertGreaterEqual(a["n"], similar_fire_lsh.MIN_ALIKE)
+        self.assertLessEqual(sum(c["count"] for c in a["causes"]), a["n"])
+        self.assertAlmostEqual(a["causes"][0]["share"], a["causes"][0]["count"] / a["n"], places=3)
+        self.assertEqual([c["count"] for c in a["causes"]], sorted((c["count"] for c in a["causes"]), reverse=True))
 
     def test_full_scan_is_reported(self):
         s = self.query()["lsh_stats"]

@@ -18,7 +18,7 @@ import threading
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -31,6 +31,7 @@ NUM_HASHES, NUM_BANDS = 40, 10
 ROWS = NUM_HASHES // NUM_BANDS
 HASH_SEED = 20261208
 MAX_TOP_K = 10
+MIN_ALIKE = 30  # 발화요인의 비율을 낼 최소 화재 수
 
 
 def format_damage(thousand_krw: int) -> str:
@@ -221,6 +222,7 @@ class SimilarFireLSHIndex:
         return {
             "purpose_label": label,
             "prefer_casualty": prefer_casualty,
+            "alike": self.causes_of_alike(sim, fits, prefer_casualty, sim(self.fires[cases[-1]][0])) if cases else {"n": 0, "least": 0.0, "causes": []},
             "regional": {
                 "region_label": region_label or None,
                 "total_fires": len(pool),
@@ -240,6 +242,25 @@ class SimilarFireLSHIndex:
                 "total_ms": round(1000 * (t2 - t0), 2),
             },
         }
+
+    def causes_of_alike(self, sim: Callable[[int], float], fits: Callable[[int], bool], casualty: bool, least: float, top: int = 4) -> dict[str, Any]:
+        """비슷한 화재 전체의 발화요인. 보여 주는 사례 몇 건은 발화요인을 대표하지 못해 따로 센다.
+
+        유사도가 least(마지막 사례의 유사도) 이상인 화재를 모두 세고, MIN_ALIKE건이 안 되면 그다음으로 비슷한 화재까지 넣는다.
+        """
+        ranked: dict[float, list[int]] = defaultdict(list)
+        for pid in range(len(self.pattern_sets)):
+            if fits(pid):
+                ranked[sim(pid)].append(pid)
+        alike: list[int] = []
+        for score in sorted(ranked, reverse=True):
+            if score < least and len(alike) >= MIN_ALIKE:
+                break
+            more = [f for pid in ranked[score] for f in self.pattern_fires[pid] if self._is_case(f, casualty)]
+            alike += more
+            least = min(least, score) if more else least
+        counts = Counter(self.fires[f][6] or "미상·기타" for f in alike)
+        return {"n": len(alike), "least": round(least, 3), "causes": [{"cause": c, "count": n, "share": round(n / len(alike), 3)} for c, n in counts.most_common(top)]}
 
     def search(
         self, pids: Iterable[int], sim: Any, fits: Any, top_k: int, casualty: bool, skip: set[int], home: set[regions.Region]

@@ -24,7 +24,7 @@ class Rules(unittest.TestCase):
             self.assertTrue(r["pass_prop"] or r["pass_cas"])
             self.assertTrue(fire_data.is_valid_pair(*r["items"]))
             for t in scoring.TARGETS:
-                self.assertEqual(r[f"pass_{t}"], r[f"lift_{t}"] > 1 and r[f"p_{t}"] < alpha, r["items"])
+                self.assertEqual(r[f"pass_{t}"], r[f"lift_{t}"] > 1 and max(r[f"p_{t}"], r[f"p_same_{t}"]) < alpha, r["items"])
 
     def test_counts_match_the_source(self):
         self.assertEqual(self.meta["n_total_fires"], self.total)
@@ -35,6 +35,15 @@ class Rules(unittest.TestCase):
         for r in self.rules[::20]:
             hit = [f for f in self.fires if set(r["items"]) <= f["basket"]]
             self.assertEqual((len(hit), sum(f["prop"] >= limit for f in hit), sum(f["cas"] > 0 for f in hit)), (r["total_fires"], r["count_prop"], r["count_cas"]))
+
+    def test_rates_with_one_condition_match_the_source(self):
+        steel, night = "구조(기둥벽):철골조", "시간대:심야(00-06)"
+        r = next(r for r in self.rules if set(r["items"]) == {steel, night})
+        limit = self.meta["large_damage_threshold_thousand_krw"]
+        for item, want in zip(r["items"], r["alone_prop"]):
+            other = night if item == steel else steel
+            mine = [f["prop"] >= limit for f in self.fires if item in f["basket"] and other not in f["basket"] and any(i.startswith(other.split(":")[0]) for i in f["basket"])]
+            self.assertAlmostEqual(sum(mine) / len(mine), want, places=4)
 
     def test_nothing_passing_was_left_out(self):
         b = self.meta["bonferroni"]

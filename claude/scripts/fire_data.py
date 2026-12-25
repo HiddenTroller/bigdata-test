@@ -342,6 +342,7 @@ def load_building_fires(path: Path | None = None) -> tuple[int, list[dict[str, A
                 "prop": to_float(row.get("PRPT_DAM_AMT")) or 0.0,  # 천원
                 "cas": to_float(row.get("HNL_DAM_CNT")) or 0.0,  # 사망 + 부상 (명)
                 "year": received.year if received else None,
+                "sido": cell(row, "CTPV_NM"),
                 "area_item": area_item(to_float(row.get("BLDG_GFA"))),
                 "cause": known(row, "IGTN_DMNT_LCLSF_NM"),
                 "spread": known(row, "CMBS_EXPOBJ_LCLSF_NM"),

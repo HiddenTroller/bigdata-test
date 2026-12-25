@@ -13,7 +13,7 @@
  "n_test": 48865,
  "large_damage_threshold_thousand_krw": 48638,
  "bonferroni_train": {
-  "test": "단측 피셔 정확검정",
+  "test": "단측 피셔 정확검정과 층화 검정(같은 해·시도)을 모두 통과",
   "alpha": 0.05,
   "n_pairs": 362,
   "n_targets": 2,
@@ -22,16 +22,18 @@
   "prop": {
    "pairs_tested": 362,
    "lift_above_1": 133,
-   "passed": 111,
-   "rejected": 22
+   "passed": 102,
+   "rejected": 31,
+   "only_by_region": 9
   },
   "cas": {
    "pairs_tested": 362,
    "lift_above_1": 158,
    "passed": 75,
-   "rejected": 83
+   "rejected": 83,
+   "only_by_region": 0
   },
-  "rules_adopted": 186,
+  "rules_adopted": 177,
   "rules_passing_both": 0
  },
  "tree_depth": {
@@ -79,18 +81,18 @@
      "pr_auc": 0.1791,
      "top10_rate": 0.2142,
      "top10_vs_base": 3.7,
-     "distinct_scores": 51,
+     "distinct_scores": 49,
      "auc_ci95": [
-      0.7518,
-      0.7705
+      0.7516,
+      0.7696
      ],
      "auc_diff_ci95": [
-      -0.0028,
-      0.006
+      -0.0026,
+      0.0062
      ],
      "top10_diff_ci95": [
-      0.0205,
-      0.0337
+      0.0209,
+      0.0344
      ]
     },
     "rules": {
@@ -99,15 +101,15 @@
      "pr_auc": 0.1791,
      "top10_rate": 0.2142,
      "top10_vs_base": 3.7,
-     "distinct_scores": 62
+     "distinct_scores": 57
     },
     "rules_no_weather": {
      "label": "PCY + 본페로니 규칙에서 습도·풍속 규칙을 뺀 것",
-     "auc": 0.7613,
-     "pr_auc": 0.1794,
+     "auc": 0.7612,
+     "pr_auc": 0.1793,
      "top10_rate": 0.2142,
      "top10_vs_base": 3.7,
-     "distinct_scores": 51
+     "distinct_scores": 48
     },
     "single": {
      "label": "단순 기준: 조건 하나의 최고 향상도 (쌍 없음)",
@@ -143,42 +145,42 @@
     },
     {
      "grade": "C",
-     "n": 2829,
-     "share": 0.0579,
-     "rate": 0.0477,
-     "vs_base": 0.82
+     "n": 2821,
+     "share": 0.0577,
+     "rate": 0.0479,
+     "vs_base": 0.83
     },
     {
      "grade": "D",
-     "n": 10614,
-     "share": 0.2172,
-     "rate": 0.0297,
+     "n": 10611,
+     "share": 0.2171,
+     "rate": 0.0296,
      "vs_base": 0.51
     },
     {
      "grade": "E",
-     "n": 22100,
-     "share": 0.4523,
-     "rate": 0.0202,
+     "n": 22111,
+     "share": 0.4525,
+     "rate": 0.0203,
      "vs_base": 0.35
     }
    ],
    "retention": {
     "passed": {
-     "n": 111,
-     "future_lift_above_1": 111,
-     "future_lift_above_1_each_year": 111,
-     "future_significant_again": 110,
-     "mean_lift_train": 2.66,
-     "mean_lift_future": 2.68
+     "n": 102,
+     "future_lift_above_1": 102,
+     "future_lift_above_1_each_year": 102,
+     "future_significant_again": 102,
+     "mean_lift_train": 2.76,
+     "mean_lift_future": 2.76
     },
     "rejected": {
-     "n": 22,
-     "future_lift_above_1": 18,
-     "future_lift_above_1_each_year": 17,
-     "future_significant_again": 7,
-     "mean_lift_train": 1.16,
-     "mean_lift_future": 1.29
+     "n": 31,
+     "future_lift_above_1": 27,
+     "future_lift_above_1_each_year": 26,
+     "future_significant_again": 15,
+     "mean_lift_train": 1.27,
+     "mean_lift_future": 1.43
     }
    }
   },
@@ -242,11 +244,11 @@
     },
     "other_target": {
      "label": "재산피해 점수를 인명피해에 그대로 쓰면",
-     "auc": 0.4855,
+     "auc": 0.4856,
      "pr_auc": 0.0555,
      "top10_rate": 0.0529,
      "top10_vs_base": 0.91,
-     "distinct_scores": 51
+     "distinct_scores": 49
     }
    },
    "grades": [

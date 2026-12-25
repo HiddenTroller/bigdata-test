@@ -1,6 +1,6 @@
 """국토교통부 건축HUB 건축물대장(표제부) 조회와 법정동 단위 캐시.
 
-- 브이월드 건물관리번호 앞 10자리(시군구 5 + 법정동 5)로 그 동의 표제부를 한꺼번에 받아 둔다.
+- 건물이 선 필지 번호의 앞 10자리(시군구 5 + 법정동 5)로 그 동의 표제부를 한꺼번에 받아 둔다.
 - 받은 동은 메모리와 디스크(data/bldg_hub_cache)에 저장해 다시 묻지 않는다.
 - 건물과 대장을 잇는 데 확신이 없으면(한 필지에 여러 동이 있고 이름도 안 맞으면) 후보가 모두 같은 값만 쓴다.
 """
@@ -28,8 +28,9 @@ HTTP_HEADERS = {"User-Agent": "FireRiskMap/2.0"}
 PAGE_SIZE, MAX_PAGES = 100, 25
 CACHE_VERSION = "v2"  # 저장하는 항목이 바뀌면 올린다
 
-# 세종시 출범 전 충남 연기군 번호로 남아 있는 건물
-OLD_SIGUNGU = {"44730": "36110"}
+# 도로명주소의 건물관리번호는 처음 붙을 때의 행정구역 번호를 그대로 갖고 있다. 지적도를 쓰지 못할 때만 이 표로 바꾼다.
+OLD_SIGUNGU = {"44730": "36110", "47720": "27720"}  # 충남 연기군 → 세종, 경북 군위군 → 대구 군위군
+OLD_SIDO = {"42": "51", "45": "52"}  # 강원도 → 강원특별자치도, 전라북도 → 전북특별자치도
 
 DongKey = tuple[str, str]
 FIELDS = ("built_year", "use", "use_detail", "structure", "structure_detail", "roof", "roof_detail", "floors", "total_area")
@@ -159,18 +160,20 @@ def get_dong(key: DongKey, api_key: str) -> dict[str, Any]:
         return found
 
 
-def dong_key(building_id: str) -> DongKey | None:
-    if len(building_id) >= 19 and building_id[:19].isdigit():
-        return OLD_SIGUNGU.get(building_id[:5], building_id[:5]), building_id[5:10]
-    return None
+def dong_key(number: str) -> DongKey | None:
+    """필지 번호(PNU)나 건물관리번호의 앞 10자리 → (시군구, 법정동)."""
+    if len(number) < 19 or not number[:19].isdigit():
+        return None
+    sigungu = number[:5]
+    return OLD_SIGUNGU.get(sigungu, OLD_SIDO.get(sigungu[:2], sigungu[:2]) + sigungu[2:]), number[5:10]
 
 
-def load_dongs(building_ids: list[str]) -> tuple[dict[DongKey, dict[str, Any]], dict[str, Any]]:
+def load_dongs(numbers: list[str]) -> tuple[dict[DongKey, dict[str, Any]], dict[str, Any]]:
     """화면에 나온 건물들의 법정동을 모두 받아 온다. (동별 색인, 상태). 상태는 화면에 그대로 알린다."""
     api_key = config.api_key("building_hub")
     if not api_key:
         return {}, {"state": "no_key", "message": "건축HUB 키(BLDG_HUB_API_KEY)가 없어 지붕·세부 용도를 확인하지 못했습니다."}
-    keys = sorted({k for k in map(dong_key, building_ids) if k})
+    keys = sorted({k for k in map(dong_key, numbers) if k})
     dongs: dict[DongKey, dict[str, Any]] = {}
     errors: list[str] = []
     if keys:
@@ -198,18 +201,23 @@ def consensus(records: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def match_record(
-    dongs: dict[DongKey, dict[str, Any]], building_id: str, road: str, number: str, name: str, dong_name: str
+    dongs: dict[DongKey, dict[str, Any]], numbers: list[str], road: str, number: str, name: str, dong_name: str
 ) -> dict[str, Any] | None:
-    key = dong_key(building_id)
-    found = dongs.get(key) if key else None
-    if not found or key is None:
-        return None
-    # 건물관리번호·PNU의 11번째 자리: 1 = 대지, 2 = 산  /  건축HUB: 0 = 대지, 1 = 산
-    land = {"1": "0", "2": "1"}.get(building_id[10])
+    """numbers: 대장을 찾을 번호들. 지적도의 필지 번호가 먼저이고, 없을 때만 건물관리번호를 쓴다."""
     token = f"{road} {number}" if road and number else ""
-    candidates = found["by_lot"].get(f"{key[0]}{key[1]}{land}{building_id[11:19]}", []) if land else []
-    if not candidates and token:
-        candidates = found["by_road"].get(token, [])
+    candidates: list[dict[str, Any]] = []
+    for n in numbers:
+        key = dong_key(n)
+        found = dongs.get(key) if key else None
+        if not found or key is None:
+            continue
+        # 건물관리번호·PNU의 11번째 자리: 1 = 대지, 2 = 산  /  건축HUB: 0 = 대지, 1 = 산
+        land = {"1": "0", "2": "1"}.get(n[10])
+        candidates = found["by_lot"].get(f"{key[0]}{key[1]}{land}{n[11:19]}", []) if land else []
+        if not candidates and token:
+            candidates = found["by_road"].get(token, [])
+        if candidates:
+            break
     if len(candidates) <= 1:
         return candidates[0] if candidates else None
 

@@ -24,8 +24,9 @@ def road(no: str, lot: str, name: str, dx: float, dy: float, floors: str = "") -
     return {"type": "Feature", "geometry": box(dx, dy), "properties": props}
 
 
-def ledger(lot: str, dx: float, dy: float, use: str, structure: str, day: str, area: str) -> dict[str, Any]:
-    return {"type": "Feature", "geometry": box(dx + 0.00001, dy + 0.00001), "properties": {"pnu": f"{DONG}1{lot}0000", "usability": use, "strct_cd": structure, "useapr_day": day, "totalarea": area}}
+def ledger(dx: float, dy: float, use: str, structure: str, day: str, area: str) -> dict[str, Any]:
+    """GIS건물통합정보. 실제 응답에 필지 번호도 건물관리번호도 없으므로 여기서도 넣지 않는다."""
+    return {"type": "Feature", "geometry": box(dx + 0.00001, dy + 0.00001), "properties": {"usability": use, "strct_cd": structure, "useapr_day": day, "totalarea": area}}
 
 
 SPBD = [
@@ -35,12 +36,17 @@ SPBD = [
     road("28", "0004", "자료없는건물", 0.0004, 0.0004),
 ]
 BLDG = [
-    ledger("0001", 0, 0, "08000", "31", "19990315", "1200"),
-    ledger("0002", 0.0004, 0, "17000", "32", "20080101", "800"),
-    ledger("0003", 0, 0.0004, "04000", "21", "", ""),
+    ledger(0, 0, "08000", "31", "19990315", "1200"),
+    ledger(0.0004, 0, "17000", "32", "20080101", "800"),
+    ledger(0, 0.0004, "04000", "21", "", ""),
+]
+# 연속지적도. 공장은 건물관리번호에 남은 옛 지번(2)과 지금 지번(12)이 다르다.
+PARCELS = [
+    {"type": "Feature", "geometry": box(dx - 0.00005, dy - 0.00005, 0.0003, 0.00025), "properties": {"pnu": f"{DONG}1{lot}0000", "addr": f"세종특별자치시 시험동 {int(lot)}"}}
+    for lot, dx, dy in (("0001", 0, 0), ("0012", 0.0004, 0), ("0003", 0, 0.0004), ("0004", 0.0004, 0.0004))
 ]
 HUB = [
-    {"sigunguCd": "99999", "bjdongCd": "12300", "platGbCd": "0", "bun": "0002", "ji": "0000", "roofCdNm": "기타지붕", "etcRoof": "샌드위치판넬", "strctCdNm": "경량철골구조", "mainPurpsCdNm": "공장", "useAprDay": "20080101", "grndFlrCnt": 1, "totArea": 800},
+    {"sigunguCd": "99999", "bjdongCd": "12300", "platGbCd": "0", "bun": "0012", "ji": "0000", "roofCdNm": "기타지붕", "etcRoof": "샌드위치판넬", "strctCdNm": "경량철골구조", "mainPurpsCdNm": "공장", "useAprDay": "20080101", "grndFlrCnt": 1, "totArea": 800},
     {"sigunguCd": "99999", "bjdongCd": "12300", "platGbCd": "0", "bun": "0003", "ji": "0000", "roofCdNm": "(철근)콘크리트", "etcRoof": "평슬라브", "strctCdNm": "철근콘크리트구조", "mainPurpsCdNm": "제2종근린생활시설", "etcPurps": "일반음식점", "useAprDay": "20150707", "grndFlrCnt": 3, "totArea": 450},
 ]
 
@@ -64,7 +70,7 @@ def reply(url: str, **_: Any) -> dict[str, Any]:
     if "open-meteo" in parts.netloc:
         return {"current": {"time": "2026-12-25T02:15", "temperature_2m": -3.4, "relative_humidity_2m": 24, "wind_speed_10m": 7.2}}
     if parts.path == "/req/data":
-        rows = {"LT_C_SPBD": SPBD, "LT_C_BLDGINFO": BLDG}[q["data"]]
+        rows = {"LT_C_SPBD": SPBD, "LT_C_BLDGINFO": BLDG, "LP_PA_CBND_BUBUN": PARCELS}[q["data"]]
         return {"response": {"status": "OK", "page": {"total": "1"}, "result": {"featureCollection": {"features": rows}}}}
     items = PLACES.get(q["query"], []) if q["type"] == "place" else []
     return {"response": {"status": "OK", "page": {"total": "1"}, "result": {"items": items}} if items else {"status": "NOT_FOUND"}}

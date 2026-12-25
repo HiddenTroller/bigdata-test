@@ -47,9 +47,10 @@
       `2회차 메모리(교재 방식): A-Priori ${num(bench.apriori.pass2_bytes)}바이트 / PCY ${num(bench.chosen.pass2_bytes)}바이트`,
       `항목 수가 적은 이 자료에서 PCY는 A-Priori보다 메모리를 ${bench.pcy_saves_memory ? "덜" : "더"} 쓰고, 시간도 ${bench.chosen.seconds < bench.apriori.seconds ? "덜" : "더"} 걸립니다.`,
     ]) +
-    stage("s2", "2단계 · 우연 거르기", "본페로니 보정", `용도와 용도처럼 겹치는 조합을 뺀 ${b.n_pairs}쌍을 두 가지 피해로 검정해 모두 ${b.n_tests}번입니다. 유의수준은 0.05 ÷ ${b.n_tests} = ${b.alpha_adjusted.toExponential(2)}입니다.`, [
+    stage("s2", "2단계 · 우연 거르기", "본페로니 보정", `용도와 용도처럼 겹치는 조합을 뺀 ${b.n_pairs}쌍을 두 가지 피해로 검정해 모두 ${b.n_tests}번입니다. 유의수준은 0.05 ÷ ${b.n_tests} = ${b.alpha_adjusted.toExponential(2)}입니다. 전체 평균과 견준 피셔 검정과, 같은 해·시도의 화재끼리 견준 층화 검정을 모두 통과해야 합니다.`, [
       `대형 재산피해: 향상도 > 1인 ${b.prop.lift_above_1}쌍 중 통과 ${b.prop.passed}, 기각 ${b.prop.rejected}`,
       `인명피해: 향상도 > 1인 ${b.cas.lift_above_1}쌍 중 통과 ${b.cas.passed}, 기각 ${b.cas.rejected}`,
+      `기각 가운데 ${b.prop.only_by_region + b.cas.only_by_region}쌍은 시도마다 건물과 피해 비율이 달라서 높아 보인 것입니다.`,
       "통과한 규칙은 골라내지 않고 모두 씁니다.",
     ]) +
     stage("s3", "3단계 · 실제 사례", "MinHash · LSH + Solar AI", `항목에 '걸린 규칙' 표시를 더해 ${lsh.hashes}개 해시로 요약하고 ${lsh.bands}밴드 × ${lsh.rows}행 버킷에서 비슷한 화재를 찾습니다. 찾은 사례는 Solar AI 체크리스트의 근거로 씁니다.`, [
@@ -114,14 +115,14 @@
     const q = $("rule-search").value.trim();
     const rows = lists[target].filter((r) => !q || [...r.items, r.top_cause || ""].join(" ").includes(q));
     const rejected = target === "rejected";
-    const head = ["#", "조건 쌍", rejected ? "피해 종류" : null, "향상도", "피해 / 전체", "p값", target === "prop" ? "점수 · 등급" : null, rejected ? null : "가장 많은 발화요인"].filter(Boolean);
+    const head = ["#", "조건 쌍", rejected ? "피해 종류" : null, "향상도", "피해 / 전체", "p값 (두 검정 중 큰 값)", target === "prop" ? "점수 · 등급" : null, rejected ? null : "가장 많은 발화요인"].filter(Boolean);
     $("rules-head").innerHTML = `<tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>`;
     $("rules-body").innerHTML =
       rows
         .map((r, i) => {
           const lift = rejected ? r.lift : r[`lift_${target}`];
           const count = rejected ? r.count : r[`count_${target}`];
-          const p = rejected ? r.p : r[`p_${target}`];
+          const p = rejected ? Math.max(r.p, r.p_same) : Math.max(r[`p_${target}`], r[`p_same_${target}`]);
           const cells = [i + 1, tags(r.items)];
           if (rejected) cells.push(r.target === "prop" ? "대형 재산피해" : "인명피해");
           cells.push(`<span class="pill ${rejected ? "pill-rej" : target === "prop" ? "pill-prop" : "pill-cas"}">${lift.toFixed(2)}배</span>`, `${num(count)} / ${num(r.total_fires)}`, `<code>${pval(p)}</code>`);

@@ -1,10 +1,11 @@
 import math
 import random
 import unittest
+from collections import Counter
 from itertools import combinations
 
 from scripts import fire_data, mining
-from scripts.mine_pcy_bonferroni_rules import fisher_greater
+from scripts.mine_pcy_bonferroni_rules import fisher_greater, stratified_greater
 
 
 def row(**kw):
@@ -72,6 +73,32 @@ class Fisher(unittest.TestCase):
         for k in range(0, 15):
             exact = sum(math.comb(positives, x) * math.comb(n - positives, drawn - x) for x in range(k, min(positives, drawn) + 1)) / math.comb(n, drawn)
             self.assertAlmostEqual(fisher_greater(k, drawn, positives, n), exact, places=12)
+
+    def test_stratified_test_never_overstates(self):
+        """층화 검정의 p값이 초기하분포를 모두 더한 정확한 값보다 작지 않고, 5배를 넘게 크지도 않다"""
+        rng = random.Random(8)
+        for _ in range(12):
+            strata = Counter({s: rng.randint(80, 400) for s in range(6)})
+            positives = Counter({s: rng.randint(3, n // 6) for s, n in strata.items()})
+            drawn = Counter({s: rng.randint(5, n // 2) for s, n in strata.items()})
+            exact = [1.0]
+            for s, n in strata.items():
+                one = [math.comb(positives[s], x) * math.comb(n - positives[s], drawn[s] - x) / math.comb(n, drawn[s]) if x <= drawn[s] else 0.0 for x in range(positives[s] + 1)]
+                exact = [sum(exact[i] * one[k - i] for i in range(max(0, k - len(one) + 1), min(k, len(exact) - 1) + 1)) for k in range(len(exact) + len(one) - 1)]
+            for k in range(len(exact)):
+                truth, (expected, p) = sum(exact[k:]), stratified_greater(k, drawn, strata, positives)
+                if k <= expected:
+                    self.assertEqual(p, 1.0)
+                elif 1e-5 < truth < 0.02:
+                    self.assertGreaterEqual(p, truth * 0.999)
+                    self.assertLess(p, truth * 5)
+
+    def test_region_mix_alone_does_not_make_a_rule(self):
+        """피해율이 높은 지역에 많은 건물이라는 이유만으로는 규칙이 되지 않는다"""
+        strata, positives, drawn = Counter({0: 5000, 1: 5000}), Counter({0: 500, 1: 50}), Counter({0: 1000, 1: 100})
+        hits = 102  # 지역마다의 평균과 거의 같은 건수
+        self.assertLess(fisher_greater(hits, 1100, 550, 10000), 1e-6)
+        self.assertGreater(stratified_greater(hits, drawn, strata, positives)[1], 0.3)
 
 
 if __name__ == "__main__":

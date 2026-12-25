@@ -2,6 +2,7 @@
 
 - LT_C_SPBD(도로명주소건물): 건물 모양, 주소, 건물명, 지상층수
 - LT_C_BLDGINFO(GIS건물통합정보): 건축물대장의 사용승인일, 구조 코드, 용도 코드, 연면적
+- LP_PA_CBND_BUBUN(연속지적도): 건물이 선 필지의 번호. 건축HUB에서 대장을 찾을 때 쓴다
 - 건축HUB 표제부: 지붕, 세부 용도, 브이월드에 빠진 값
 - 검색 API: 장소·주소 검색, 소방서 위치, 불을 쓰는 업소
 
@@ -546,6 +547,37 @@ def _building_id(rec: dict[str, Any]) -> str:
     return str(rec["sp"].get("bd_mgt_sn") or rec["bp"].get("pnu") or "").strip()
 
 
+def _inner_point(geom: dict[str, Any], lon: float, lat: float) -> tuple[float, float]:
+    """도형 안의 한 점. ㄷ자 건물처럼 중심이 밖에 있으면 같은 위도에서 가장 넓은 부분의 가운데를 쓴다."""
+    if _contains(geom, lon, lat):
+        return lon, lat
+    spans = []
+    for ring in outer_rings(geom):
+        cuts = sorted(x1 + (lat - y1) * (x2 - x1) / (y2 - y1) for (x1, y1), (x2, y2) in zip(ring, ring[1:]) if (y1 > lat) != (y2 > lat))
+        spans += [(right - left, (left + right) / 2) for left, right in zip(cuts[::2], cuts[1::2])]
+    return (max(spans)[1], lat) if spans else (lon, lat)
+
+
+def attach_parcels(records: list[dict[str, Any]], raw: list[dict[str, Any]]) -> None:
+    """건물이 선 필지(연속지적도)의 번호를 붙인다. 건물 안의 점이 필지 하나에만 들 때만 붙인다."""
+    parcels = _parse_features(raw, 0.0)
+    grid = _Grid(parcels)
+    for rec in records:
+        lon, lat = _inner_point(rec["geom"], rec["lon"], rec["lat"])
+        found = [parcels[i]["props"] for i in grid.at(lon, lat) if _contains(parcels[i]["geom"], lon, lat)]
+        if len(found) == 1:
+            rec["parcel"] = found[0]
+
+
+def ledger_numbers(rec: dict[str, Any]) -> list[str]:
+    """대장을 찾을 번호. 지적도의 필지 번호가 먼저다.
+
+    건물관리번호 앞 19자리도 필지 번호의 모양이지만, 번호를 처음 붙일 때의 행정구역과 지번이라서 지금과 다를 수 있다.
+    """
+    found = (rec.get("parcel", {}).get("pnu"), rec["bp"].get("pnu"), rec["sp"].get("bd_mgt_sn"))
+    return list(dict.fromkeys(n[:19] for n in (str(v or "").strip() for v in found) if len(n) >= 19 and n[:19].isdigit()))
+
+
 def _road_number(rec: dict[str, Any]) -> tuple[str, str]:
     return str(rec["sp"].get("rd_nm") or "").strip(), str(rec["sp"].get("buld_no") or "").strip()
 
@@ -588,7 +620,7 @@ def build_features(
         base = str(sp.get("buld_nm") or bp.get("bld_nm") or "").strip()
         dong = str(sp.get("buld_nm_dc") or bp.get("dong_nm") or "").strip()
         building_id = _building_id(rec)
-        hub = bldg_hub_service.match_record(dongs, building_id, road, number, base, dong)
+        hub = bldg_hub_service.match_record(dongs, ledger_numbers(rec), road, number, base, dong)
         attrs = resolve_attributes(sp, bp, hub)
 
         region = [str(sp.get(k) or "").strip() for k in ("sido", "sigungu", "gu")]
@@ -646,8 +678,10 @@ def get_viewport_dataset(min_lon: float, min_lat: float, max_lon: float, max_lat
     t0 = time.perf_counter()
     box = ",".join(f"{v:.5f}" for v in wide)
     notices: list[str] = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=5) as pool:
         f_spbd = pool.submit(_fetch_layer, "LT_C_SPBD", box, key, domain)
+        # 필지는 건축물대장을 찾을 때만 필요하다.
+        f_parcels = pool.submit(_fetch_layer, "LP_PA_CBND_BUBUN", box, key, domain) if config.api_key("building_hub") else None
         f_bldg = pool.submit(_fetch_layer, "LT_C_BLDGINFO", box, key, domain)
         f_stations = pool.submit(fetch_fire_stations, view, key)
         f_pois = pool.submit(fetch_fire_prone_pois, wide, key)
@@ -663,13 +697,23 @@ def get_viewport_dataset(min_lon: float, min_lat: float, max_lon: float, max_lat
                 extra[label] = []
                 complete = False
                 notices.append(f"{label} 위치를 받지 못했습니다: {exc}")
+        parcels: list[dict[str, Any]] = []
+        if f_parcels:
+            try:
+                parcels, over_c = f_parcels.result()
+                if over_c:
+                    notices.append("필지가 많아 지적도를 쓰지 못했습니다. 더 확대하면 대장을 더 정확히 찾습니다.")
+            except RuntimeError as exc:
+                complete = False
+                notices.append(f"지적도를 받지 못해 대장을 덜 찾았을 수 있습니다: {exc}")
     if over_a or over_b:
         payload = too_many()
         _remember(_VIEWPORT_CACHE, cache_key, payload)
         return payload
 
     records = merge_layers(spbd, bldg)
-    dongs, hub_status = bldg_hub_service.load_dongs([_building_id(r) for r in records])
+    attach_parcels(records, parcels)
+    dongs, hub_status = bldg_hub_service.load_dongs([numbers[0] for r in records if (numbers := ledger_numbers(r))])
     if hub_status["message"]:
         notices.append(hub_status["message"])
     features = build_features(records, view, extra["소방서"], extra["업소"], dongs)

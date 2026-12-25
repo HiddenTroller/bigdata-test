@@ -37,11 +37,16 @@ class Hub(unittest.TestCase):
         base = {"sigunguCd": "99999", "bjdongCd": "12300", "bun": "0009", "ji": "0000", "mainPurpsCdNm": "공동주택"}
         rows = [{**base, "dongNm": "101동", "grndFlrCnt": 15}, {**base, "dongNm": "102동", "grndFlrCnt": 20}]
         dongs = {("99999", "12300"): bldg_hub_service.index_dong([bldg_hub_service.simplify(r) for r in rows], True)}
-        bid = "9999912300100090000000001"
-        either = bldg_hub_service.match_record(dongs, bid, "", "", "", "")
+        numbers = ["9999912300100090000"]
+        either = bldg_hub_service.match_record(dongs, numbers, "", "", "", "")
         self.assertEqual((either["use"], either["floors"]), ("공동주택", None))
-        exact = bldg_hub_service.match_record(dongs, bid, "", "", "", "102동")
+        exact = bldg_hub_service.match_record(dongs, numbers, "", "", "", "102동")
         self.assertEqual(exact["floors"], 20)
+
+    def test_old_district_numbers(self):
+        """행정구역이 바뀌기 전 번호가 남은 건물도 지금의 번호로 대장을 찾는다"""
+        for old, new in (("4473025021", "3611025021"), ("4211010100", "5111010100"), ("4511110100", "5211110100"), ("4772025021", "2772025021"), ("1111010100", "1111010100")):
+            self.assertEqual("".join(bldg_hub_service.dong_key(old + "100010000")), new)
 
     def test_road_token_is_exact(self):
         self.assertEqual(bldg_hub_service.road_token("세종특별자치시 조치원읍 세종로 24"), "세종로 24")
@@ -66,6 +71,11 @@ class Viewport(unittest.TestCase):
         self.assertIn("구조(지붕):샌드위치패널", p["static_basket"])
         self.assertTrue(all(p["known"].values()))
         self.assertEqual(self.b["26"]["built_year"], 2015)  # 브이월드에 비어 있어 건축HUB 값을 쓴다
+        # 공장은 건물관리번호에 옛 지번이 남아 있어, 지적도의 필지 번호로 찾지 않으면 지붕을 모른다
+        with fake.installed(), mock.patch.object(fake, "PARCELS", []):
+            data = vworld_service.get_viewport_dataset(*VIEW)
+        factory = next(f["properties"] for f in data["buildings"]["features"] if f["properties"]["address"].endswith(" 24"))
+        self.assertFalse(factory["known"]["지붕"])
 
     def test_unknown_stays_unknown(self):
         p = self.b["28"]

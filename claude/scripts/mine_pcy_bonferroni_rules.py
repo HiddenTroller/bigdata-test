@@ -4,8 +4,10 @@
 1. 건축물 화재 전체에서 PCY로 최소 지지도 1% 이상인 쌍을 찾는다.
    피해 여부는 보지 않고 '얼마나 자주 나오나'만으로 고르므로, 뒤의 검정에 유리한 후보를 미리 고르는 일이 없다.
 2. 규칙이 될 수 있는 쌍만 남긴다 (fire_data.is_valid_pair).
-3. 쌍마다 '대형 재산피해'와 '인명피해' 두 가지를 단측 피셔 정확검정으로 검정한다.
-   검정 횟수 = 쌍 수 × 2 이고, 유의수준은 0.05 / 검정 횟수다.
+3. 쌍마다 '대형 재산피해'와 '인명피해' 두 가지를 검정한다. 검정 횟수 = 쌍 수 × 2 이고, 유의수준은 0.05 / 검정 횟수다. 두 검정을 모두 통과해야 한다.
+   - 단측 피셔 정확검정: 전체 화재의 평균보다 피해가 잦은가
+   - 층화 검정: 같은 해, 같은 시도의 화재끼리 견줘도 잦은가. 시도마다 건물의 구성과 피해율이 함께 달라서,
+     전체 평균하고만 견주면 지역 차이만으로도 통과하는 쌍이 생긴다.
 4. 향상도(Lift) > 1 이면서 검정을 통과한 규칙은 하나도 빼지 않고 모두 쓴다.
    재산피해 점수에는 재산피해 검정을 통과한 규칙만, 인명피해 근거에는 인명피해 검정을 통과한 규칙만 쓴다.
 
@@ -53,6 +55,38 @@ def fisher_greater(k: int, drawn: int, positives: int, n: int) -> float:
     return min(1.0, math.exp(top) * math.fsum(math.exp(v - top) for v in logs))
 
 
+def stratified_greater(k: int, drawn: Counter[int], strata: Counter[int], positives: Counter[int]) -> tuple[float, float]:
+    """(기대 건수, P(X ≥ k)). 층(같은 해·같은 시도) 안에서는 피해가 조건과 상관없이 일어난다고 할 때의 값.
+
+    코크란-맨틀-헨젤 검정과 귀무가설이 같다. X는 층마다의 초기하분포를 더한 것인데, 그 꼬리확률은 바로 구하기 어려워
+    초기하분포를 분산이 조금 더 큰 이항분포로 바꾸고 안장점 근사(Lugannani-Rice)로 구한다. p값이 실제보다 조금 크게 나와 규칙을 덜 통과시키는 쪽이다.
+    """
+    expected, parts = 0.0, []
+    for s in sorted(drawn):
+        n, total, hurt = drawn[s], strata[s], positives[s]
+        if hurt:
+            expected += n * hurt / total
+            p, q = hurt / total, n / total
+            parts.append((n, p) if n * p * (1 - p) <= hurt * q * (1 - q) else (hurt, q))
+    if k <= expected:
+        return expected, 1.0
+    if k > sum(m for m, p in parts):
+        return expected, 0.0
+    t = math.log(k / expected)
+    for _ in range(50):  # K'(t) = k 를 뉴턴법으로 푼다
+        grown = [(m, p * math.exp(t) / (1 - p + p * math.exp(t))) for m, p in parts]
+        gap, curve = sum(m * p for m, p in grown) - k, sum(m * p * (1 - p) for m, p in grown)
+        if abs(gap) < 1e-9 * k or curve <= 0:
+            break
+        t -= max(-1.0, min(1.0, gap / curve))
+    log_growth = sum(m * math.log1p(p * math.expm1(t)) for m, p in parts)
+    w = math.sqrt(max(0.0, 2 * (t * k - log_growth)))
+    u = -math.expm1(-t) * math.sqrt(curve)
+    if w < 1e-6 or u <= 0:
+        return expected, 0.5
+    return expected, min(1.0, max(0.0, 0.5 * math.erfc(w / math.sqrt(2)) + math.exp(-w * w / 2) / math.sqrt(2 * math.pi) * (1 / u - 1 / w)))
+
+
 def _top_share(counter: Counter[str], total: int) -> str:
     if not counter:
         return "미상"
@@ -74,14 +108,22 @@ def derive_rules(fires: list[dict[str, Any]], threshold: float) -> tuple[list[di
     n_tests = 2 * len(pairs)
     alpha_adj = ALPHA / n_tests
 
+    # 같은 해·같은 시도를 한 층으로 본다
+    number = {place: i for i, place in enumerate(sorted({(f["year"], f["sido"]) for f in fires}))}
+    where = [number[(f["year"], f["sido"])] for f in fires]
+    strata = Counter(where)
+    hurt_in = {"prop": Counter(s for s, y in zip(where, is_prop) if y), "cas": Counter(s for s, y in zip(where, is_cas) if y)}
+    places: dict[mining.Itemset, Counter[int]] = {p: Counter() for p in pairs}
+
     prop_cnt: Counter[mining.Itemset] = Counter()
     cas_cnt: Counter[mining.Itemset] = Counter()
     cause_cnt: dict[mining.Itemset, Counter[str]] = {p: Counter() for p in pairs}
     spread_cnt: dict[mining.Itemset, Counter[str]] = {p: Counter() for p in pairs}
-    for f, b, p_flag, c_flag in zip(fires, baskets, is_prop, is_cas):
+    for f, b, place, p_flag, c_flag in zip(fires, baskets, where, is_prop, is_cas):
         for pair in combinations(b, 2):
             if pair not in pairs:
                 continue
+            places[pair][place] += 1
             prop_cnt[pair] += p_flag
             cas_cnt[pair] += c_flag
             if f["cause"]:
@@ -96,11 +138,13 @@ def derive_rules(fires: list[dict[str, Any]], threshold: float) -> tuple[list[di
         for key, cnt, positives in (("prop", prop_cnt[pair], n_prop), ("cas", cas_cnt[pair], n_cas)):
             lift = (cnt / total) / (positives / n)
             p = fisher_greater(cnt, total, positives, n)
+            p_same = stratified_greater(cnt, places[pair], strata, hurt_in[key])[1]
             r[f"count_{key}"] = cnt
             r[f"rate_{key}"] = round(cnt / total, 4)
             r[f"lift_{key}"] = round(lift, 4)
             r[f"p_{key}"] = p
-            r[f"pass_{key}"] = lift > 1 and p < alpha_adj
+            r[f"p_same_{key}"] = p_same
+            r[f"pass_{key}"] = lift > 1 and p < alpha_adj and p_same < alpha_adj
         r["top_cause"] = _top_share(cause_cnt[pair], total)
         r["top_spread"] = _top_share(spread_cnt[pair], total)
         tests.append(r)
@@ -111,7 +155,8 @@ def derive_rules(fires: list[dict[str, Any]], threshold: float) -> tuple[list[di
     def tally(key: str) -> dict[str, int]:
         above = [r for r in tests if r[f"lift_{key}"] > 1]
         passed = sum(r[f"pass_{key}"] for r in tests)
-        return {"pairs_tested": len(tests), "lift_above_1": len(above), "passed": passed, "rejected": len(above) - passed}
+        by_region = sum(r[f"p_{key}"] < alpha_adj and not r[f"pass_{key}"] for r in above)
+        return {"pairs_tested": len(tests), "lift_above_1": len(above), "passed": passed, "rejected": len(above) - passed, "only_by_region": by_region}
 
     info = {
         "n_building_fires": n,
@@ -124,7 +169,7 @@ def derive_rules(fires: list[dict[str, Any]], threshold: float) -> tuple[list[di
         "min_count": min_count,
         "pcy": pcy_stats,
         "bonferroni": {
-            "test": "단측 피셔 정확검정",
+            "test": "단측 피셔 정확검정과 층화 검정(같은 해·시도)을 모두 통과",
             "alpha": ALPHA,
             "n_pairs": len(pairs),
             "n_targets": 2,
@@ -138,6 +183,33 @@ def derive_rules(fires: list[dict[str, Any]], threshold: float) -> tuple[list[di
         "tests": tests,
     }
     return rules, info
+
+
+def attach_alone_rates(rules: list[dict[str, Any]], fires: list[dict[str, Any]], threshold: float) -> None:
+    """규칙마다 조건 하나만 맞는 화재의 피해율 [첫째만, 둘째만]을 적는다.
+
+    향상도는 전체 평균과 견준 값이라 한 조건만으로 이미 위험한 쌍도 높게 나온다. 함께 보여 줘야 두 조건이 함께라서 위험한지 알 수 있다.
+    다른 쪽 속성이 기록되지 않은 화재는 '아닌 것'으로 세지 않는다. 풍속은 항목이 없으면 5m/s 미만이라는 뜻이라 모두 센다.
+    """
+
+    def group(item: str) -> str:
+        dim = fire_data.dimension(item)
+        return "용도" if dim in fire_data.USE_DIMENSIONS else dim
+
+    with_item: dict[str, set[int]] = {}
+    recorded: dict[str, set[int]] = {}
+    for i, f in enumerate(fires):
+        for item in f["basket"]:
+            with_item.setdefault(item, set()).add(i)
+            recorded.setdefault(group(item), set()).add(i)
+    recorded["풍속"] = set(range(len(fires)))
+    hurt = {"prop": {i for i, f in enumerate(fires) if f["prop"] >= threshold}, "cas": {i for i, f in enumerate(fires) if f["cas"] > 0}}
+    for r in rules:
+        a, b = r["items"]
+        both = with_item[a] & with_item[b]
+        alone = (with_item[a] - both) & recorded[group(b)], (with_item[b] - both) & recorded[group(a)]
+        for key in scoring.TARGETS:
+            r[f"alone_{key}"] = [round(len(g & hurt[key]) / len(g), 4) if g else None for g in alone]
 
 
 def main() -> None:
@@ -160,16 +232,17 @@ def main() -> None:
     print(f"      검정 {b['n_pairs']}쌍 × 2 = {b['n_tests']}회, 유의수준 {b['alpha_adjusted']:.3g}")
     for key, name in (("prop", "재산"), ("cas", "인명")):
         t = b[key]
-        print(f"      {name}: 향상도>1 {t['lift_above_1']}쌍 → 통과 {t['passed']} / 기각 {t['rejected']}")
+        print(f"      {name}: 향상도>1 {t['lift_above_1']}쌍 → 통과 {t['passed']} / 기각 {t['rejected']} (그중 지역 차이로만 높았던 것 {t['only_by_region']})")
 
     # 평균보다 높아 보이지만 우연을 배제하지 못해 쓰지 않는 쌍
     rejected = [
-        {"target": key, "items": t["items"], "total_fires": t["total_fires"], "count": t[f"count_{key}"], "lift": t[f"lift_{key}"], "p": t[f"p_{key}"]}
+        {"target": key, "items": t["items"], "total_fires": t["total_fires"], "count": t[f"count_{key}"], "lift": t[f"lift_{key}"], "p": t[f"p_{key}"], "p_same": t[f"p_same_{key}"]}
         for key in scoring.TARGETS
         for t in sorted(tests, key=lambda t: -t[f"lift_{key}"])
         if t[f"lift_{key}"] > 1 and not t[f"pass_{key}"]
     ]
     score_info = scoring.attach_property_scores(rules, [f["basket"] for f in fires])
+    attach_alone_rates(rules, fires, threshold)
     out = {
         "metadata": {
             "algorithm": "PCY (k=2) + Bonferroni",

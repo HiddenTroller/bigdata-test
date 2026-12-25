@@ -9,9 +9,10 @@ import urllib.request
 from typing import Any
 
 from scripts import config
+from scripts.similar_fire_lsh import MIN_ALIKE
 
 API_URL = "https://api.upstage.ai/v1/chat/completions"
-DEFAULT_MODELS = ("solar-pro4", "solar-pro3", "solar-pro2")
+DEFAULT_MODELS = ("solar-pro4", "solar-pro3", "solar-pro2", "solar-mini-4-5")
 PRIORITIES = ("긴급", "중요", "권장")
 
 
@@ -103,6 +104,10 @@ def checklist_prompt(payload: dict[str, Any]) -> str:
         f"{_show(c.get('structure'))} · 원인 {_show(c.get('cause'))} · {_show(c.get('property_display'))} · {_show(c.get('casualties'))}"
         for i, c in enumerate(_dicts(payload.get("similar_cases"), 4), 1)
     ]
+    alike = section("alike")
+    causes = [f"{_show(c.get('cause'))} {round(100 * c['share'])}%" for c in _dicts(alike.get("causes"), 4) if isinstance(c.get("share"), (int, float))]
+    count = alike.get("n")
+    share = f"조건이 비슷한 화재 {count:,}건 전체의 발화요인: {', '.join(causes)}\n" if isinstance(count, int) and count >= MIN_ALIKE and causes else ""
     return f"""아래 자료만 근거로 건물 관리자가 바로 할 수 있는 화재 예방 안내를 써 주세요.
 
 [건물] (건축물대장·공간정보에서 확인된 값)
@@ -122,7 +127,7 @@ def checklist_prompt(payload: dict[str, Any]) -> str:
 {chr(10).join(rules) or '없음'}
 
 [비슷한 실제 화재] (다른 건물에서 난 화재이며 이 건물의 이력이 아님)
-{chr(10).join(cases) or '없음'}
+{share}{chr(10).join(cases) or '없음'}
 
 [출력 형식]
 {{"summary": "지금 조건에서 주의할 점을 자료를 근거로 2~3문장", "items": [{{"priority": "긴급|중요|권장", "title": "15자 안팎", "detail": "할 일 한 문장. 근거로 쓴 자료를 함께 적기"}}]}}
