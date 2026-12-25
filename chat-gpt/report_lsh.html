@@ -3,90 +3,157 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>건축물 화재의 피해 패턴 · Team01 수정 보고서</title>
+<title>건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</title>
+<link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eef2f5;color:#18324a;font:15px/1.65 "Noto Sans CJK KR","Malgun Gothic",sans-serif;word-break:keep-all}
-main,nav{max-width:1020px;margin:0 auto}nav,.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
-nav{padding:20px 2px}button,select,input,a{font:inherit;font-weight:600;font-size:14px;padding:8px 14px;border-radius:6px;border:1px solid #c4d0de;background:white;color:#18324a;text-decoration:none;max-width:100%}
-button,a{cursor:pointer}button.primary{background:#155883;color:white;border-color:#155883}section{padding:36px 46px 42px;background:white;border-radius:14px;margin-bottom:20px}
-h1,h2,h3,p{margin:0 0 13px}h1,h2{font-size:31px;line-height:1.38;letter-spacing:-1.2px;margin:14px 0 18px}h3{font-size:18px;margin:24px 0 8px}small,.small{font-size:.89em;color:#506579}header{font-weight:bold;letter-spacing:1px;font-size:13px;color:#116f71;border-bottom:2px solid #116f71;padding-bottom:10px}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:20px 0}.cards div{background:#eff6f8;padding:14px 16px;border-radius:8px}.cards b{display:block;color:#106769;font-size:26px}
-.note{border-left:3px solid #cf683b;background:#fff5ec;padding:12px 15px;margin:16px 0}
-table{border-collapse:collapse;width:100%;font-size:.91em;margin:10px 0 12px;font-variant-numeric:tabular-nums}
-td,th{padding:9px 6px;text-align:right;border-bottom:1px solid #d4dde7}
-td:first-child,th:first-child{text-align:left}th{background:#eef3f8;color:#284d65}tr{break-inside:avoid}tr.best{background:#e8f6f1}
-#rules td:first-child{width:46%}.scroll{overflow-x:auto}.scroll table{min-width:580px}
-#failure{color:#912929}#explore{font-size:14px}#pager{margin-top:15px}#rules{font-size:13px}
-@media(max-width:720px){main,nav{padding:10px}section{padding:20px 15px}.cards{grid-template-columns:1fr}h1,h2{font-size:24px}body{font-size:14px}}
+:root{--ink:#0f172a;--soft:#475569;--line:#d5dde7;--wash:#f3f6fa;--prop:#b65103;--cas:#824ed7;--burn:#088b7c;--gray:#8d99a8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e9edf2;color:var(--ink);font:15px/1.7 "Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+nav,main{max-width:980px;margin:0 auto}
+nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 4px}
+section{background:#fff;border-radius:12px;padding:34px 44px;margin-bottom:16px}
+h1{font-size:28px;line-height:1.35;letter-spacing:-.8px}
+h2{font-size:21px;line-height:1.4;letter-spacing:-.4px;margin-bottom:10px}
+h3{font-size:16px;margin:22px 0 6px}
+p{margin:0 0 10px}
+.lead{font-size:17px;color:var(--soft);margin-top:6px}
+.soft,small{font-size:13px;color:var(--soft)}
+ul{padding-left:20px;margin-bottom:10px}
+li{margin-bottom:4px}
+.box{background:var(--wash);border-radius:10px;padding:14px 18px;margin:14px 0}
+a,button,select,input{font:inherit;color:inherit}
+a.btn,button{display:inline-block;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 14px;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+button.primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+select,input{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;background:#fff;max-width:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.5;margin:8px 0 12px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:top}
+th{background:var(--wash);font-weight:600;color:var(--soft);overflow-wrap:normal}
+th:first-child,td:first-child{text-align:left}
+table.text td,table.text th{text-align:left}
+.left{display:block;text-align:left}
+tr.now td{font-weight:700;background:#eef4ff}
+tr{break-inside:avoid}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:12px 0}
+.three h4{font-size:14px;margin-bottom:6px}
+.heat{display:block;margin:-3px -5px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--prop) var(--p),#fff);line-height:1.35}
+.heat small{color:inherit;opacity:.85}
+.hbar{display:grid;grid-template-columns:18px 1fr 50px;align-items:center;gap:8px;font-size:13px;height:24px}
+.hbar i{display:block;height:14px;border-radius:0 4px 4px 0}
+.hbar b{text-align:right;font-variant-numeric:tabular-nums}
+.average{position:relative}
+.average::after{content:"";position:absolute;top:0;bottom:0;left:calc(26px + (100% - 84px)*var(--at));border-left:1.5px dashed var(--soft)}
+svg text{font:12px "Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;fill:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+#failure{color:#a32a1b;font-weight:600}
+@media(max-width:720px){section{padding:20px 16px}.three{grid-template-columns:1fr}h1{font-size:23px}}
 @page{size:A4;margin:15mm 14mm}
 @media print{
-*{print-color-adjust:exact}
-body{background:white;font-size:13px}section{padding:0;margin:0;break-after:page}section:last-child{break-after:auto}
-nav,button,#filters{display:none!important}h2,h1{font-size:25px}h3{font-size:16px;margin:17px 0 6px}th,td{padding:6px 4px}
-.cards{grid-template-columns:repeat(3,1fr)}.cards b{font-size:22px}.scroll{overflow:visible}#rules{font-size:11px}
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+body{background:#fff;font-size:11pt;line-height:1.6}
+nav,.screen{display:none!important}
+section{padding:0;margin:0 0 9mm;border-radius:0}
+h2,h3{break-after:avoid}
+.three,.box,svg{break-inside:avoid}
+table{font-size:9pt}.scroll{overflow:visible}
+td:not(:first-child){white-space:nowrap}
+.scroll:not(#rules) table{break-inside:avoid}
 }
 </style>
 </head>
 <body>
-<nav><a href="index_lsh.html">← 지도 보기</a><span>빅데이터개론 · Team01</span><button class="primary" onclick="window.print()">보고서 인쇄 · PDF</button></nav>
+<nav><a class="btn" href="index_lsh.html">지도로</a><button class="primary" type="button" onclick="window.print()">인쇄 · PDF</button></nav>
 <main>
-<p id="failure" role="status">검증 결과를 불러오는 중입니다.</p>
+<p id="failure" role="alert"></p>
 <section>
-<header>01　 연구 질문과 데이터　 /　2020–2025</header>
-<h1>어떤 건축물 화재에서 피해가 더 컸을까?</h1>
-<p>같은 조건을 가진 화재에서 큰 재산피해나 사상자가 평균보다 자주 발생했는지 조사했다. 소방청 화재현황의 사건 한 건을 장바구니 하나로 보고 용도, 구조, 층수, 시간대, 계절, 습도를 품목으로 바꿨다. PCY가 찾은 조건 쌍은 재산피해와 인명피해에 대해 따로 검정했다.</p>
-<div id="cards" class="cards"></div>
-<h3>영상 첫 사례의 분모를 바로잡다</h3>
-<div class="scroll" id="steel"></div>
-<p>영상의 10.7%는 대형 재산피해 9,878건 중 철골조·심야였던 1,061건의 비율이다. 같은 조건이 나머지 화재에서 차지한 비중은 2,162/141,015다. 두 비중의 보정 비율 7.00배와, 조건을 만족한 화재의 피해율을 전체 피해율로 나눈 Lift 5.03배는 다른 수치다.</p>
-<p class="note">수정 지도는 화재유형이 ‘건축,구조물’인 사건 중 사전에 알 수 있는 품목이 3개 이상인 사건을 사용한다. 도착 시간을 제외하면서 종전 검색 표본 148,338건에서 한 건이 더 빠졌다. 이 기준을 규칙, 트리, 사례 검색에 공통 적용했다.</p>
-<h3>Apriori와 PCY의 빈발쌍 비교</h3>
-<div class="scroll" id="mining"></div>
-<p class="small">각 표본에서 독립 전수 집계와 두 알고리즘의 빈발쌍 및 빈도까지 일치했다. 이론 후보는 빈발 단일 품목의 모든 쌍이다. 출현 후보는 한 번 이상 관측된 쌍이다. 앞의 두 행은 제출 코드와 같이 1%를 내림하고 수정 표본은 올림했다. 이 비교용 1%와 규칙 검정용 최소 15건은 별도 기준이다.</p>
-<p id="cost"></p>
+  <p class="soft">빅데이터개론 2026-2 · Team01</p>
+  <h1>Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</h1>
+  <p class="lead">MinHash·LSH 유사 사례 탐색과 의사결정나무 비교를 중심으로</p>
+  <div class="box"><ul id="summary"></ul></div>
+  <h2>1. 무엇을 피해라고 부르나</h2>
+  <p id="data"></p>
+  <div class="scroll" id="targets"></div>
+  <p class="soft" id="official"></p>
+  <p>장바구니에는 불이 나기 전에 정해져 있는 조건만 넣었다. 용도, 구조, 지붕, 층수, 연면적, 시간대, 계절, 습도, 풍속이다. 도착 시각이나 발화요인처럼 불이 난 뒤에 아는 값은 넣지 않았다.</p>
 </section>
 <section>
-<header>02　 미래 시점 검증　 /　2020–2023 학습 → 2024–2025 시험</header>
-<h2>같은 시험 화재에서 단순 기준과 비교했다</h2>
-<p id="split"></p>
-<div class="scroll" id="metrics"></div>
-<p class="small">AUC는 두 집단의 순위 구분 능력이며 괄호는 Hanley–McNeil 근사 95% 구간이다. 상위 10%는 높은 점수를 받은 시험 화재 중 해당 피해가 발생한 비율이다. 경계 동점은 비례 배분했다. 연도·시도·용도별 결과는 검증 JSON에 수록했다.</p>
-<p class="note" id="diff"></p>
-<h3>학습 당시 통과한 규칙이 이후에도 유지됐는가?</h3>
-<p id="protocol"></p>
-<div class="scroll" id="hold"></div>
-<p>이 표는 미래 사건에서 효과 크기를 확인한 결과다. 영상의 130/130은 다른 선별 절차와 비율 배수를 사용한 제출 수치로, 후보 목록을 확인할 수 없었다. 수정판의 분모는 학습 시점에 각 피해 유형에서 통과한 규칙 수다. 미래에 다시 유의하다는 의미는 없다.</p>
+  <h2>2. 자주 함께 나온 조건 찾기: A-Priori와 PCY</h2>
+  <p>두 알고리즘은 빈발 쌍과 그 횟수까지 똑같이 찾았다. PCY는 첫 번째 훑기에서 쌍을 해시 버킷에 미리 세어, 두 번째 훑기에서 셀 후보를 줄인다.</p>
+  <div class="scroll" id="mining"></div>
+  <p id="mining-note"></p>
+  <h3>PCY는 언제 유리한가</h3>
+  <p>항목을 잘게 나누고 최소 지지도를 낮출수록 한 번도 자주 나오지 않는 쌍이 많아져 PCY가 메모리를 크게 아낀다. 시간은 이 자료에서 늘 A-Priori가 짧았다. 버킷에 쌍을 세는 일이 줄어든 후보만큼의 이득보다 컸다.</p>
+  <div class="scroll" id="detail"></div>
 </section>
 <section>
-<header>03　 지도와 사례 검색　 /　기능과 한계</header>
-<h2>건물 하나를 선택했을 때 무엇을 읽을 수 있나?</h2>
-<h3>재산피해와 인명피해의 근거</h3>
-<p>재산피해 지수는 해당 유형 검정을 통과한 최대 Lift의 밑이 2인 로그에 23을 곱하고, 규칙 2개면 3점, 3개 이상이면 6점을 더한 뒤 반올림해 60점으로 제한한다. 여기에 노후도 10점, 구조 10점, 20m 인접 밀집도 8점, 화기업소 근접 매칭 12점을 더한다. 확인할 수 없는 물리 항목은 가능 범위로 표시한다.</p>
-<p>인명피해는 연면적을 더한 깊이 6의 CART를 사용한다. 잎의 사상 사건 비율을 전체 평균으로 나눈 뒤 평균의 3배를 100점으로 환산한다. 인명 PCY 규칙은 설명용이다. 예를 들어 심야·공동주택의 인명 Lift 2.08은 재산피해 점수에 더하지 않는다.</p>
-<p class="note">학습 자료에 노후도, 밀집도, 화기업소가 없어 물리 점수 중 30점과 전체 100점은 검증하지 못했다. 가점, 등급 경계, 환산 상한은 연구팀의 선택이다. 비발생 건물과 노출 기간이 없어 건물별 화재 발생 확률이나 공식 안전 등급을 제시할 수 없다.</p>
-<h3>유사 사건을 얼마나 잘 찾았나?</h3>
-<p>품목과 통과 규칙을 40개 MinHash 값으로 바꾸고 2개씩 20개 밴드로 묶어 후보를 찾았다. 같은 용도·피해 조건과 중복 제거 기준을 적용하고 자카드 유사도로 순위를 정했다. 지역 집계는 별도로 수행했다.</p>
-<div class="cards" id="lsh"></div>
-<p id="speed"></p>
-<p>지역별 건수는 같은 용도·관서명 기준의 사례 수다. 무사상·100만원 미만 및 그중 접수 후 10분 내 완진은 탐색용 구분이다. 실제 실내 발화나 자체 진압은 이 조건만으로 판정할 수 없다.</p>
-<h3>운영 검증의 경계</h3>
-<p>V-World와 건축HUB의 주소·위치 결합은 오매칭 가능성이 있다. Solar는 건물 속성·규칙·유사 사례를 인용하는 초안을 생성한다. 실인증 다지역 조회, 전문가의 AI 문장 평가, Windows 단일 실행파일 작동은 별도 검증이 필요하다. SON 및 사고 경위 원문 태깅은 구현 범위에서 제외했다.</p>
+  <h2>3. 우연히 높아 보이는 쌍 거르기</h2>
+  <p id="testing"></p>
+  <div class="scroll" id="rules-future"></div>
+  <p class="soft">2020–2023년 화재로 고른 규칙을 2024–2025년 화재에서 다시 잰 값이다. ‘다시 유의’는 시험 기간의 화재만으로도 본페로니 검정을 통과한 규칙 수다.</p>
+  <h3>제출 보고서의 ‘M=477, 130/130’은 다시 나오나</h3>
+  <p>다시 나온다. 저장소에 스크립트가 없어 조건을 찾아 맞췄고, 보고서에 적힌 열두 숫자가 모두 같았다. 다만 그 실험은 지도의 규칙과 기준이 달랐고, 불이 난 뒤에 생기는 ‘출동도착’이 조건에 들어 있었다. 하나씩 고치면 아래와 같다.</p>
+  <div class="scroll" id="reproduce"></div>
+</section>
+<section>
+  <h2>4. 점수를 만들고 미래의 화재로 확인하기</h2>
+  <p>예전 점수에는 PCY 60점, 구조 10점, 노후도 10점처럼 사람이 정한 배점이 있었다. 근거를 찾지 못해 모두 없앴다. 지금은 PCY가 찾은 빈발 항목과 본페로니를 통과한 쌍을 로지스틱 회귀에 넣어 가중치를 자료에서 추정한다. 점수는 과거 화재 가운데 예측이 이보다 낮은 화재의 비율이고, 등급은 점수를 20점씩 나눈 것이다.</p>
+  <p id="split"></p>
+  <div class="three" id="grades"></div>
+  <p class="soft">등급마다 시험 기간 화재에서 실제로 피해가 난 비율이다. 세 그림의 눈금은 같다.</p>
+  <h3>다른 방법과 견주면</h3>
+  <div class="scroll" id="methods"></div>
+  <p class="soft">AUC는 0.5가 동전 던지기, 1이 완벽이다. 상위 10%는 점수가 높은 화재 10% 가운데 실제로 피해가 난 비율이다. Brier는 예측 확률의 평균 제곱 오차로 작을수록 좋다.</p>
+  <h3>예측 비율은 실제 비율과 맞나</h3>
+  <div class="three" id="calibration"></div>
+  <p class="soft" id="calibration-note"></p>
+  <h3>고치기 전과 견주면</h3>
+  <div class="scroll" id="versions"></div>
+  <p class="soft">판마다 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재와 같은 정답으로 다시 채점했다.</p>
+</section>
+<section>
+  <h2>5. 세 가지 평가는 얼마나 다른가</h2>
+  <p>연구팀이 정한 배점, 공식 기준, PCY 기반 점수는 재는 것이 다르다. 한 척도로 합치지 않고, 같은 화재를 어떤 순서로 줄 세우는지만 견줬다.</p>
+  <div class="scroll" id="three-ways"></div>
+  <div class="scroll" id="cross"></div>
+  <p class="soft">2024–2025년 화재를 두 평가로 나눠, 칸마다 재산피해가 컸던 비율과 건수를 적었다. 30건보다 적은 칸은 건수만 적었다.</p>
+  <p id="three-note"></p>
+  <h3>설정을 바꿔도 결과가 같나</h3>
+  <div class="scroll" id="sensitivity"></div>
+  <p id="sensitivity-note"></p>
+  <h3>건물 정보가 비어 있으면</h3>
+  <p id="unknown"></p>
+  <div class="scroll" id="hidden"></div>
+</section>
+<section>
+  <h2>6. 비슷한 과거 화재 찾기: MinHash와 LSH</h2>
+  <p id="lsh"></p>
+  <div class="scroll" id="lsh-grid"></div>
+  <p id="lsh-check"></p>
+  <h2 style="margin-top:26px">7. 작게 끝난 불과 크게 번진 불</h2>
+  <p id="small"></p>
+  <div class="scroll" id="small-causes"></div>
+  <p id="arrival"></p>
+  <p class="soft">원자료에는 불이 난 곳이 실내인지, 소방대가 오기 전에 누가 껐는지 적는 칸이 없다. 그래서 일찍 꺼진 불을 실내 화재나 자체 진압으로 부르지 않았다.</p>
+</section>
+<section>
+  <h2>8. 이 결과로 말할 수 없는 것</h2>
+  <ul id="limits"></ul>
 </section>
 <section id="explore">
-<header>04　 규칙 탐색　 /　2020–2025 전체 학습</header>
-<h2>어떤 조건 쌍이 검정을 통과했나?</h2>
-<p id="deploy"></p>
-<div id="filters" class="row">
-<select id="target" aria-label="피해 유형"><option value="prop">대형 재산피해</option><option value="cas">인명피해</option></select>
-<select id="passed" aria-label="선별 결과"><option value="yes">통과</option><option value="no">미통과</option><option value="all">모든 후보</option></select>
-<input id="query" type="search" aria-label="규칙 필터" placeholder="철골조, 심야 등">
-<button id="save">검색 결과 CSV</button></div>
-<p id="count"></p><div class="scroll" id="rules"></div>
-<div class="row" id="pager"><button id="prev">이전</button><small>현재 페이지를 인쇄합니다. 전체 선택 결과는 CSV로 저장하세요.</small><button id="next">다음</button></div>
-<h3>판정 기준</h3>
-<p>피해 결과를 보지 않고 전체 사건에서 15건 이상 관측한 두 품목을 고른다. 건물 속성을 하나 이상 포함하고 장소 대분류와 중분류가 동시에 들어간 쌍은 제외한다. 두 유형 각각 단측 Fisher 검정에 본페로니 보정을 적용하고, 해당 피해 5건 이상, 비율 배수 1.15 이상을 함께 요구한다. 미통과는 관계가 없다는 증명이 아니다.</p>
-<p class="small">비율 배수는 피해군 내 조건 출현율을 비피해군 내 조건 출현율로 나눈다. 비피해군의 조건 일치 건수에 0.5를 더한다. Lift는 이런 보정 없이 조건부 피해율을 전체 피해율로 나눈다. 1e-16보다 작은 p는 &lt;1e-16으로 표기했다.</p>
+  <h2>9. 규칙 찾아보기</h2>
+  <p id="explore-note"></p>
+  <div class="row screen">
+    <select id="target" aria-label="피해"><option value="prop">재산피해</option><option value="cas">인명피해</option><option value="burn">확산</option></select>
+    <select id="passed" aria-label="검정 결과"><option value="yes">통과</option><option value="no">기각</option><option value="all">전부</option></select>
+    <input id="query" type="search" placeholder="철골조 심야" aria-label="조건 찾기">
+    <button id="save" type="button">CSV 저장</button>
+  </div>
+  <p class="soft" id="count"></p>
+  <div class="scroll" id="rules"></div>
+  <div class="row screen"><button id="prev" type="button">이전</button><button id="next" type="button">다음</button></div>
 </section>
 </main>
 <script src="static/report.js"></script>
-</body></html>
+</body>
+</html>
