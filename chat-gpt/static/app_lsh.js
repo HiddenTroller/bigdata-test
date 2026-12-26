@@ -11,7 +11,7 @@
   const point = v => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(1) + "%p";
   const names = items => items.map(i => i.slice(i.indexOf(":") + 1)).join(" + ");
 
-  const NAMES = {prop: "재산피해", cas: "인명피해", burn: "확산"};
+  const NAMES = {prop: "재산피해", cas: "인명피해", burn: "대규모 소실"};
   // 피해마다 한 가지 색의 다섯 단계. 진할수록 위험하다.
   const RAMP = {
     prop: {A: "#640e02", B: "#8e2e00", C: "#b65103", D: "#db750b", E: "#eba259"},
@@ -118,12 +118,22 @@
     }
   }
 
+  function resetBuildings() {
+    features = [];
+    shown = null;
+    buildingLayer.clearLayers();
+    stationLayer.clearLayers();
+    if (selected) closeCards();
+    $("btn-csv").disabled = true;
+  }
+
   function drawBuildings(data) {
     regionLayer.clearLayers();
     labelLayer.clearLayers();
     buildingLayer.clearLayers();
     stationLayer.clearLayers();
     features = data.buildings.features;
+    $("btn-csv").disabled = !features.length;
     shown = L.geoJSON(data.buildings, {
       style: f => buildingStyle(f),
       onEachFeature: (f, l) => {
@@ -136,7 +146,7 @@
     }
     if (selected && !features.some(f => f.properties === selected)) {
       const again = features.find(f => f.properties.id === selected.id);
-      if (again) selected = again.properties;
+      if (again) select(again.properties); else closeCards();
     }
     const unknown = features.filter(f => !f.properties.static_basket.length).length;
     text("status-text", (demo ? `가상 건물 ${features.length}동입니다. 건물을 눌러 보세요.` : `화면에 건물 ${fmt(features.length)}동이 있습니다.`) + (unknown ? ` 이 가운데 ${fmt(unknown)}동은 대장 정보가 없어 판정하지 않았습니다.` : ""));
@@ -147,12 +157,14 @@
     const lv = level();
     document.querySelectorAll("[data-level]").forEach(b => b.classList.toggle("on", b.dataset.level === lv));
     legend();
+    $("btn-csv").innerHTML = lv === "building" ? "<span>화면 </span>CSV" : lv === "sido" ? "시도 CSV" : "시군구 CSV";
+    $("btn-csv").title = lv === "building" ? "조회한 건물 목록" : lv === "sido" ? "전국 시도 통계" : "전국 시군구 통계 · 읍면동 자료 없음";
     cancel("map");
     if (lv !== "building") {
-      buildingLayer.clearLayers();
-      stationLayer.clearLayers();
-      features = [];
+      resetBuildings();
       drawRegions(lv);
+      if (!stats || !shapes) return text("status-text", "구역 통계를 읽지 못했습니다. 새로고침 후 다시 시도하세요.");
+      $("btn-csv").disabled = false;
       text("status-text", lv === "emd" ? "읍면동은 경계만 있습니다. 색은 그 시군구의 값입니다." : `${LEVEL_NAMES[lv]}를 누르면 2020–2025년 화재 통계를 봅니다.`);
       return;
     }
@@ -161,12 +173,15 @@
       if (!map.getBounds().intersects(shown.getBounds())) text("status-text", "건물 조회에는 브이월드 키가 필요합니다. 지금은 가상 구역의 건물만 볼 수 있습니다.");
       return;
     }
+    resetBuildings();
+    regionLayer.clearLayers();
+    labelLayer.clearLayers();
     const b = map.getBounds(), box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(4)).join(",");
     if (seen.has(box)) return drawBuildings(seen.get(box));
     text("status-text", "건물 정보를 불러오는 중입니다.");
     request("map", "/api/vworld/buildings?bbox=" + box, null, data => {
       if (data.too_many) {
-        buildingLayer.clearLayers();
+        resetBuildings();
         return text("status-text", data.message);
       }
       if (!data.meta.notices.length) {
@@ -175,7 +190,7 @@
       }
       drawBuildings(data);
     }, err => {
-      buildingLayer.clearLayers();
+      resetBuildings();
       text("status-text", err);
     });
   }
@@ -185,24 +200,26 @@
     const row = (color, label, value) => `<div class="legend-row"><i style="background:${color}"></i><span>${label}</span><b>${value}</b></div>`;
     if (lv === "building") {
       const spec = score?.models[mode];
-      box.innerHTML = `<h2>${NAMES[mode]} 위험</h2><p class="muted">불이 났을 때 ${esc(damage(mode))} 가능성</p>` +
-        (spec ? `<div class="legend-head"><span>점수</span><span>실제 비율</span></div>` + spec.checked_grades.map((g, i) => row(RAMP[mode][g.grade], `${g.grade} ${80 - 20 * i}–${100 - 20 * i}`, pct(g.rate))).join("") : "") +
+      const benchmark = spec && Number.isFinite(spec.checked_limit) && spec.checked_grades?.length === 5;
+      const checkYears = score?.metadata.checked_on?.join("–");
+      box.innerHTML = `<h2>${NAMES[mode]} 위험</h2><p class="map-cut">지도 · ${esc(damage(mode))} 가능성</p>` +
+        (benchmark ? `<div class="check-note">검증용 모형 · ${checkYears}년<br>${damage(mode, true, spec.checked_limit)} 비율</div>` : "") +
+        (spec ? Scores.GRADES.map((g, i) => row(RAMP[mode][g], `${g} ${80 - 20 * i}–${100 - 20 * i}`, benchmark ? pct(spec.checked_grades[i].rate) : "")).join("") : "") +
         row(GRAY, "판정하지 않음", "") + `<div class="legend-row"><i class="dashed"></i><span>모르는 속성에 따라 등급이 달라짐</span></div>` +
-        (spec ? `<p class="muted">실제 비율은 배우지 않은 2024–2025년 화재로 잰 값</p>` : "");
+        (mode === "burn" ? `<p class="check-note">옆 건물로 번질 확률은 알 수 없습니다.</p>` : "");
       return;
     }
     if (!stats) {box.innerHTML = ""; return;}
     const cuts = rowsOf(lv).cuts[mode];
-    box.innerHTML = `<h2>${NAMES[mode]} 비율</h2><p class="muted">건축물 화재 가운데 ${esc(damage(mode, true))} 비율, 2020–2025년</p>` +
+    box.innerHTML = `<h2>${NAMES[mode]} 비율 · ${lv === "sido" ? "시도" : "시군구"}</h2>${lv === "emd" ? "<p class=check-note>읍면동은 경계만 표시합니다.</p>" : ""}<p class="muted">건축물 화재 가운데 ${esc(damage(mode, true))} 비율, 2020–2025년</p>` +
       Scores.GRADES.map((g, i) => row(RAMP[mode][g], i === 4 ? `${pct(cuts[0])} 미만` : `${pct(cuts[3 - i])} 이상`, "")).join("") +
       `<p class="muted">전국 ${pct(stats.nation[mode].rate)}. 건물 수로 나눈 화재 발생률이 아닙니다.</p>`;
   }
   // 피해의 기준을 문장에 넣을 모양으로. "불이 났을 때 (재산피해가 5,132만 원 이상일) 가능성"
-  function damage(t, past = false) {
-    const limit = score?.models[t].limit;
+  function damage(t, past = false, limit = score?.models[t].limit) {
     if (t === "cas") return past ? "사상자가 나온" : "사상자가 나올";
     if (!limit) return `${NAMES[t]}가 상위 5%에 ${past ? "든" : "들"}`;
-    return t === "prop" ? `재산피해가 ${fmt(Math.floor(limit / 10))}만 원 이상${past ? "인" : "일"}` : `${fmt(limit)}㎡ 이상 ${past ? "탄" : "탈"}`;
+    return t === "prop" ? `재산피해가 ${fmt(limit / 10)}만 원 이상${past ? "인" : "일"}` : `${fmt(limit)}㎡ 이상 ${past ? "탄" : "탈"}`;
   }
   const warning = () => [!score && "점수 자료를 읽지 못했습니다. python reproduce.py로 다시 만드세요.", !stats && "구역 통계를 읽지 못했습니다.", tileError && "배경 지도를 받지 못했습니다."].filter(Boolean).join(" ");
 
@@ -227,7 +244,7 @@
     clearTimeout(caseTimer);
     cancel("cases", "ai");
     route.clearLayers();
-    selected = region = null;
+    selected = region = peers = null;
     cases = [];
     show("info-card", false);
     show("region-card", false);
@@ -236,6 +253,7 @@
   }
 
   function select(p) {
+    cancel("cases", "ai");
     const other = selected !== p;
     if (other) {
       closeCards();
@@ -269,7 +287,8 @@
     if (!score) return "점수 자료를 읽지 못해 계산하지 않았습니다.";
     if (!r) return "건축물대장에서 용도·구조·지붕·층수·연면적을 하나도 확인하지 못했습니다. 위험이 낮다는 뜻이 아닙니다.";
     const base = score.models[mode].base_rate;
-    let out = `지금 조건에서 이 건물에 불이 났을 때 ${damage(mode)} 가능성은 ${pct(r.probability)}입니다. 과거 건축물 화재 평균 ${pct(base)}의 ${r.ratio.toFixed(1)}배입니다.`;
+    let out = `지금 조건으로 추정한 화재 시 ${damage(mode)} 가능성은 ${pct(r.probability)}입니다. 과거 건축물 화재 평균 ${pct(base)}의 ${r.ratio.toFixed(1)}배입니다.`;
+    if (mode === "burn") out += " 소실면적을 평가합니다. 화재가 번지는 속도나 인접 건물로의 전파를 예측하지 않습니다.";
     if (r.missing.length) out += ` 확인하지 못한 속성(${r.missing.join("·")})에 따라 점수가 ${points(r.low)}–${points(r.high)}점일 수 있습니다.`;
     return out;
   }
@@ -474,7 +493,8 @@
         ...Scores.TARGETS.flatMap(t => {const r = resultOf(p, t); return r ? [points(r.score, 1), r.grade, r.probability.toFixed(4), `${points(r.low, 1)}~${points(r.high, 1)}`] : ["", "판정하지 않음", "", ""];}),
         Scores.missing(p.static_basket).join("·"), ...(p.official || []).map(o => o.state), $("weather-text").textContent]);
     } else {
-      head = ["구역", "건축물 화재(2020–2025)", ...Scores.TARGETS.flatMap(t => [`${NAMES[t]} 건수`, `${NAMES[t]} 비율`, `${NAMES[t]} 95% 구간`, `${NAMES[t]} 조건으로 예상`])];
+      if (!stats || !shapes) return text("status-text", "저장할 구역 통계가 없습니다.");
+      head = [lv === "sido" ? "시도" : "시군구", "건축물 화재(2020–2025)", ...Scores.TARGETS.flatMap(t => [`${NAMES[t]} 건수`, `${NAMES[t]} 비율`, `${NAMES[t]} 95% 구간`, `${NAMES[t]} 조건으로 예상`])];
       rows = Object.entries(rowsOf(lv).rows).map(([name, r]) => [name, r.fires, ...Scores.TARGETS.flatMap(t => [r[t].hits, r[t].rate, r[t].ci95.join("~"), r[t].expected])]);
     }
     const url = URL.createObjectURL(new Blob(["\ufeff" + [head, ...rows].map(r => r.map(cellText).join(",")).join("\r\n")], {type: "text/csv;charset=utf-8"}));
@@ -520,6 +540,14 @@
     $("btn-ai").onclick = makeChecklist;
     $("rg-zoom").onclick = () => {const box = region.box; closeCards(); map.fitBounds(box, {maxZoom: 16});};
     for (const id of ["scope", "exact"]) $(id).onchange = () => {if (selected) findCases(selected);};
+    // 이동 중과 다음 조회까지의 대기 시간에도 이전 화면을 저장하지 않는다.
+    map.on("movestart", () => {
+      if (!ready) return;
+      clearTimeout(moveTimer);
+      cancel("map", "weather");
+      closeCards();
+      resetBuildings();
+    });
     map.on("moveend", () => {
       if (!ready) return;
       clearTimeout(moveTimer);
@@ -534,7 +562,16 @@
     if (!status) return text("status-text", "서버에 연결하지 못했습니다. python server_lsh.py로 다시 여세요.");
     keys = status.keys;
     if (Scores.valid(model, found)) {score = Scores.prepare(model); rules = found;}
-    if (regionStats && topo) {stats = regionStats; shapes = Regions.decode(topo);}
+    if (regionStats?.sido?.rows && regionStats?.sgg?.rows && topo) {
+      try {
+        const decoded = Regions.decode(topo);
+        if (["sido","sgg","emd"].every(lv => decoded[lv].every(({properties:p}) =>
+            lv === "sido" ? regionStats.sido.rows[p.sido] : regionStats.sgg.rows[p.sgg]))) {
+          shapes = decoded;
+          stats = regionStats;
+        }
+      } catch { /* 경계 파일이 깨져도 건물 조회는 유지한다. */ }
+    }
     if (keys.vworld) {
       const tiles = L.tileLayer("/api/vworld/wmts/Base/{z}/{y}/{x}", {attribution: "배경 지도·건물 © 브이월드", maxZoom: 19}).addTo(map);
       tiles.on("tileerror", () => {if (!tileError) {tileError = true; text("warning", warning());}});
@@ -544,7 +581,7 @@
       $("map").classList.add("plain");
     }
     map.attributionControl.setPrefix("Leaflet").addAttribution("구역 경계 통계청(2018) · 화재 자료 소방청(2020–2025)");
-    text("sources", keys.vworld ? `건축HUB ${keys.building_hub ? "연결" : "키 없음"} · Solar ${keys.solar ? "연결" : "키 없음"}` : "시연 모드");
+    text("sources", keys.vworld ? `건축HUB ${keys.building_hub ? "키 설정" : "키 없음"} · Solar ${keys.solar ? "키 설정" : "키 없음"}` : "시연 모드");
     text("warning", warning());
     setMode("prop");
     ready = true;

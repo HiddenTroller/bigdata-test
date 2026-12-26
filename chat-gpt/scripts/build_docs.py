@@ -37,14 +37,14 @@ def sec(s: dict[str, float]) -> str:
 
 
 def won(thousand: float) -> str:
-    return f"{int(thousand // 10):,}만 원"
+    return f"{thousand / 10:,.1f}만 원"
 
 
 def short(items: Iterable[str]) -> str:
     return " + ".join(i.split(":", 1)[1] for i in items)
 
 
-D = {name: load_json(f"{name}.json") for name in ("pcy_rules", "validation_report", "sensitivity", "comparison", "submission_check", "mining", "lsh_benchmark", "lsh_check", "small_fires", "audit", "score_model", "pair_checks")}
+D = {name: load_json(f"{name}.json") for name in ("pcy_rules", "validation_report", "sensitivity", "comparison", "submission_check", "mining", "lsh_benchmark", "lsh_check", "small_fires", "audit", "score_model", "pair_checks", "place_patterns")}
 META, REPORT, T = D["pcy_rules"]["metadata"], D["validation_report"], D["validation_report"]["targets"]
 
 
@@ -108,10 +108,19 @@ def report_doc() -> str:
         f"각 판의 코드로 2020–2023년 화재를 배우게 하고, 2024–2025년 건축물 화재 {D['comparison']['n_test']:,}건을 같은 정답으로 채점했습니다. "
         f"지금 판과 ChatGPT 수정본의 재산피해 AUC 차이는 {gap['chatgpt']['value']:+.4f} (95% 구간 {gap['chatgpt']['ci95'][0]:+.4f} ~ {gap['chatgpt']['ci95'][1]:+.4f})입니다.",
         "인명피해는 조금만 좋아졌고 여전히 약합니다. 이유는 5절에 있습니다.",
+        "### 지도와 검증에 적용한 피해 기준",
+        f"지도는 2020–2025년 건축물 화재로 다시 학습해 재산피해 {won(META['limits']['prop'])} 이상, 소실면적 {META['limits']['burn']:g}㎡ 이상을 구분합니다. "
+        f"검증은 2020–2023년에 정한 재산피해 {won(REPORT['limits']['prop'])} 이상, 소실면적 {REPORT['limits']['burn']:g}㎡ 이상으로 2024–2025년 화재를 평가했습니다. 두 경우 모두 사상자 1명 이상을 인명피해로 분류합니다. 소실면적으로 인접 건물 전파나 확산 속도를 알 수 없습니다.",
+        "### 장소 대분류 × 발화요인 × 최초착화물",
+        f"세 항목이 확인된 {D['place_patterns']['used']:,}건을 분석했습니다. 미상·기타 등 {D['place_patterns']['excluded']:,}건을 제외했습니다. "
+        f"최소 지지도 1%인 {D['place_patterns']['minimum']:,}건 이상 조합 {len(D['place_patterns']['patterns'])}개가 Apriori·PCY·직접 집계 모두 일치했습니다. 발화요인과 최초착화물은 사후 분석에만 사용합니다.",
+        "지지도는 세 조건이 함께 나온 비율입니다. 신뢰도는 장소와 발화요인이 같을 때 해당 물건에 먼저 불이 붙은 비율입니다. 이를 전체에서 그 물건이 처음 탄 비율로 나누면 향상도입니다.",
+        table(["장소", "발화요인", "최초착화물", "건수", "지지도", "신뢰도", "향상도"],
+              [[r["place"], r["cause"], r["first"], f"{r['count']:,}", pct(r["support"],2), pct(r["confidence"],2), f"{r['lift']:.2f}"] for r in D["place_patterns"]["patterns"]]),
         "## 2. 달라진 것",
         table(["항목", "ChatGPT 수정본", "지금"], [
             ["점수", "PCY 60점 + 구조·노후·밀집·업소 40점, 사람이 정한 계수와 경계", f"PCY 빈발 항목 {len(META['frequent_items'])}개와 본페로니를 통과한 쌍을 로지스틱 회귀에 넣어 가중치를 추정. 점수는 과거 화재 안의 백분위"],
-            ["피해", "재산피해, 인명피해", "재산피해, 인명피해, 확산(소실면적 상위 5%)"],
+            ["피해", "재산피해, 인명피해", "재산피해, 인명피해, 대규모 소실(소실면적 상위 5%)"],
             ["인명피해 모형", "깊이 6 결정 트리", "세 피해 모두 같은 방법. 결정 트리는 비교용"],
             ["모르는 건물 속성", "가능 범위만 표시하고 규칙은 걸리지 않은 것으로 봄", "과거 화재의 비율로 평균하고, 가능한 경우의 90%가 드는 점수 범위를 함께 표시"],
             ["규칙 검정", "441쌍 × 2 = 882번, 추가 조건 있음", f"{META['n_pairs']}쌍 × 3 = {META['n_tests']:,}번. 전체 평균과 견준 피셔 검정과 같은 해·시도끼리 견준 층화 검정을 모두 통과해야 함"],
@@ -122,8 +131,8 @@ def report_doc() -> str:
         ]),
         "## 3. ChatGPT 수정본에서 더 찾은 오류",
         table(["#", "문제", "영향", "고친 내용"], [[i, *e] for i, e in enumerate(ERRORS, 1)]),
-        "## 4. 제출 영상과 PDF에서 바꿀 곳",
-        "영상과 원본 PDF는 고치지 않았습니다. 지금 프로그램에 맞추려면 아래를 바꾸면 됩니다.",
+        "## 4. 원본 영상 및 PDF와의 차이",
+        "아래 시각은 원래 제출본 기준입니다. [새 시연 영상](Team01-revised.mp4)과 [새 보고서](Team01-revised.pdf)는 현재 프로그램으로 만들었습니다. 실주소 시연은 인증키가 없어 가상 건물로 대체했습니다.",
         table(["위치", "지금 내용", "바꿀 내용"], [
             ["영상 00:13", "철골조 + 심야 10.7% (1,061/9,878) 대 1.5%, '위험 배수 7.0배'", f"같은 조건의 화재 {steel['total_fires']:,}건 가운데 {steel['count_prop']:,}건({pct(steel['rate_prop'])})이 큰 재산피해, 평균의 {steel['lift_prop']:.2f}배. 10.7%는 반대로 '큰 피해 화재 가운데 이 조건의 비율'이고, 7.0배는 그것을 나머지 화재 속 비율로 나눈 값이라 '이 조건이면 큰 피해가 7배'라는 뜻이 아님. 같은 방법으로 지금 자료를 세면 {pct(inside)} 대 {pct(outside)}"],
             ["영상 00:26, PDF 1–2쪽", "건축물 화재 150,893건", f"{META['n_fires']:,}건. 원래 숫자에는 쓰레기·선박 화재가 섞여 있음"],
@@ -131,9 +140,9 @@ def report_doc() -> str:
             ["영상 01:06, PDF 2쪽", "M=477, 130/130, 기각 46개 중 34개 유지", f"숫자는 재현됨. 다만 불이 난 뒤의 값인 '출동도착'이 들어간 별도 실험. 지금 규칙으로는 재산피해 통과 {kept['passed']['n']}개 가운데 {kept['passed']['lift_above_1']}개 유지, 기각 {kept['rejected']['n']}개 가운데 {kept['rejected']['lift_above_1']}개 유지"],
             ["영상 01:15–01:28", "인명피해 AUC 0.4882 → 0.6257", f"{T['cas']['methods']['map']['auc']:.3f}. 0.4882는 재산피해 점수를 인명피해에 쓴 값이라 '개선'으로 부르기 어려움"],
             ["영상 01:33–01:56", "조치원역의 AI 요약에 '교육연구시설'", "용도 코드 08(운수시설)을 교육연구시설로 바꾼 오류 때문. 고친 뒤 실제 키로 다시 찍기"],
-            ["영상 02:01", "조치원역 59 → 87점", "점수의 뜻이 바뀌어 다시 찍어야 함. 당시 입력값이 남아 있지 않아 87점은 재현할 수 없고, 87에 맞추려고 보정하지도 않았음"],
-            ["영상 02:13", "장소를 옮겨도 이전 건물 카드가 남음", "고쳐짐. 다시 찍기"],
-            ["PDF 3쪽 AUC 표", "0.732, 0.7607, 0.626", f"재산피해 {m['map']['auc']:.3f}, 인명피해 {T['cas']['methods']['map']['auc']:.3f}, 확산 {T['burn']['methods']['map']['auc']:.3f}. 결정 트리({m['tree']['auc']:.3f})와 조건 하나({m['single']['auc']:.3f})도 함께 싣기"],
+            ["영상 02:01", "조치원역 59 → 87점", "새 영상에서는 가상 시연역을 사용함. 당시 입력값이 남아 있지 않아 87점은 재현할 수 없고, 87에 맞추려고 보정하지도 않았음"],
+            ["영상 02:13", "장소를 옮겨도 이전 건물 카드가 남음", "이동 시 카드·조회 상태를 지우고 실패 시 건물 CSV 저장을 막음"],
+            ["PDF 3쪽 AUC 표", "0.732, 0.7607, 0.626", f"재산피해 {m['map']['auc']:.3f}, 인명피해 {T['cas']['methods']['map']['auc']:.3f}, 대규모 소실 {T['burn']['methods']['map']['auc']:.3f}. 결정 트리({m['tree']['auc']:.3f})와 조건 하나({m['single']['auc']:.3f})도 함께 싣기"],
             ["PDF 3쪽 LSH", "후보 98.33% 절감, 0.83ms, 43.7배", f"같은 용도 안 후보 {pct(lsh['chosen']['candidate_share'])}, {lsh['chosen']['median_ms']:.2f}ms, 전수 비교는 {lsh['exact']['median_ms']:.2f}ms. 43.7배는 화재 148,338건을 하나씩 비교한 것과 견준 값"],
             ["PDF 5.3", "`demo_videos/` 8개", "저장소에 없음. 올리거나 문장 삭제"],
             ["PDF 1쪽", "사고 경위 글 태깅(SON)", "구현하지 않음. 그대로 '미구현'으로 두기"],
@@ -167,7 +176,7 @@ def report_doc() -> str:
         "\n".join([
             "- 주제는 그대로입니다. A-Priori·PCY로 피해 패턴을 찾고, 본페로니로 거르고, MinHash·LSH로 비슷한 화재를 찾고, 결정 트리와 비교합니다.",
             "- 점수의 가중치를 정하는 데 로지스틱 회귀를 더했습니다. 배점을 없애려면 가중치를 자료에서 정하는 방법이 필요했습니다. 회귀에 들어가는 조건과 쌍은 PCY와 본페로니가 고른 것뿐입니다.",
-            f"- '확산'(소실면적)을 피해의 한 종류로 더했습니다. 전달받은 요구 사항에 있던 항목입니다. 가장 큰 향상도는 재산피해에서 {short(best['items'])}의 {best['lift_prop']:.2f}배입니다.",
+            f"- '대규모 소실'(소실면적)을 피해의 한 종류로 더했습니다. 전달받은 요구 사항에 있던 항목입니다. 가장 큰 향상도는 재산피해에서 {short(best['items'])}의 {best['lift_prop']:.2f}배입니다.",
         ]),
         f"참고: 제출 실험은 후보 {sub['submitted']['pairs']}쌍, 통과 {sub['submitted']['passed']}개였고, 새 질의 {check['new_queries']['overall']['n']}개에서 LSH 자동 방식의 재현율은 {pct(check['new_queries']['overall']['automatic'])}, 건축물 화재의 PCY 후보는 {bld['possible_pairs']:,} → {bld['pcy_candidates']:,}쌍입니다.",
     ]
@@ -202,7 +211,7 @@ def weights_doc() -> str:
         ]),
         table(["C (2020–2023년 교차검증 AUC)", *next(iter(sel["c"].values()))["curve"], "고른 값"], [[TARGET_NAMES[t], *(f"{v:.4f}" for v in sel["c"][t]["curve"].values()), sel["c"][t]["chosen"]] for t in TARGETS]),
         "계수가 큰 조건입니다. 양수는 피해를 늘리는 쪽, 음수는 줄이는 쪽입니다. 쌍의 계수가 따로 더해지므로 이 표만으로 건물의 점수를 계산할 수는 없습니다.",
-        table(["재산피해", "계수", "인명피해", "계수", "확산", "계수"], [[x for t in TARGETS for x in (top[t][k][0], f"{top[t][k][1]:+.2f}")] for k in range(6)]),
+        table(["재산피해", "계수", "인명피해", "계수", "대규모 소실", "계수"], [[x for t in TARGETS for x in (top[t][k][0], f"{top[t][k][1]:+.2f}")] for k in range(6)]),
         "## 3. 없앤 배점",
         table(["예전 값", "판단"], [
             ["PCY 60 : 물리 40", f"교차검증에서 PCY 비중을 0부터 100%까지 바꿔도 재산피해 AUC는 최대 {max(s['prop']['weight'].values()):.3f}. 지금 방식은 {s['prop']['now']:.3f}"],
@@ -224,7 +233,7 @@ def weights_doc() -> str:
         ]),
         f"본페로니 검정을 하지 않아도 AUC는 거의 같습니다. 층화 검정을 더하면 재산피해 AUC가 오히려 조금 낮아집니다 ({s['prop']['alpha']['층화 검정 없이']:.4f} → {s['prop']['now']:.4f}). 검정은 예측을 좋게 하려는 것이 아니라 화면에 보여 줄 규칙을 믿을 만한 것만 남기려고 씁니다.",
         "## 5. 넣지 않은 것: 시도",
-        f"시도를 조건에 넣으면 교차검증 AUC가 오릅니다 (재산피해 {s['prop']['now']:.3f} → {s['prop']['with_sido']:.3f}, 확산 {s['burn']['now']:.3f} → {s['burn']['with_sido']:.3f}). 그래도 넣지 않았습니다. "
+        f"시도를 조건에 넣으면 교차검증 AUC가 오릅니다 (재산피해 {s['prop']['now']:.3f} → {s['prop']['with_sido']:.3f}, 대규모 소실 {s['burn']['now']:.3f} → {s['burn']['with_sido']:.3f}). 그래도 넣지 않았습니다. "
         f"시도마다 소실면적을 0으로 적은 비율이 {pct(min(r['zero_burnt_area'] for r in D['audit']['recording_by_sido'].values()), 0)}~{pct(max(r['zero_burnt_area'] for r in D['audit']['recording_by_sido'].values()), 0)}, ㎡당 피해액의 중앙값이 {min(r['damage_per_m2_thousand_krw'] for r in D['audit']['recording_by_sido'].values()):.0f}~{max(r['damage_per_m2_thousand_krw'] for r in D['audit']['recording_by_sido'].values()):.0f}천 원으로 달라, 건물의 위험이 아니라 기록하는 방식을 배울 수 있기 때문입니다. 대신 지도를 축소하면 구역마다 실제 비율과 조건으로 예상한 비율을 함께 보여 줍니다.",
         "## 6. 낮은 점수와 모르는 것을 구분합니다",
         "\n".join([
@@ -292,14 +301,14 @@ def performance_doc() -> str:
         "## 7. MinHash · LSH",
         f"화재 {lsh['n_fires']:,}건은 서로 다른 집합 {lsh['distinct_sets']:,}개입니다. 질의 {lsh['n_queries']}개에서 상위 3건을 전수 비교와 견줬습니다. 고르는 규칙: {lsh['rule']}.",
         table(["밴드 × 행", "해시", "재현율", "같은 용도 안 후보", "중앙값 (ms)", "평균 (ms)"], [[f"{g['bands']} × {g['rows']}" + (" **(선택)**" if (g["bands"], g["rows"]) == (lsh["chosen"]["bands"], lsh["chosen"]["rows"]) else ""), g["hashes"], pct(g["recall"]), pct(g["candidate_share"]), g["median_ms"], g["mean_ms"]] for g in lsh["grid"]] + [["전수 비교 (같은 용도만)", "", "100%", "100%", lsh["exact"]["median_ms"], lsh["exact"]["mean_ms"]]]),
-        f"집합이 {similar_fire_lsh.EXACT_LIMIT:,}개 이하인 용도는 LSH를 쓰지 않고 모두 비교합니다. 재 보니 {lsh['break_even_sets']:,}개쯤에서 두 방법의 시간이 같아집니다.",
+        f"집합이 {similar_fire_lsh.EXACT_LIMIT:,}개 이하인 용도는 LSH를 쓰지 않고 모두 비교합니다. 이번 환경에서는 {lsh['break_even_sets']:,}개쯤에서 두 방법의 시간이 같아집니다.",
         "### 밴드를 고를 때 쓰지 않은 질의로 다시 확인",
-        table(["질의", "개수", "LSH만", "자동 (적은 용도는 전수)", "전수 결과와 완전히 같음"], [
-            ["새로 만든 질의", new["overall"]["n"], pct(new["overall"]["lsh_only"], 2), pct(new["overall"]["automatic"], 2), new["overall"]["identical"]],
-            ["ChatGPT가 만든 120개", old["overall"]["n"], pct(old["overall"]["lsh_only"], 2), pct(old["overall"]["automatic"], 2), old["overall"]["identical"]],
-        ]),
-        table(["ChatGPT 질의의 용도", "고치기 전 LSH만", "고치기 전 보충", "지금 LSH만", "지금 자동"], [[k, pct(r["before_lsh_only"], 0), pct(r["before_automatic"], 0), pct(r["lsh_only"], 0), pct(r["automatic"], 0)] for k, r in old["by_use"].items()]),
-        "지금 LSH만으로는 창고·공장과 시장에서 고치기 전보다 조금 낮습니다. 후보를 83%에서 24%로 줄인 대가입니다. 화면의 '모두 비교'를 켜면 언제나 정확한 결과를 봅니다.",
+        "ID 재현율은 전수 검색 상위 3건과 같은 사례 ID를 찾은 비율의 질의별 평균입니다. 전수로 3건을 못 채우면 찾은 건수를 분모로 씁니다. 동점 허용은 마지막 사례와 유사도가 같은 다른 사례도 정답으로 인정합니다.",
+        f"새 질의 {new['overall']['generated']}개 중 전수 결과도 없는 {new['overall']['no_match']}개를 제외했습니다. 밴드 선택과 아래 두 실험 모두 ID 재현율을 기본으로 사용합니다. 자동은 기록이 적거나 후보가 부족할 때 전수 검색합니다.",
+        table(["질의", "평가 수", "LSH만", "자동", "자동 중 전수", "순서까지 일치", "동점 허용 LSH", "동점 허용 자동"],
+              [[name, r["n"], pct(r["lsh_only"],2), pct(r["automatic"],2), r["exact_searches"], r["identical"], pct(r["tie_lsh_only"],2), pct(r["tie_automatic"],2)] for name,r in (("새 질의",new["overall"]), ("기존 조건",old["overall"]))]),
+        table(["기존 조건의 용도", "LSH만", "자동", "전수 사용"], [[k, pct(r["lsh_only"], 2), pct(r["automatic"], 2), r["exact_searches"]] for k, r in old["by_use"].items()]),
+        "기존 조건은 현재의 용도 분류를 사용하고 주소 우선순위를 적용하지 않아 과거 수치와 직접 비교하지 않습니다. 화면에서 ‘모두 비교’를 켜면 모든 후보를 비교합니다.",
         "## 8. 피해 예측",
         *(f"**{TARGET_NAMES[t]}** (시험 기간 {T[t]['n_test_hits']:,}건, {pct(T[t]['base_rate_test'], 2)})\n\n" + table(["방법", "ROC-AUC", "배운 자료의 AUC", "PR-AUC", "상위 10%", "Brier", "RMSE", "MAE", "보정 오차"], [[r["label"], f"{r['auc']:.4f}", f"{r['train_auc']:.4f}", f"{r['pr_auc']:.4f}", pct(r["top10_rate"]), f"{r['brier']:.5f}", f"{r['rmse']:.4f}", f"{r['mae']:.4f}", f"{100 * r['calibration_error']:.2f}%p"] for r in T[t]["methods"].values()]) for t in TARGETS),
         "확률이 아닌 점수(규칙 하나, 조건 하나, 예전 배점, 공식 기준)는 학습 기간의 피해 비율로 바꾼 뒤 Brier·RMSE·MAE를 쟀습니다. 척도가 다른 값을 100점으로 바꿔 견주지 않았습니다.",
@@ -326,10 +335,10 @@ def validation_doc() -> str:
             ["습도 오류값", f"100% 초과 {a['weather']['humidity_over_100']}건, 0 이하 {a['weather']['humidity_zero_or_less']:,}건 → 항목을 만들지 않음"],
         ]),
         "### 해마다 달라지는 기준",
-        table(["연도", "건축물 화재", "그해만의 상위 5% 기준", "재산피해 비율", "인명피해 비율", "확산 비율"], [[r["year"], f"{r['fires']:,}", won(r["own_limit_prop"]), pct(r["prop"], 2), pct(r["cas"], 2), pct(r["burn"], 2)] for r in a["by_year"]]),
+        table(["연도", "건축물 화재", "그해만의 상위 5% 기준", "재산피해 비율", "인명피해 비율", "대규모 소실 비율"], [[r["year"], f"{r['fires']:,}", won(r["own_limit_prop"]), pct(r["prop"], 2), pct(r["cas"], 2), pct(r["burn"], 2)] for r in a["by_year"]]),
         "피해액의 상위 5% 기준이 해마다 오릅니다. 학습 기간의 기준을 시험 기간에 쓰면 비율이 5%보다 높아지고, 예측 비율은 실제보다 조금 낮게 나옵니다.",
         "### 기록이 없는 값",
-        table(["속성", "기록 없음", "그때의 재산피해", "인명피해", "확산"], [[k, pct(r["share"]), pct(r["prop"]), pct(r["cas"]), pct(r["burn"])] for k, r in a["missing"].items()]),
+        table(["속성", "기록 없음", "그때의 재산피해", "인명피해", "대규모 소실"], [[k, pct(r["share"]), pct(r["prop"]), pct(r["cas"]), pct(r["burn"])] for k, r in a["missing"].items()]),
         "용도가 '기타'인 화재는 피해가 작습니다. 지도에서 용도를 모르는 건물을 이런 화재로 다루면 안 됩니다.",
         "### 시도마다 다른 기록 방식",
         table(["시도", "건축물 화재", "소실면적을 0으로 적은 비율", "㎡당 피해액 중앙값 (천 원, 10㎡ 이상 탄 화재)"], [[k, f"{r['fires']:,}", pct(r["zero_burnt_area"], 0), r["damage_per_m2_thousand_krw"]] for k, r in a["recording_by_sido"].items()]),

@@ -2,7 +2,7 @@
 
 - 질의는 사람이 고르지 않는다. 실제 화재 하나의 건물 조건과 다른 화재 하나의 시간·날씨를 무작위로 짝짓고,
   1/3은 지붕을, 1/3은 지붕과 연면적을 모르는 것으로 놓는다. 용도마다 같은 수를 뽑아 흔한 용도에 치우치지 않게 한다.
-- 재현율@3 = 돌려준 3건 가운데 전수 비교 3위의 유사도 이상인 것의 비율.
+- Recall@3은 전수 상위 3건과 동일한 사례 ID의 비율이다. 3위와 동점인 다른 사례를 허용한 값도 따로 남긴다.
 - 고르는 기준: 비교할 후보를 같은 용도 화재의 1/4 이하로 줄이는 조합 가운데 재현율이 가장 높은 것.
   시간은 컴퓨터 상태에 따라 흔들려서 기준으로 쓰지 않고 함께 적기만 한다.
 - 여기서 고른 설정의 최종 성적은 다른 질의로 scripts/check_lsh.py가 잰다.
@@ -51,7 +51,13 @@ def make_queries(index: lsh.SimilarFireLSHIndex, uses: list[int], per_use: int, 
 
 
 def recall(found: list[tuple[int, float]], best: list[tuple[int, float]]) -> float | None:
-    """전수 비교의 마지막 순위 유사도 이상인 것의 비율. 전수로도 사례가 없으면 None."""
+    """중복 ID는 한 번만 센다. 전수 결과가 비어 있으면 평가에서 제외한다."""
+    truth = {i for i, _ in best}
+    return len(truth.intersection(i for i, _ in found)) / len(truth) if truth else None
+
+
+def tie_recall(found: list[tuple[int, float]], best: list[tuple[int, float]]) -> float | None:
+    """세 번째 사례와 동점인 다른 사례도 허용한 이전 방식."""
     return sum(s >= best[-1][1] - 1e-12 for _, s in found) / len(best) if best else None
 
 
@@ -84,7 +90,7 @@ def main() -> None:
     rows = []
     for bands, width in GRID:
         index.set_bands(bands, width)
-        recalls, shares, times = [], [], []
+        recalls, ties, shares, times = [], [], [], []
         for q, want in zip(queries, best):
             (found, how), ms = timed(lambda: index.search(q["tokens"], q["use"], q["target"], q["scope"], TOP_K, rescue=False, exact_limit=0))
             times.append(ms)
@@ -92,6 +98,7 @@ def main() -> None:
             r = recall(found, want)
             if r is not None:
                 recalls.append(r)
+                ties.append(tie_recall(found, want))
         rows.append(
             {
                 "bands": bands,
@@ -99,6 +106,7 @@ def main() -> None:
                 "hashes": bands * width,
                 "threshold": round((1 / bands) ** (1 / width), 3),
                 "recall": round(statistics.mean(recalls), 4),
+                "tie_recall": round(statistics.mean(ties), 4),
                 "candidate_share": round(statistics.mean(shares), 4),
                 "median_ms": round(statistics.median(times), 3),
                 "mean_ms": round(statistics.mean(times), 3),
@@ -123,7 +131,7 @@ def main() -> None:
             "exact_without_use_ms": round(statistics.median(whole_ms), 2),
             "grid": rows,
             "chosen": using,
-            "rule": f"같은 용도 안 후보 비율 {MAX_CANDIDATES:.0%} 이하 가운데 재현율이 가장 높은 조합",
+            "rule": f"같은 용도 안 후보 비율 {MAX_CANDIDATES:.0%} 이하 가운데 ID 재현율이 가장 높은 조합",
             "rule_choice": [chosen["bands"], chosen["rows"]],
             "previous": [r for r in rows if (r["bands"], r["rows"]) in PREVIOUS],
             "break_even_sets": break_even,

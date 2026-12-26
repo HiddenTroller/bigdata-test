@@ -119,6 +119,7 @@
    "definition": "재산피해액 상위 5%",
    "limit": 51323.0,
    "base_rate": 0.050001,
+   "checked_limit": 48638.0,
    "checked_grades": [
     {
      "grade": "A",
@@ -1928,6 +1929,7 @@
    "definition": "사상자 1명 이상",
    "limit": 1,
    "base_rate": 0.05532,
+   "checked_limit": 1,
    "checked_grades": [
     {
      "grade": "A",
@@ -3538,10 +3540,11 @@
    ]
   },
   "burn": {
-   "name": "확산",
+   "name": "대규모 소실",
    "definition": "소실면적 상위 5%",
    "limit": 70.0,
    "base_rate": 0.051356,
+   "checked_limit": 73.0,
    "checked_grades": [
     {
      "grade": "A",

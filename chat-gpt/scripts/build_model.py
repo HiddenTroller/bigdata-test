@@ -49,6 +49,7 @@ def main() -> None:
             "definition": TARGET_DEFS[t],
             "limit": meta["limits"][t],
             "base_rate": round(sum(y) / len(y), 6),
+            "checked_limit": checked["limit"],
             "checked_grades": checked["grades"],
             **model.spec,
         }

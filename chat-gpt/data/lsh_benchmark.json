@@ -1,7 +1,7 @@
 {
  "n_fires": 148338,
  "distinct_sets": 33859,
- "build_seconds": 10.7,
+ "build_seconds": 9.4,
  "n_queries": 270,
  "uses": [
   "근린생활시설",
@@ -15,10 +15,10 @@
   "판매시설"
  ],
  "exact": {
-  "median_ms": 2.027,
-  "mean_ms": 2.414
+  "median_ms": 1.903,
+  "mean_ms": 2.886
  },
- "exact_without_use_ms": 18.77,
+ "exact_without_use_ms": 20.86,
  "grid": [
   {
    "bands": 20,
@@ -26,29 +26,32 @@
    "hashes": 40,
    "threshold": 0.224,
    "recall": 1.0,
+   "tie_recall": 1.0,
    "candidate_share": 0.8285,
-   "median_ms": 3.038,
-   "mean_ms": 3.314
+   "median_ms": 2.279,
+   "mean_ms": 2.739
   },
   {
    "bands": 10,
    "rows": 3,
    "hashes": 30,
    "threshold": 0.464,
-   "recall": 0.9938,
+   "recall": 0.9815,
+   "tie_recall": 0.9938,
    "candidate_share": 0.374,
-   "median_ms": 1.222,
-   "mean_ms": 1.291
+   "median_ms": 0.911,
+   "mean_ms": 0.975
   },
   {
    "bands": 13,
    "rows": 3,
    "hashes": 39,
    "threshold": 0.425,
-   "recall": 0.9951,
+   "recall": 0.9852,
+   "tie_recall": 0.9951,
    "candidate_share": 0.4545,
-   "median_ms": 1.413,
-   "mean_ms": 1.539
+   "median_ms": 1.128,
+   "mean_ms": 1.451
   },
   {
    "bands": 20,
@@ -56,69 +59,76 @@
    "hashes": 60,
    "threshold": 0.368,
    "recall": 1.0,
+   "tie_recall": 1.0,
    "candidate_share": 0.5129,
-   "median_ms": 1.656,
-   "mean_ms": 1.828
+   "median_ms": 1.286,
+   "mean_ms": 1.631
   },
   {
    "bands": 10,
    "rows": 4,
    "hashes": 40,
    "threshold": 0.562,
-   "recall": 0.9741,
+   "recall": 0.9333,
+   "tie_recall": 0.9741,
    "candidate_share": 0.1816,
-   "median_ms": 0.467,
-   "mean_ms": 0.563
+   "median_ms": 0.418,
+   "mean_ms": 0.489
   },
   {
    "bands": 15,
    "rows": 4,
    "hashes": 60,
    "threshold": 0.508,
-   "recall": 0.9889,
+   "recall": 0.9642,
+   "tie_recall": 0.9889,
    "candidate_share": 0.2112,
-   "median_ms": 0.589,
-   "mean_ms": 0.684
+   "median_ms": 0.5,
+   "mean_ms": 0.586
   },
   {
    "bands": 20,
    "rows": 4,
    "hashes": 80,
    "threshold": 0.473,
-   "recall": 0.9901,
+   "recall": 0.9753,
+   "tie_recall": 0.9901,
    "candidate_share": 0.2354,
-   "median_ms": 0.71,
-   "mean_ms": 0.79
+   "median_ms": 0.579,
+   "mean_ms": 0.626
   },
   {
    "bands": 25,
    "rows": 4,
    "hashes": 100,
    "threshold": 0.447,
-   "recall": 0.9951,
+   "recall": 0.984,
+   "tie_recall": 0.9951,
    "candidate_share": 0.3027,
-   "median_ms": 0.926,
-   "mean_ms": 0.995
+   "median_ms": 0.759,
+   "mean_ms": 0.825
   },
   {
    "bands": 15,
    "rows": 5,
    "hashes": 75,
    "threshold": 0.582,
-   "recall": 0.9642,
+   "recall": 0.8975,
+   "tie_recall": 0.9642,
    "candidate_share": 0.1117,
-   "median_ms": 0.273,
-   "mean_ms": 0.349
+   "median_ms": 0.207,
+   "mean_ms": 0.283
   },
   {
    "bands": 20,
    "rows": 5,
    "hashes": 100,
    "threshold": 0.549,
-   "recall": 0.984,
+   "recall": 0.9383,
+   "tie_recall": 0.984,
    "candidate_share": 0.1508,
-   "median_ms": 0.394,
-   "mean_ms": 0.453
+   "median_ms": 0.349,
+   "mean_ms": 0.385
   }
  ],
  "chosen": {
@@ -126,12 +136,13 @@
   "rows": 4,
   "hashes": 80,
   "threshold": 0.473,
-  "recall": 0.9901,
+  "recall": 0.9753,
+  "tie_recall": 0.9901,
   "candidate_share": 0.2354,
-  "median_ms": 0.71,
-  "mean_ms": 0.79
+  "median_ms": 0.579,
+  "mean_ms": 0.626
  },
- "rule": "같은 용도 안 후보 비율 25% 이하 가운데 재현율이 가장 높은 조합",
+ "rule": "같은 용도 안 후보 비율 25% 이하 가운데 ID 재현율이 가장 높은 조합",
  "rule_choice": [
   20,
   4
@@ -143,22 +154,24 @@
    "hashes": 40,
    "threshold": 0.224,
    "recall": 1.0,
+   "tie_recall": 1.0,
    "candidate_share": 0.8285,
-   "median_ms": 3.038,
-   "mean_ms": 3.314
+   "median_ms": 2.279,
+   "mean_ms": 2.739
   },
   {
    "bands": 10,
    "rows": 4,
    "hashes": 40,
    "threshold": 0.562,
-   "recall": 0.9741,
+   "recall": 0.9333,
+   "tie_recall": 0.9741,
    "candidate_share": 0.1816,
-   "median_ms": 0.467,
-   "mean_ms": 0.563
+   "median_ms": 0.418,
+   "mean_ms": 0.489
   }
  ],
- "break_even_sets": 925,
+ "break_even_sets": 631,
  "exact_limit": 1000,
- "environment": "Python 3.13.18 / Linux x86_64"
+ "environment": "Python 3.12.16 / Linux x86_64"
 }

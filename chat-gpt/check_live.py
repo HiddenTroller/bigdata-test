@@ -68,13 +68,14 @@ def check_place(region: str, name: str, expected: str) -> list[dict[str, Any]]:
     view = (lon - 0.003, lat - 0.0025, lon + 0.003, lat + 0.0025)
     data = step("건물 조회", lambda: vworld_service.get_viewport_dataset(*view))
     if not data or data.get("too_many"):
-        say("       건물이 너무 많아 조회하지 못했습니다." if data else "       건너뜁니다.")
+        say("[미검증] 건물이 너무 많아 조회하지 못했습니다." if data else "[미검증] 건물 정보가 없습니다.")
         return []
-    started = time.perf_counter()
-    vworld_service.get_viewport_dataset(*view)
-    say(f"       같은 화면을 다시 조회 {time.perf_counter() - started:.2f}초 (저장해 둔 결과를 써야 정상)")
+    step("같은 화면 다시 조회", lambda: vworld_service.get_viewport_dataset(*view))
     rows = [f["properties"] for f in data["buildings"]["features"]]
     n = len(rows)
+    if not n:
+        say("[미검증] 검색 위치에 건물이 없습니다.")
+        return []
     say(f"       건물 {n}동: " + ", ".join(f"{k} {share(sum(b[v] is not None for b in rows), n)}" for k, v in (("용도", "usage"), ("구조", "structure"), ("지붕", "roof"), ("층수", "floors"), ("연면적", "total_area_m2"), ("사용승인", "built_year"))) + " 확인")
     say(f"       도로명 주소 {share(sum(not b['address'].startswith('위도') for b in rows), n)}, 확인된 속성이 하나도 없는 건물 {sum(not b['static_basket'] for b in rows)}동")
     parcels = data["meta"]["parcels"]
@@ -127,10 +128,13 @@ def check_solar(times: int, building: dict[str, Any]) -> None:
         say("[실패] 검사를 통과하지 못한 답이 있습니다. 위의 이유를 보세요.")
 
 
-def main() -> None:
+def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--solar", type=int, nargs="?", const=1, default=0, metavar="횟수", help="Solar 점검표도 만들어 본다")
     args = ap.parse_args()
+    lines.clear()
+    if args.solar < 0:
+        ap.error("--solar 횟수는 0 이상이어야 합니다.")
     say(f"Python {sys.version.split()[0]} / {sys.platform}")
     for name, names in config.KEY_NAMES.items():
         say(f"{names[0]}: {'있음' if config.api_key(name) else '없음'}")
@@ -139,17 +143,25 @@ def main() -> None:
         say(f"       {weather}")
     rows = [b for place in PLACES for b in check_place(*place)] if config.api_key("vworld") else []
     if not config.api_key("vworld"):
-        say("[실패] VWORLD_API_KEY가 없어 건물 조회를 점검하지 못했습니다.")
-    if args.solar:
+        say("[미검증] VWORLD_API_KEY가 없어 건물 조회를 점검하지 못했습니다.")
+    if not config.api_key("building_hub") or not any(b.get("ledger") and not b["ledger"].endswith("쓰지 않음") for b in rows):
+        say("[미검증] 건축HUB 키 또는 연결된 대장이 없어 대장 매칭을 검증하지 못했습니다.")
+    if not args.solar:
+        say("[생략] Solar 점검은 --solar 옵션을 지정했을 때만 실행합니다.")
+    elif not config.api_key("solar"):
+        say("[미검증] UPSTAGE_API_KEY가 없어 Solar를 호출하지 않았습니다.")
+    else:
         known = [b for b in rows if len(b["static_basket"]) >= 5]
         building = known[0] if known else {"usage": "공장", "structure": "일반철골구조", "roof": "샌드위치패널", "floors": 1, "total_area_m2": 800, "built_year": 2001, "static_basket": ["장소대:산업시설", "장소중:공장시설", "구조(기둥벽):철골조", "구조(지붕):샌드위치패널", "건물규모:저층(1~2)", "연면적:462-2102㎡"]}
         check_solar(args.solar, building)
     failed = sum(line.startswith("[실패]") for line in lines)
-    say(f"결과: {'모두 정상입니다.' if not failed else f'{failed}곳에서 문제가 있습니다. [실패] 줄을 보세요.'}")
+    unchecked = sum(line.startswith("[미검증]") for line in lines)
+    say(f"점검 결과 · 실패 {failed}건 · 미검증 {unchecked}건")
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"저장: {OUT}")
+    return 1 if failed else 2 if unchecked else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

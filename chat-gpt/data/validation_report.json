@@ -2654,7 +2654,7 @@
    }
   },
   "burn": {
-   "name": "확산",
+   "name": "대규모 소실",
    "definition": "소실면적 상위 5%",
    "limit": 73.0,
    "n_test_hits": 2244,

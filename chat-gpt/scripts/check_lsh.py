@@ -2,7 +2,7 @@
 
 1. 새 질의: 기록이 있는 모든 용도에서 같은 수씩, 다른 시드로 뽑은 무작위 조건. 사례 범위(모든 규모·소규모·조기 진압)도 섞는다.
    '자동'은 지도에서 실제로 쓰는 방식(적은 용도는 전수, 모자라면 처음부터 전수)이고, 'LSH만'은 그 장치를 끈 것이다.
-2. 이전 질의: ChatGPT가 쓴 120개 조건을 그대로 옮겨 고치기 전과 비교한다.
+2. 이전 질의: ChatGPT가 쓴 120개 조건을 현재 용도 분류로 옮긴다. 주소 우선순위는 적용하지 않으므로 과거와 직접적인 전후 비교는 피한다.
 
 실행: python scripts/check_lsh.py   →  data/lsh_check.json
 """
@@ -20,7 +20,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from scripts import building_codes, fire_data, similar_fire_lsh as lsh  # noqa: E402
-from scripts.benchmark import TOP_K, make_queries, recall  # noqa: E402
+from scripts.benchmark import TOP_K, make_queries, recall, tie_recall  # noqa: E402
 
 CHECK_NAME = "lsh_check.json"
 PER_USE, SEED = 30, 77_001  # benchmark.py와 다른 시드
@@ -58,7 +58,12 @@ def judge(index: lsh.SimilarFireLSHIndex, queries: list[dict[str, Any]]) -> list
         raw, how_raw = index.search(*args, rescue=False, exact_limit=0)
         auto, how = index.search(*args)
         if best:
-            rows.append({**q, "raw": recall(raw, best), "auto": recall(auto, best), "same": [f for f, _ in auto] == [f for f, _ in best], "method": how["method"], "share": how_raw["compared_sets"] / len(index.by_use[q["use"]])})
+            rows.append({
+                **q, "raw": recall(raw, best), "auto": recall(auto, best),
+                "tie_raw": tie_recall(raw, best), "tie_auto": tie_recall(auto, best),
+                "same": [f for f, _ in auto] == [f for f, _ in best], "method": how["method"],
+                "share": how_raw["compared_sets"] / len(index.by_use[q["use"]]),
+            })
     return rows
 
 
@@ -67,6 +72,10 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "n": len(rows),
         "lsh_only": round(statistics.mean(r["raw"] for r in rows), 4),
         "automatic": round(statistics.mean(r["auto"] for r in rows), 4),
+        "tie_lsh_only": round(statistics.mean(r["tie_raw"] for r in rows), 4),
+        "tie_automatic": round(statistics.mean(r["tie_auto"] for r in rows), 4),
+        "exact_searches": sum(r["method"].startswith("전수") for r in rows),
+        "same_ids": sum(r["auto"] == 1 for r in rows),
         "identical": sum(r["same"] for r in rows),
         "methods": {m: sum(r["method"] == m for r in rows) for m in sorted({r["method"] for r in rows})},
     }
@@ -86,7 +95,7 @@ def main() -> None:
         "rows": lsh.ROWS,
         "exact_limit": lsh.EXACT_LIMIT,
         "new_queries": {
-            "overall": summary(fresh),
+            "overall": {**summary(fresh), "generated": len(queries), "no_match": len(queries) - len(fresh)},
             "by_use": {label: {"sets": len(index.by_use[u]), "fires": sum(len(index.members[p]) for p in index.by_use[u]), **summary([r for r in fresh if r["use"] == u])} for u, label in sorted({(r["use"], r["label"]) for r in fresh}, key=lambda x: -len(index.by_use[x[0]]))},
         },
         "previous_queries": {

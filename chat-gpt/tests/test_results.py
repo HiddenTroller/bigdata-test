@@ -81,6 +81,8 @@ class Results(unittest.TestCase):
             self.assertEqual(spec["c"], self.report["selection"]["c"][t]["chosen"])
             self.assertEqual({tuple(p[:2]) for p in spec["pairs"]}, {tuple(sorted(r["items"])) for r in self.pairs if r[f"pass_{t}"]})
             self.assertEqual(set(spec["items"]), set(self.meta["frequent_items"]))
+            self.assertEqual(spec["limit"], self.meta["limits"][t])
+            self.assertEqual(spec["checked_limit"], self.report["limits"][t])
             self.assertEqual(spec["checked_grades"], self.report["targets"][t]["grades"])
             m = scoring.Model(spec)
             mean = math.fsum(m.probability(f["basket"]) for f in self.fires) / len(self.fires)

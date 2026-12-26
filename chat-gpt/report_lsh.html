@@ -62,6 +62,29 @@ td:not(:first-child){white-space:nowrap}
 .page{break-before:page}
 #rules table{font-size:8pt}#rules th,#rules td{padding:5px}#rules td{white-space:nowrap}
 }
+@media print{
+  main{max-width:none}
+  main>section:not(:first-of-type):not(#explore){break-before:page}
+  main>section:nth-of-type(6) p{font-size:9.5pt;line-height:1.43}
+  #lsh-grid td,#small-causes td{padding:2.5px 5px}
+  #yearly td,#hidden td,#versions td{padding:3px 5px}
+  #detail td{padding-block:8px}
+  main>section:nth-of-type(2) p, main>section:nth-of-type(4)>p:first-of-type{line-height:1.8}
+  .soft{color:#344760}
+  h2{border-left:4px solid #2166af; padding-left:8px}
+  th{background:#e8eff6}
+  main>section:nth-of-type(2) th{background:#e0eeed}
+  body{font-size:10pt;line-height:1.52}
+  h1{font-size:24px} h2{font-size:20px} h3{margin:14px 0 6px;font-size:15px}
+  .soft,small{font-size:9pt} p{margin-bottom:7px}
+  section{margin-bottom:4mm}
+  table{font-size:8.8pt}
+  td,th{padding:4px 5px}
+  .three{grid-template-columns:repeat(3,1fr);gap:12px}
+  .three h4{margin:0}
+  .box{padding:10px 15px}
+  #rules td,#rules th{padding:4px 3px}
+}
 </style>
 </head>
 <body>
@@ -73,11 +96,16 @@ td:not(:first-child){white-space:nowrap}
   <h1>Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</h1>
   <p class="lead">MinHash·LSH 유사 사례 탐색과 의사결정나무 비교를 중심으로</p>
   <div class="box"><ul id="summary"></ul></div>
-  <h2>1. 무엇을 피해라고 부르나</h2>
+  <h2>1. 어디에서, 무엇 때문에, 무엇에 먼저 불이 붙었나</h2>
+  <p id="triple-note"></p>
+  <div class="scroll" id="triples"></div>
+  <p class="soft" id="triple-read"></p>
+  <button id="save-triples" class="screen" type="button">빈발 조합 전체 CSV</button>
+  <h3>지도에서 평가하는 세 가지 피해</h3>
   <p id="data"></p>
   <div class="scroll" id="targets"></div>
   <p class="soft" id="official"></p>
-  <p>장바구니에는 불이 나기 전에 정해져 있는 조건만 넣었다. 용도, 구조, 지붕, 층수, 연면적, 시간대, 계절, 습도, 풍속이다. 도착 시각이나 발화요인처럼 불이 난 뒤에 아는 값은 넣지 않았다.</p>
+  <p>지도 예측에는 불이 나기 전에 정해져 있는 조건만 넣었다. 용도, 구조, 지붕, 층수, 연면적, 시간대, 계절, 습도, 풍속이다. 도착 시각이나 발화요인처럼 불이 난 뒤에 아는 값은 넣지 않았다.</p>
 </section>
 <section>
   <h2>2. 자주 함께 나온 조건 찾기: A-Priori와 PCY</h2>
@@ -111,7 +139,7 @@ td:not(:first-child){white-space:nowrap}
   <h3>다른 방법과 견주면</h3>
   <div class="scroll" id="methods"></div>
   <p class="soft">AUC는 0.5가 동전 던지기, 1이 완벽이다. 상위 10%는 점수가 높은 화재 10% 가운데 실제로 피해가 난 비율이다. Brier는 예측 확률의 평균 제곱 오차로 작을수록 좋다.</p>
-  <h3>예측 비율은 실제 비율과 맞나</h3>
+  <h3 class="page">예측 비율은 실제 비율과 맞나</h3>
   <div class="three" id="calibration"></div>
   <p class="soft" id="calibration-note"></p>
   <h3>해마다 다시 배워도 맞나</h3>
@@ -120,6 +148,9 @@ td:not(:first-child){white-space:nowrap}
   <h3>고치기 전과 견주면</h3>
   <div class="scroll" id="versions"></div>
   <p class="soft">판마다 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재와 같은 정답으로 다시 채점했다.</p>
+  <h3>건물 정보가 비어 있으면</h3>
+  <p id="unknown"></p>
+  <div class="scroll" id="hidden"></div>
 </section>
 <section>
   <h2>5. 세 가지 평가는 얼마나 다른가</h2>
@@ -131,16 +162,14 @@ td:not(:first-child){white-space:nowrap}
   <h3>설정을 바꿔도 결과가 같나</h3>
   <div class="scroll" id="sensitivity"></div>
   <p id="sensitivity-note"></p>
-  <h3>건물 정보가 비어 있으면</h3>
-  <p id="unknown"></p>
-  <div class="scroll" id="hidden"></div>
 </section>
 <section>
   <h2>6. 비슷한 과거 화재 찾기: MinHash와 LSH</h2>
   <p id="lsh"></p>
   <div class="scroll" id="lsh-grid"></div>
+  <div class="scroll" id="lsh-metrics"></div>
   <p id="lsh-check"></p>
-  <h2 style="margin-top:26px">7. 작게 끝난 불과 크게 번진 불</h2>
+  <h2 style="margin-top:12px">7. 작게 끝난 불과 크게 번진 불</h2>
   <p id="small"></p>
   <div class="scroll" id="small-causes"></div>
   <p id="arrival"></p>
@@ -154,7 +183,7 @@ td:not(:first-child){white-space:nowrap}
   <h2>9. 규칙 찾아보기</h2>
   <p id="explore-note"></p>
   <div class="row screen">
-    <select id="target" aria-label="피해"><option value="prop">재산피해</option><option value="cas">인명피해</option><option value="burn">확산</option></select>
+    <select id="target" aria-label="피해"><option value="prop">재산피해</option><option value="cas">인명피해</option><option value="burn">대규모 소실</option></select>
     <select id="passed" aria-label="검정 결과"><option value="yes">통과</option><option value="each">통과 · 함께일 때 더 높음</option><option value="no">기각</option><option value="all">전부</option></select>
     <input id="query" type="search" placeholder="철골조 심야" aria-label="조건 찾기">
     <button id="save" type="button">CSV 저장</button>

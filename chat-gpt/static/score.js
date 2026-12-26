@@ -145,7 +145,8 @@ const Scores = (() => {
 
   function valid(data, rules) {
     return !!data?.metadata && data.combos?.rows?.length > 0 && Array.isArray(rules?.pairs) && rules.pairs.length > 0 && data.metadata.n_fires === rules.metadata?.n_fires &&
-      TARGETS.every(t => data.targets?.[t]?.cuts?.length > 0 && Number.isFinite(data.targets[t].intercept) && data.targets[t].base_rate > 0);
+      TARGETS.every(t => data.targets?.[t]?.cuts?.length > 0 && Number.isFinite(data.targets[t].intercept) && data.targets[t].base_rate > 0 &&
+        Number.isFinite(data.targets[t].limit) && data.targets[t].limit === rules.metadata?.limits?.[t]);
   }
   return {GRADES, TARGETS, GROUPS, BUILDING, dimension, humidity, wind, time, season, envItems, prepare, linear, probability, percentile, gradeOf,
     missing, evaluate, contributions, rulesFor, valid};

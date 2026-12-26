@@ -12,7 +12,7 @@
 피해 세 가지
 - prop 재산피해: 건축물 화재 재산피해액 상위 5%
 - cas  인명피해: 사상자 1명 이상
-- burn 확산:     건축물 화재 소실면적 상위 5%
+- burn 대규모 소실:     건축물 화재 소실면적 상위 5%
 소방청의 '대형화재'(사망 5명·사상 10명·재산피해 50억 원 이상)와는 다른 기준이다. is_official_major() 참고.
 """
 
@@ -145,7 +145,7 @@ AREA_ITEMS = ("연면적:128㎡미만", "연면적:128-462㎡", "연면적:462-2
 
 TRAIN_YEARS, TEST_YEARS = (2020, 2021, 2022, 2023), (2024, 2025)
 TARGETS = ("prop", "cas", "burn")
-TARGET_NAMES = {"prop": "재산피해", "cas": "인명피해", "burn": "확산"}
+TARGET_NAMES = {"prop": "재산피해", "cas": "인명피해", "burn": "대규모 소실"}
 TARGET_DEFS = {"prop": "재산피해액 상위 5%", "cas": "사상자 1명 이상", "burn": "소실면적 상위 5%"}
 
 VOCABULARY: tuple[str, ...] = tuple(

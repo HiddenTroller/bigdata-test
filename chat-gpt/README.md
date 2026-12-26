@@ -5,6 +5,10 @@
 
 소방청 화재 기록 230,071건(2020–2025년)에서 피해가 컸던 조건을 찾아, 건물마다 *불이 났을 때 피해가 커질 가능성*을 지도에 보여 줍니다. 불이 날 확률이나 공식 안전등급이 아닙니다.
 
+[분석 보고서 PDF](docs/Team01-revised.pdf) · [자막 시연 영상](docs/Team01-revised.mp4) · [수정 및 재검증](docs/재검증.md)
+
+**장소 × 발화요인 × 최초착화물** 분석은 보고서 첫 부분에서 볼 수 있습니다. 세 항목이 확인된 118,807건의 화재에서 1% 이상 나타난 조합 22개를 CSV로 저장할 수 있습니다. 발화요인과 최초착화물은 과거 사건 설명에만 씁니다.
+
 ![지도 화면](docs/지도.png)
 
 ## 실행
@@ -15,9 +19,16 @@ Python 3.10 이상이면 됩니다. 따로 설치할 것은 없습니다.
 python server_lsh.py
 ```
 
-브라우저가 열립니다. 키가 없으면 가상 건물 35동으로 된 시연 모드로 열리고, 전국 구역 통계와 분석 보고서는 그대로 볼 수 있습니다. 끝내려면 실행 창에서 Ctrl+C를 누릅니다.
+브라우저가 열립니다. V-World 키가 없으면 가상 건물 35동으로 된 시연 모드로 열리고, 전국 구역 통계와 분석 보고서는 그대로 볼 수 있습니다. 끝내려면 실행 창에서 Ctrl+C를 누릅니다.
 
 전국의 실제 건물을 보려면 `.env.example`을 `.env`로 복사하고 키를 넣습니다. 발급 방법은 [docs/API_발급.md](docs/API_발급.md)에 있습니다. 키가 잘 되는지는 `python check_live.py`로 확인합니다.
+
+## 결과 읽기
+
+- 지도는 6개년 전체 자료로 학습했습니다. 검증 비율은 2020–2023년에 기준을 정하고 2024–2025년에 평가한 별도 모형의 결과입니다. 두 기준을 범례에 따로 표기했습니다.
+- 대규모 소실은 탄 면적으로 구분합니다. 인접 건물로 불이 번질 확률은 산출하지 않습니다.
+- 읍면동은 경계만 표시하며 색상과 CSV에는 시군구 단위 집계가 사용됩니다. 전국 경계는 2018년 기준입니다.
+- 시연역은 가상 건물입니다. 영상은 실제 프로그램 화면을 순서대로 캡처해 자막으로 설명한 무음 시연본입니다.
 
 ## 문서
 
@@ -44,7 +55,7 @@ python fire_pipeline.py --no-llm    # 전체 화재의 A-Priori·PCY 비교 (강
 ## 테스트
 
 ```bash
-python -m unittest discover -s tests -v    # Node.js가 있으면 화면과 파이썬의 점수가 같은지도 봅니다
+python -m unittest discover -s tests -t . -v    # Node.js가 있으면 화면과 파이썬의 점수가 같은지도 봅니다
 node tests/test_scores.js
 python tests/browser.py                    # 실제 크롬으로 눌러 보기 (pip install playwright)
 ```
@@ -63,6 +74,7 @@ python build_app.py                        # dist/FireRiskMap.exe를 만들고 �
 | 파일 | 하는 일 |
 | --- | --- |
 | `scripts/fire_data.py` | 원자료 읽기, 건축물 화재의 정의, 조건 만들기. 모든 단계가 함께 씁니다 |
+| `scripts/place_patterns.py` | 장소 대분류·발화요인·최초착화물의 빈발 조합과 독립 대조 |
 | `scripts/mining.py` | A-Priori, PCY |
 | `scripts/mine_pcy_bonferroni_rules.py`, `pair_groups.py` | PCY → 피셔·층화 검정과 본페로니 → `data/pcy_rules.json` |
 | `scripts/pair_checks.py` | 규칙 따져 보기: 피해를 섞은 자료, 조건을 맞춘 비교 |
@@ -80,4 +92,4 @@ python build_app.py                        # dist/FireRiskMap.exe를 만들고 �
 
 소방청 화재현황 2020–2025년 · 브이월드와 건축HUB(국토교통부) · Open-Meteo · 행정구역 경계 통계청 2018년([설명](static/geo/README.md)) · Leaflet 1.9.4([고지](static/leaflet/LICENSE.txt))
 
-고치기 전 원본은 [minkipper/apriori-solar-fire-mining의 final](https://github.com/minkipper/apriori-solar-fire-mining/tree/339dd8506e3b79610dbc18d044ca71686f0e3599/final)입니다. 연속지적도로 대장을 잇는 방법, 해마다 다시 배우는 검증, 무작위 대조는 팀원 저장소 [seenos/fire-damage-analysis](https://github.com/seenos/fire-damage-analysis)에서 배웠고, `tests/jochiwon_codes.json`은 그 저장소의 조회 기록입니다. `docs/submission/`에는 비교용으로 제출 당시 문서를 두었고, `docs/Team01-revised.mp4`는 이 폴더의 예전 판을 찍은 영상이라 지금 화면·숫자와 다릅니다.
+고치기 전 원본은 [minkipper/apriori-solar-fire-mining의 final](https://github.com/minkipper/apriori-solar-fire-mining/tree/339dd8506e3b79610dbc18d044ca71686f0e3599/final)입니다. 연속지적도로 대장을 잇는 방법, 해마다 다시 배우는 검증, 무작위 대조는 팀원 저장소 [seenos/fire-damage-analysis](https://github.com/seenos/fire-damage-analysis)에서 배웠고, `tests/jochiwon_codes.json`은 그 저장소의 조회 기록입니다. `docs/submission/`에는 비교용으로 제출 당시 문서를 두었습니다.

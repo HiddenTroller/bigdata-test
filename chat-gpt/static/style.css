@@ -62,6 +62,9 @@ h4 {font-size: 12.5px; margin-top: 6px}
 .legend {left: 14px; bottom: 18px; width: 236px; padding: 10px 12px; font-size: 12px}
 .legend h2 {font-size: 13px}
 .legend .muted {line-height: 1.45; margin: 2px 0 4px}
+.map-cut, .check-note {line-height: 1.35; margin: 3px 0; font-size: 11.5px}
+.check-note {border-top: 1px solid var(--line); padding-top: 4px; color: var(--soft)}
+.tool:disabled {opacity:.65; cursor:not-allowed}
 .legend-head, .legend-row {display: flex; align-items: center; gap: 7px}
 .legend-head {justify-content: space-between; font-size: 11.5px; color: var(--soft)}
 .legend-row i {width: 15px; height: 13px; border-radius: 3px; flex: none}
@@ -83,12 +86,12 @@ h4 {font-size: 12.5px; margin-top: 6px}
 .summary {background: var(--wash); border-radius: 8px; padding: 8px 10px; line-height: 1.6}
 .row {display: flex; align-items: center; justify-content: space-between; gap: 8px}
 .bars {display: grid; gap: 3px}
-.bar {display: grid; grid-template-columns: 62px 1fr 26px 74px; align-items: center; gap: 8px; border: 0; border-radius: 7px; background: none; padding: 4px 7px; text-align: left; width: 100%}
+.bar {display: grid; grid-template-columns: 74px 1fr 26px 74px; align-items: center; gap: 8px; border: 0; border-radius: 7px; background: none; padding: 4px 7px; text-align: left; width: 100%}
 .bar.on {background: var(--wash); font-weight: 700}
 button.bar:hover {background: #e8eef6}
 .bar b, .bar .rate {text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap}
 .bar .rate {font-size: 12px}
-.bar.none {grid-template-columns: 62px 1fr; color: var(--soft); font-size: 12px; align-items: start}
+.bar.none {grid-template-columns: 74px 1fr; color: var(--soft); font-size: 12px; align-items: start}
 .track {position: relative; height: 10px; border-radius: 5px; background: #e2e8f0; overflow: hidden}
 .track i {position: absolute; top: 0; height: 100%}
 .track .fill {left: 0}
@@ -103,7 +106,7 @@ button.bar:hover {background: #e8eef6}
 .peers {font-size: 12px; line-height: 1.55; margin: 2px 0 6px}
 .item:target, .item.lit {outline: 2px solid var(--accent)}
 details summary {cursor: pointer; font-size: 12px; font-weight: 600; margin-bottom: 6px}
-.official {display: grid; grid-template-columns: 62px 1fr; gap: 8px; font-size: 12px; line-height: 1.45; margin-bottom: 6px}
+.official {display: grid; grid-template-columns: 74px 1fr; gap: 8px; font-size: 12px; line-height: 1.45; margin-bottom: 6px}
 .official small {display: block; color: var(--soft)}
 .state {align-self: start; text-align: center; border-radius: 6px; font-size: 11.5px; font-weight: 700; padding: 1px 3px; border: 1px solid var(--line); background: #fff}
 .state.yes {background: var(--ink); border-color: var(--ink); color: #fff}
@@ -129,7 +132,7 @@ dt {color: var(--soft)}
   .search-panel {top: 8px; left: 8px; width: calc(100vw - 16px); padding: 9px; max-height: 70dvh}
   .brand h1 {font-size: 13.5px}
   .controls {top: auto; bottom: 8px; left: 8px; right: 8px; justify-content: space-between}
-  .switch button {padding: 5px 9px}
+  .switch button {padding: 5px 6px}
   .tool {padding: 5px 8px; font-size: 12px}
   .tool span {display: none}
   .levels {bottom: 48px; left: 8px; transform: none}

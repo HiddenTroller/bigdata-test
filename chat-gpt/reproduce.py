@@ -27,6 +27,7 @@ MAP_STEPS = (
     ("구역 통계", "scripts/build_regions.py"),
 )
 STUDY_STEPS = (
+    ("장소·발화요인·최초착화물", "scripts/place_patterns.py"),
     ("자료 점검", "scripts/audit_data.py"),
     ("규칙 따져 보기 (무작위 대조, 조건 맞춘 비교)", "scripts/pair_checks.py"),
     ("제출 실험 재현", "scripts/reproduce_submission.py"),

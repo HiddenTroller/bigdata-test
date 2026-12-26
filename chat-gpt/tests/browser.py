@@ -50,6 +50,8 @@ def demo(browser, url, shot, errors):
     expect(page.locator("#ic-name")).to_have_text("시연역")
     ready(page)
     expect(page.locator("#ic-cases")).to_contain_text("역사,터미널")
+    for amount in ("5,132.3만 원", "4,863.8만 원"):
+        expect(page.locator("#map-legend")).to_contain_text(amount)
     shot(page, "1_건물")
     before = int(page.inner_text("#ic-score"))
     page.click("#btn-toggle-env")
@@ -59,11 +61,15 @@ def demo(browser, url, shot, errors):
     ready(page)
     shot(page, "2_조건 바꾸기")
     page.click("#btn-toggle-env")
-    for mode, name in (("cas", "인명피해"), ("burn", "확산")):
+    for mode, name in (("cas", "인명피해"), ("burn", "대규모 소실")):
         page.click(f"[data-mode={mode}]")
         expect(page.locator("#ic-grade")).to_contain_text(name)
         expect(page.locator("#map-legend h2")).to_contain_text(name)
         ready(page)
+    for area in ("70㎡", "73㎡"):
+        expect(page.locator("#map-legend")).to_contain_text(area)
+    expect(page.locator("#ic-summary")).to_contain_text("인접 건물")
+    shot(page, "2_소실")
     page.select_option("#scope", "quick")
     ready(page)
     expect(page.locator("#ic-cases .item").first).to_contain_text("인명피해 없음")
@@ -85,12 +91,15 @@ def demo(browser, url, shot, errors):
     table = Path(got.value.path()).read_text(encoding="utf-8-sig").splitlines()
     assert len(table) == 36 and "재산피해 점수" in table[0], table[0]
     for row in csv.DictReader(table):
-        for name in ("재산피해", "인명피해", "확산"):
+        for name in ("재산피해", "인명피해", "대규모 소실"):
             if row[f"{name} 점수"]:
                 assert row[f"{name} 등급"] == "EDCBA"[min(4, int(float(row[f"{name} 점수"]) // 20))], f"점수와 등급이 어긋남: {row}"
     for level, name in (("emd", "3_읍면동"), ("sgg", "4_시군구"), ("sido", "5_시도")):
         page.click(f"[data-level={level}]")
         page.wait_for_timeout(500)
+        if level == "emd":
+            expect(page.locator("#btn-csv")).to_have_text("시군구 CSV")
+            expect(page.locator("#map-legend")).to_contain_text("경계만")
         shot(page, name)
     page.mouse.click(810, 365)
     expect(page.locator("#region-card")).to_be_visible()
@@ -131,6 +140,15 @@ def report(browser, url, shot, errors):
     page.wait_for_selector("body[data-ready=yes]", timeout=WAIT)
     for word in ("undefined", "NaN", "null"):
         assert word not in page.inner_text("main"), f"보고서에 {word}"
+    expect(page.locator("#triples tbody tr")).to_have_count(5)
+    expect(page.locator("#lsh-metrics")).to_contain_text("99.61%")
+    expect(page.locator("#split")).to_contain_text("4,863.8만 원")
+    with page.expect_download() as triples:
+        page.click("#save-triples")
+    with Path(triples.value.path()).open(encoding="utf-8-sig") as src:
+        patterns = list(csv.DictReader(src))
+    assert len(patterns) == 22 and patterns[0]["최초착화물"] == "전기,전자"
+    assert int(patterns[0]["세 항목 건수"]) == 14588
     page.fill("#query", "철골조 심야")
     expect(page.locator("#rules tbody tr")).to_have_count(1)
     page.select_option("#passed", "all")
@@ -165,6 +183,10 @@ def small_screen_and_missing_files(browser, url, shot, errors):
     page.mouse.click(195, 422)
     expect(page.locator("#ic-score")).to_have_text("—")
     expect(page.locator("#ic-summary")).to_contain_text("계산하지 않았습니다")
+    page.keyboard.press("Escape")
+    page.click('[data-level="sido"]')
+    expect(page.locator("#status-text")).to_contain_text("구역 통계를 읽지 못했습니다")
+    expect(page.locator("#btn-csv")).to_be_disabled()
     page.close()
 
 
@@ -187,12 +209,28 @@ def live(browser, url, shot, errors):
     expect(page.locator("#ic-list")).to_contain_text("대장 연결")
     shot(page, "8_키가 있을 때")
     page.route("**/api/vworld/buildings?*", lambda r: r.fulfill(status=502, json={"error": "브이월드 오류: 시험"}))
-    page.keyboard.press("Escape")
+    expect(page.locator("#btn-csv")).to_be_enabled()
     page.mouse.move(640, 600)
     page.mouse.down()
     page.mouse.move(400, 300, steps=5)
     page.mouse.up()
     expect(page.locator("#status-text")).to_have_text("브이월드 오류: 시험")
+    expect(page.locator("#info-card")).to_be_hidden()
+    expect(page.locator("#btn-csv")).to_be_disabled()
+    page.unroute("**/api/vworld/buildings?*")
+    page.route("**/api/vworld/buildings?*", lambda r: r.fulfill(json={"too_many":True,"message":"범위 초과"}))
+    page.click(".leaflet-control-zoom-in")
+    expect(page.locator("#status-text")).to_have_text("범위 초과")
+    expect(page.locator("#btn-csv")).to_be_disabled()
+    page.unroute("**/api/vworld/buildings?*")
+    page.click(".leaflet-control-zoom-in")
+    expect(page.locator("#status-text")).to_contain_text("건물 0동")
+    expect(page.locator("#btn-csv")).to_be_disabled()
+    page.fill("#search-input", "시험역")
+    page.press("#search-input", "Enter")
+    page.locator(".result", has_text="시험역").click()
+    expect(page.locator("#status-text")).to_contain_text("4동")
+    expect(page.locator("#btn-csv")).to_be_enabled()
     page.close()
 
 
