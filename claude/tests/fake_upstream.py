@@ -25,7 +25,7 @@ def road(no: str, lot: str, name: str, dx: float, dy: float, floors: str = "") -
 
 
 def ledger(dx: float, dy: float, use: str, structure: str, day: str, area: str) -> dict[str, Any]:
-    """GIS건물통합정보. 실제 응답에 필지 번호도 건물관리번호도 없으므로 여기서도 넣지 않는다."""
+    """GIS건물통합정보. 실제 응답에 필지 번호도 건물관리번호도 없으므로 여기서도 넣지 않는다 (docs/API_발급.md 6절)."""
     return {"type": "Feature", "geometry": box(dx + 0.00001, dy + 0.00001), "properties": {"usability": use, "strct_cd": structure, "useapr_day": day, "totalarea": area}}
 
 
@@ -46,8 +46,11 @@ PARCELS = [
     for lot, dx, dy in (("0001", 0, 0), ("0012", 0.0004, 0), ("0003", 0, 0.0004), ("0004", 0.0004, 0.0004))
 ]
 HUB = [
-    {"sigunguCd": "99999", "bjdongCd": "12300", "platGbCd": "0", "bun": "0012", "ji": "0000", "roofCdNm": "기타지붕", "etcRoof": "샌드위치판넬", "strctCdNm": "경량철골구조", "mainPurpsCdNm": "공장", "useAprDay": "20080101", "grndFlrCnt": 1, "totArea": 800},
-    {"sigunguCd": "99999", "bjdongCd": "12300", "platGbCd": "0", "bun": "0003", "ji": "0000", "roofCdNm": "(철근)콘크리트", "etcRoof": "평슬라브", "strctCdNm": "철근콘크리트구조", "mainPurpsCdNm": "제2종근린생활시설", "etcPurps": "일반음식점", "useAprDay": "20150707", "grndFlrCnt": 3, "totArea": 450},
+    {"sigunguCd": "99999", "bjdongCd": "12300", "platGbCd": "0", "bun": "0012", "ji": "0000", "platPlc": "세종특별자치시 시험동 12번지", "roofCdNm": "기타지붕", "etcRoof": "샌드위치판넬", "strctCdNm": "경량철골구조", "mainPurpsCdNm": "공장", "useAprDay": "20080101", "grndFlrCnt": 1, "totArea": 800},
+    # 대장은 옆 필지(33번지)로 올라 있고 도로명주소만 같다
+    {"sigunguCd": "99999", "bjdongCd": "12300", "platGbCd": "0", "bun": "0033", "ji": "0000", "platPlc": "세종특별자치시 시험동 33번지", "newPlatPlc": "세종특별자치시 시험동 시험로 26", "roofCdNm": "(철근)콘크리트", "etcRoof": "평슬라브", "strctCdNm": "철근콘크리트구조", "mainPurpsCdNm": "제2종근린생활시설", "etcPurps": "일반음식점", "useAprDay": "20150707", "grndFlrCnt": 3, "totArea": 450},
+    # 역과 지번은 같지만 도로명주소가 다른 대장. 쓰면 안 된다
+    {"sigunguCd": "99999", "bjdongCd": "12300", "platGbCd": "0", "bun": "0001", "ji": "0000", "platPlc": "세종특별자치시 시험동 1번지", "newPlatPlc": "세종특별자치시 시험동 시험로 4", "roofCdNm": "기와", "strctCdNm": "일반목구조", "mainPurpsCdNm": "단독주택", "useAprDay": "19700101", "grndFlrCnt": 1, "totArea": 60},
 ]
 
 
@@ -82,7 +85,7 @@ def installed(solar: bool = False):
 
     keys = {"vworld": "test-vworld-key", "building_hub": "test-hub-key", "solar": "test-solar-key" if solar else ""}
     records = [bldg_hub_service.simplify(r) for r in HUB]
-    for cache in (vworld_service._VIEWPORT_CACHE, vworld_service._STATION_CACHE, vworld_service._WEATHER_CACHE):
+    for cache in (vworld_service._VIEWPORT_CACHE, vworld_service._STATION_CACHE, vworld_service._WEATHER_CACHE, config._PAUSED):
         cache.clear()
     with (
         mock.patch.object(config, "api_key", lambda name: keys[name]),

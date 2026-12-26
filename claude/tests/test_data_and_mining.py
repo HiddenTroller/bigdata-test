@@ -1,48 +1,60 @@
+"""원자료 읽기, 장바구니, A-Priori·PCY, 피셔 검정, 로지스틱 회귀, 평가 지표."""
+
 import math
 import random
 import unittest
 from collections import Counter
 from itertools import combinations
 
-from scripts import fire_data, mining
+from scripts import audit_data, fire_data, logistic, metrics, mining
 from scripts.mine_pcy_bonferroni_rules import fisher_greater, stratified_greater
 
 
 def row(**kw):
-    base = {"FIRE_TYPE_NM": "건축,구조물", "RCPT_DT": "20230115023000"}
-    return {**base, **kw}
+    return {"FIRE_TYPE_NM": "건축,구조물", "RCPT_DT": "20230115023000", **kw}
 
 
 class Basket(unittest.TestCase):
     def test_spelling_variants_are_merged(self):
+        """'시멘트벽돌조', '샌드위치판넬' 같은 표기 차이를 한 항목으로 합친다"""
         b = fire_data.build_basket(row(BLDG_STRCTR_NM="시멘트벽돌조", BLDG_SRTRF_NM="샌드위치판넬"))
-        self.assertIn("구조(기둥벽):벽돌조", b)
-        self.assertIn("구조(지붕):샌드위치패널", b)
+        self.assertLessEqual({"구조(기둥벽):벽돌조", "구조(지붕):샌드위치패널"}, b)
+
+    def test_station_has_a_use(self):
+        """역사·터미널·공항·항만 화재에 용도 항목이 생긴다"""
+        for name in ("역사,터미널", "항공시설", "항만시설"):
+            self.assertIn("장소중:운수시설", fire_data.build_basket(row(FCLT_PLC_MCLSF_NM=name)))
 
     def test_bad_humidity_makes_no_item(self):
-        for bad in ("-999.0", "0", "0.0", "996.0", "", "NONE"):
+        """-999, 0, 100% 초과 같은 습도 오류값으로 항목을 만들지 않는다"""
+        for bad in ("-999.0", "0", "0.0", "996.0", "100.1", "", "NONE"):
             self.assertFalse(any(i.startswith("습도") for i in fire_data.build_basket(row(HR_UNIT_HUM=bad))), bad)
         self.assertIn("습도:건조(<30)", fire_data.build_basket(row(HR_UNIT_HUM="29.9")))
 
     def test_wind_is_read_from_category_text(self):
+        """'5~8 m/s' 같은 풍속 구간을 읽는다"""
         for text, want in (("0~4 m/s", False), ("5~8 m/s", True), ("18 m/s 이상", True), ("NONE", False), ("", False)):
             self.assertEqual(fire_data.WIND_ITEM in fire_data.build_basket(row(HR_UNIT_WSPD_INFO=text)), want, text)
 
     def test_nothing_known_only_after_the_fire(self):
-        b = fire_data.build_basket(row(GRNDS_ARVL_DT="20230115024500", CMBS_EXPOBJ_LCLSF_NM="합성수지", IGTN_DMNT_LCLSF_NM="부주의"))
+        """도착 시각·발화요인·피해액처럼 불이 난 뒤의 값은 조건에 들어가지 않는다"""
+        self.assertFalse(set(fire_data.BASKET_COLUMNS) & set(audit_data.AFTER_FIRE))
+        b = fire_data.build_basket(row(GRNDS_ARVL_DT="20230115024500", CMBS_EXPOBJ_LCLSF_NM="합성수지", IGTN_DMNT_LCLSF_NM="부주의", PRPT_DAM_AMT="900000"))
         self.assertEqual(b, {"시간대:심야(00-06)", "계절:겨울"})
-        self.assertFalse(any(d in v for v in fire_data.VOCABULARY for d in ("출동", "발화", "연소")))
 
     def test_items_stay_in_vocabulary(self):
+        """모든 장소 분류가 정해진 항목으로만 바뀐다"""
         for name in fire_data.PLACE_MIDDLE:
-            self.assertLessEqual(fire_data.build_basket(row(FCLT_PLC_MCLSF_NM=name)), set(fire_data.VOCABULARY))
+            self.assertLessEqual(fire_data.build_basket(row(FCLT_PLC_MCLSF_NM=name, BLDG_GFA="128", GRND_NOFL="3")), set(fire_data.VOCABULARY))
 
     def test_only_building_fires(self):
+        """건축물 화재만 쓴다 (쓰레기·선박·위험물·차량 제외)"""
         self.assertTrue(fire_data.is_building_fire(row()))
         for other in ("기타(쓰레기 화재등)", "선박,항공기", "위험물,가스제조소등", "자동차,철도차량"):
             self.assertFalse(fire_data.is_building_fire(row(FIRE_TYPE_NM=other)))
 
     def test_pairs_must_join_different_properties(self):
+        """뜻이 겹치는 항목끼리는 쌍을 만들지 않는다"""
         ok = fire_data.is_valid_pair
         self.assertTrue(ok("구조(기둥벽):철골조", "시간대:심야(00-06)"))
         self.assertTrue(ok("구조(기둥벽):철골조", "구조(지붕):샌드위치패널"))
@@ -50,9 +62,17 @@ class Basket(unittest.TestCase):
         self.assertFalse(ok("건물용도:근린생활시설", "장소중:음식점"))
         self.assertFalse(ok("시간대:심야(00-06)", "계절:겨울"))
 
+    def test_area_edges_and_limits(self):
+        """연면적 구간의 경계와 상위 5% 기준을 바르게 계산한다"""
+        for value, item in ((99.9, 0), (100, 1), (300, 3), (999, 4), (1000, 5), (9999, 6), (10000, 7)):
+            self.assertEqual(fire_data.area_item(value), fire_data.AREA_ITEMS[item])
+        self.assertIsNone(fire_data.area_item(0))
+        self.assertEqual(fire_data.top_share_limit(range(100)), 95)
+
 
 class Mining(unittest.TestCase):
     def test_pcy_equals_apriori_and_brute_force(self):
+        """PCY와 A-Priori가 모두 세어 본 정답과 같다 (버킷 7·53·4,099개, 세 쌍까지)"""
         rng = random.Random(1)
         baskets = [tuple(sorted(rng.sample(range(14), rng.randint(0, 7)))) for _ in range(600)]
         for min_count in (5, 40, 120):
@@ -66,11 +86,23 @@ class Mining(unittest.TestCase):
             for n_buckets in (7, 53, 4099):
                 self.assertEqual(mining.pcy(baskets, min_count, 3, n_buckets)[0], truth)
 
+    def test_fast_bucket_count_is_the_same_hash(self):
+        """미리 계산한 해시가 쌍마다 계산한 해시와 같다"""
+        rng = random.Random(2)
+        baskets = [tuple(sorted(rng.sample(range(60), 6))) for _ in range(300)]
+        for n in (31, 257, 4099):
+            plain = [0] * n
+            for b in baskets:
+                for x, y in combinations(b, 2):
+                    plain[mining.bucket_of(x, y, n)] += 1
+            self.assertEqual(mining.count_buckets(mining.group(baskets), 60, n), plain)
 
-class Fisher(unittest.TestCase):
-    def test_matches_exact_fraction(self):
+
+class Statistics(unittest.TestCase):
+    def test_fisher_matches_exact_fraction(self):
+        """피셔 검정의 p값이 조합 공식과 같다"""
         n, positives, drawn = 60, 13, 21
-        for k in range(0, 15):
+        for k in range(15):
             exact = sum(math.comb(positives, x) * math.comb(n - positives, drawn - x) for x in range(k, min(positives, drawn) + 1)) / math.comb(n, drawn)
             self.assertAlmostEqual(fisher_greater(k, drawn, positives, n), exact, places=12)
 
@@ -99,6 +131,50 @@ class Fisher(unittest.TestCase):
         hits = 102  # 지역마다의 평균과 거의 같은 건수
         self.assertLess(fisher_greater(hits, 1100, 550, 10000), 1e-6)
         self.assertGreater(stratified_greater(hits, drawn, strata, positives)[1], 0.3)
+
+    def test_ranking_measures_match_their_definitions(self):
+        """AUC·상위 비율·순위 상관이 정의대로 계산한 값과 같다"""
+        rng = random.Random(3)
+        y = [rng.random() < 0.2 for _ in range(400)]
+        s = [round(rng.gauss(1.0 * t, 1), 1) for t in y]  # 동점이 많게
+        pos, neg = [a for a, t in zip(s, y) if t], [a for a, t in zip(s, y) if not t]
+        auc = sum((p > q) + 0.5 * (p == q) for p in pos for q in neg) / (len(pos) * len(neg))
+        g = metrics.groups(s, y)
+        self.assertAlmostEqual(metrics.roc_auc(g), auc, places=12)
+        self.assertAlmostEqual(metrics.top_rate(g, 1.0), sum(y) / len(y), places=12)
+        mixed = list(zip(s, y))
+        rng.shuffle(mixed)
+        self.assertEqual(metrics.groups([a for a, _ in mixed], [t for _, t in mixed]), g)  # 자료 순서와 무관
+        self.assertAlmostEqual(metrics.spearman(s, [2 * a + 1 for a in s]), 1.0, places=12)
+
+    def test_difference_interval_agrees_with_resampling(self):
+        """AUC 차이의 95% 구간이 부트스트랩 300번의 결과와 맞는다"""
+        rng = random.Random(4)
+        n = 1500
+        y = [rng.random() < 0.1 for _ in range(n)]
+        a = [rng.gauss(1.1 * t, 1) for t in y]
+        b = [0.5 * x + rng.gauss(0.2 * t, 1) for x, t in zip(a, y)]
+        got = metrics.compare(a, b, y)["auc_diff"]
+        diffs = []
+        for _ in range(300):
+            pick = [rng.randrange(n) for _ in range(n)]
+            ys = [y[i] for i in pick]
+            diffs.append(metrics.roc_auc(metrics.groups([a[i] for i in pick], ys)) - metrics.roc_auc(metrics.groups([b[i] for i in pick], ys)))
+        diffs.sort()
+        self.assertAlmostEqual(got["ci95"][0], diffs[7], delta=0.015)
+        self.assertAlmostEqual(got["ci95"][1], diffs[292], delta=0.015)
+
+    def test_logistic_reaches_the_optimum(self):
+        """로지스틱 회귀가 최적점(기울기 0)에 닿는다"""
+        rng = random.Random(5)
+        rows = [tuple(sorted(rng.sample(range(8), 3))) for _ in range(3000)]
+        labels = [rng.random() < (0.4 if 1 in r and 2 in r else 0.05 + 0.1 * (0 in r)) for r in rows]
+        c = 0.5
+        w, _ = logistic.train(rows, labels, 8, c)
+        p = [1 / (1 + math.exp(-(w[-1] + sum(w[i] for i in r)))) for r in rows]
+        for k in range(8):  # 최적점에서는 기울기가 0이다
+            self.assertAlmostEqual(w[k] / c + sum(q - t for q, t, r in zip(p, labels, rows) if k in r), 0, delta=0.05)
+        self.assertAlmostEqual(sum(p), sum(labels), delta=0.05)
 
 
 if __name__ == "__main__":

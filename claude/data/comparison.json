@@ -1,0 +1,401 @@
+{
+ "train_years": [
+  2020,
+  2021,
+  2022,
+  2023
+ ],
+ "test_years": [
+  2024,
+  2025
+ ],
+ "n_test": 48865,
+ "versions": {
+  "main": {
+   "label": "팀 원본 (minkipper main 339dd85)",
+   "limit": 35492.0,
+   "rules": 125
+  },
+  "chatgpt": {
+   "label": "ChatGPT 수정본 (58af05e)",
+   "limit": 35492.0,
+   "rules": 183
+  },
+  "claude": {
+   "label": "claude 폴더 첫 판 (79b015a)",
+   "limit": 48638.0,
+   "rules": 177
+  },
+  "revised": {
+   "label": "chat-gpt 폴더 재수정판 (79b015a)",
+   "limit": 48638.0,
+   "rules": 276
+  },
+  "now": {
+   "label": "지금 판",
+   "limit": 48638.0,
+   "rules": 301
+  }
+ },
+ "questions": {
+  "prop_now": {
+   "target": "prop",
+   "label": "재산피해 48,638천원 이상 (건축물 화재의 상위 5%, 지금 기준)",
+   "hits": 2828,
+   "base_rate": 0.0579,
+   "rows": {
+    "main": {
+     "auc": 0.7491,
+     "pr_auc": 0.1662,
+     "top10_rate": 0.1979,
+     "top10_vs_base": 3.42,
+     "distinct_scores": 91,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0542,
+       "ci95": [
+        0.0464,
+        0.062
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0598,
+       "ci95": [
+        0.0491,
+        0.0706
+       ]
+      }
+     }
+    },
+    "chatgpt": {
+     "auc": 0.7592,
+     "pr_auc": 0.1736,
+     "top10_rate": 0.2101,
+     "top10_vs_base": 3.63,
+     "distinct_scores": 54,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0441,
+       "ci95": [
+        0.0376,
+        0.0507
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0477,
+       "ci95": [
+        0.0389,
+        0.0564
+       ]
+      }
+     }
+    },
+    "claude": {
+     "auc": 0.7607,
+     "pr_auc": 0.1791,
+     "top10_rate": 0.2142,
+     "top10_vs_base": 3.7,
+     "distinct_scores": 49,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0426,
+       "ci95": [
+        0.036,
+        0.0492
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0436,
+       "ci95": [
+        0.0348,
+        0.0524
+       ]
+      }
+     }
+    },
+    "revised": {
+     "auc": 0.8022,
+     "pr_auc": 0.2539,
+     "top10_rate": 0.2577,
+     "top10_vs_base": 4.45,
+     "distinct_scores": 15615,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.001,
+       "ci95": [
+        -0.0012,
+        0.0033
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0,
+       "ci95": [
+        -0.0056,
+        0.0057
+       ]
+      }
+     }
+    },
+    "now": {
+     "auc": 0.8033,
+     "pr_auc": 0.2552,
+     "top10_rate": 0.2577,
+     "top10_vs_base": 4.45,
+     "distinct_scores": 18871
+    }
+   }
+  },
+  "prop_old": {
+   "target": "prop",
+   "label": "재산피해 35,492천원 이상 (전체 화재의 상위 5%, 예전 기준)",
+   "hits": 3743,
+   "base_rate": 0.0766,
+   "rows": {
+    "main": {
+     "auc": 0.7327,
+     "pr_auc": 0.1984,
+     "top10_rate": 0.2404,
+     "top10_vs_base": 3.14,
+     "distinct_scores": 91,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0429,
+       "ci95": [
+        0.0356,
+        0.0501
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0579,
+       "ci95": [
+        0.0458,
+        0.07
+       ]
+      }
+     }
+    },
+    "chatgpt": {
+     "auc": 0.7393,
+     "pr_auc": 0.2022,
+     "top10_rate": 0.2504,
+     "top10_vs_base": 3.27,
+     "distinct_scores": 54,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0363,
+       "ci95": [
+        0.0301,
+        0.0424
+       ]
+      },
+      "top10_diff": {
+       "value": 0.048,
+       "ci95": [
+        0.0382,
+        0.0577
+       ]
+      }
+     }
+    },
+    "claude": {
+     "auc": 0.7397,
+     "pr_auc": 0.2062,
+     "top10_rate": 0.2555,
+     "top10_vs_base": 3.34,
+     "distinct_scores": 49,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0359,
+       "ci95": [
+        0.0297,
+        0.0421
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0428,
+       "ci95": [
+        0.0331,
+        0.0526
+       ]
+      }
+     }
+    },
+    "revised": {
+     "auc": 0.7738,
+     "pr_auc": 0.2739,
+     "top10_rate": 0.2974,
+     "top10_vs_base": 3.88,
+     "distinct_scores": 15615,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0018,
+       "ci95": [
+        -0.0004,
+        0.004
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0009,
+       "ci95": [
+        -0.0052,
+        0.0071
+       ]
+      }
+     }
+    },
+    "now": {
+     "auc": 0.7756,
+     "pr_auc": 0.2755,
+     "top10_rate": 0.2984,
+     "top10_vs_base": 3.9,
+     "distinct_scores": 18871
+    }
+   }
+  },
+  "cas": {
+   "target": "cas",
+   "label": "사상자 1명 이상",
+   "hits": 2825,
+   "base_rate": 0.0578,
+   "rows": {
+    "main": {
+     "auc": 0.6262,
+     "pr_auc": 0.0917,
+     "top10_rate": 0.1142,
+     "top10_vs_base": 1.98,
+     "distinct_scores": 50,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0099,
+       "ci95": [
+        0.0042,
+        0.0155
+       ]
+      },
+      "top10_diff": {
+       "value": -0.0012,
+       "ci95": [
+        -0.0083,
+        0.0059
+       ]
+      }
+     }
+    },
+    "chatgpt": {
+     "auc": 0.6274,
+     "pr_auc": 0.0918,
+     "top10_rate": 0.1155,
+     "top10_vs_base": 2.0,
+     "distinct_scores": 51,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0087,
+       "ci95": [
+        0.0033,
+        0.0142
+       ]
+      },
+      "top10_diff": {
+       "value": -0.0025,
+       "ci95": [
+        -0.0089,
+        0.004
+       ]
+      }
+     }
+    },
+    "claude": {
+     "auc": 0.6247,
+     "pr_auc": 0.0889,
+     "top10_rate": 0.112,
+     "top10_vs_base": 1.94,
+     "distinct_scores": 45,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0114,
+       "ci95": [
+        0.0065,
+        0.0163
+       ]
+      },
+      "top10_diff": {
+       "value": 0.001,
+       "ci95": [
+        -0.0057,
+        0.0077
+       ]
+      }
+     }
+    },
+    "revised": {
+     "auc": 0.6354,
+     "pr_auc": 0.0956,
+     "top10_rate": 0.1152,
+     "top10_vs_base": 1.99,
+     "distinct_scores": 15041,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0008,
+       "ci95": [
+        -0.0011,
+        0.0027
+       ]
+      },
+      "top10_diff": {
+       "value": -0.0022,
+       "ci95": [
+        -0.0051,
+        0.0007
+       ]
+      }
+     }
+    },
+    "now": {
+     "auc": 0.6361,
+     "pr_auc": 0.0953,
+     "top10_rate": 0.113,
+     "top10_vs_base": 1.95,
+     "distinct_scores": 18181
+    }
+   }
+  },
+  "burn": {
+   "target": "burn",
+   "label": "소실면적 73㎡ 이상 (건축물 화재의 상위 5%)",
+   "hits": 2244,
+   "base_rate": 0.0459,
+   "rows": {
+    "revised": {
+     "auc": 0.6866,
+     "pr_auc": 0.0909,
+     "top10_rate": 0.1105,
+     "top10_vs_base": 2.41,
+     "distinct_scores": 15489,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0009,
+       "ci95": [
+        -0.0028,
+        0.0046
+       ]
+      },
+      "top10_diff": {
+       "value": -0.0015,
+       "ci95": [
+        -0.0062,
+        0.0032
+       ]
+      }
+     }
+    },
+    "now": {
+     "auc": 0.6875,
+     "pr_auc": 0.0918,
+     "top10_rate": 0.109,
+     "top10_vs_base": 2.37,
+     "distinct_scores": 18725
+    }
+   }
+  }
+ }
+}

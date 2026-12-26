@@ -1,4 +1,4 @@
-"""지도 실행. server.py와 같으며, 기존 문서의 실행 명령(python server_lsh.py)을 그대로 쓸 수 있게 둔다."""
+"""지도 실행: python server_lsh.py [--port 8000] [--no-browser]"""
 
 from server import main
 

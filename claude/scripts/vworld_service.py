@@ -2,7 +2,6 @@
 
 - LT_C_SPBD(도로명주소건물): 건물 모양, 주소, 건물명, 지상층수
 - LT_C_BLDGINFO(GIS건물통합정보): 건축물대장의 사용승인일, 구조 코드, 용도 코드, 연면적
-- LP_PA_CBND_BUBUN(연속지적도): 건물이 선 필지의 번호. 건축HUB에서 대장을 찾을 때 쓴다
 - 건축HUB 표제부: 지붕, 세부 용도, 브이월드에 빠진 값
 - 검색 API: 장소·주소 검색, 소방서 위치, 불을 쓰는 업소
 
@@ -23,8 +22,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any
 
-from scripts import bldg_hub_service, building_codes, config
-from scripts.fire_data import scale_item, season_item, time_item
+from scripts import bldg_hub_service, building_codes, config, occurrence, official_criteria, regions, scoring
+from scripts.fire_data import area_item, scale_item, season_item, time_item
 
 M_PER_DEG_LAT = 110968.0
 HTTP_HEADERS = {"User-Agent": "FireRiskMap/2.0"}
@@ -59,6 +58,24 @@ class NoData(RuntimeError):
     """응답은 왔지만 필요한 값이 없음."""
 
 
+# 브이월드가 돌려주는 오류 코드 → 무엇을 하면 되는지
+VWORLD_ERRORS = {
+    "INVALID_KEY": "등록되지 않은 키입니다. .env의 VWORLD_API_KEY를 확인하세요.",
+    "INCORRECT_KEY": "키와 도메인이 맞지 않습니다. 브이월드에 등록한 서비스 URL과 .env의 VWORLD_DOMAIN을 같게 하세요.",
+    "UNAVAILABLE_KEY": "일시적으로 쓸 수 없는 키입니다. 브이월드 인증키 관리에서 상태를 확인하세요.",
+    "OVER_REQUEST_LIMIT": "오늘 쓸 수 있는 요청 수를 넘었습니다. 내일 다시 시도하세요.",
+}
+
+
+def _raise_vworld(resp: dict[str, Any], what: str) -> None:
+    error = resp.get("error") or {}
+    code = str(error.get("code") or resp.get("status") or "")
+    message = VWORLD_ERRORS.get(code) or error.get("text") or code or "알 수 없는 응답"
+    if code == "OVER_REQUEST_LIMIT":
+        config.pause("vworld", message)
+    raise RuntimeError(config.mask_keys(f"브이월드 {what} 오류: {message}"))
+
+
 def _remember(cache: OrderedDict, key: Any, value: Any) -> None:
     with _CACHE_LOCK:
         cache[key] = value
@@ -83,6 +100,8 @@ def vworld_key() -> str:
 
 
 def _fetch_json(url: str, timeout: int = 18, retries: int = 2, source: str = "브이월드") -> dict[str, Any]:
+    if source == "브이월드":
+        config.check_pause("vworld")
     last: Exception | None = None
     for attempt in range(retries):
         try:
@@ -286,8 +305,9 @@ def compute_polygon_neighbor_counts(records: list[dict[str, Any]], radius_m: flo
 # ───────────── 브이월드 조회 ─────────────
 def _fetch_layer(layer: str, bbox: str, key: str, domain: str, max_pages: int = 8) -> tuple[list[dict[str, Any]], bool]:
     """(피처 목록, 너무 많음). 한도를 넘으면 일부만 보여 주는 대신 ([], True)를 돌려준다."""
-    features: list[dict[str, Any]] = []
-    for page in range(1, max_pages + 1):
+
+    def ask(page: int) -> tuple[list[dict[str, Any]], int]:
+        """(그 쪽의 피처, 전체 쪽수). 조회 범위가 너무 넓으면 쪽수를 한도보다 크게 돌려준다."""
         query = urllib.parse.urlencode(
             {
                 "service": "data",
@@ -305,19 +325,22 @@ def _fetch_layer(layer: str, bbox: str, key: str, domain: str, max_pages: int = 
         resp = _fetch_json(DATA_URL + query, timeout=20).get("response", {})
         status = resp.get("status")
         if status == "NOT_FOUND":
-            break
+            return [], 0
         if status != "OK":
             message = str((resp.get("error") or {}).get("text") or status)
             if "유효한 범위" in message or "10km" in message:
-                return [], True
-            raise RuntimeError(config.mask_keys(f"브이월드 {layer} 오류: {message}"))
-        pages = int((resp.get("page") or {}).get("total") or 1)
-        if pages > max_pages:
-            return [], True
+                return [], max_pages + 1
+            _raise_vworld(resp, layer)
         batch = ((resp.get("result") or {}).get("featureCollection") or {}).get("features") or []
-        features += batch
-        if page >= pages or not batch:
-            break
+        return batch, int((resp.get("page") or {}).get("total") or 1)
+
+    features, pages = ask(1)
+    if pages > max_pages:
+        return [], True
+    if pages > 1:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for batch, _ in pool.map(ask, range(2, pages + 1)):
+                features = features + batch
     return features, False
 
 
@@ -345,7 +368,7 @@ def _search(query: str, key: str, *, kind: str = "place", category: str = "", bb
         if resp.get("status") == "NOT_FOUND":
             break
         if resp.get("status") != "OK":
-            raise RuntimeError(config.mask_keys(f"브이월드 검색 오류: {(resp.get('error') or {}).get('text') or resp.get('status')}"))
+            _raise_vworld(resp, "검색")
         batch = (resp.get("result") or {}).get("items") or []
         items += batch
         if not batch or page >= int((resp.get("page") or {}).get("total") or 1):
@@ -450,33 +473,58 @@ def _positive(value: Any) -> float | None:
     return v if v > 0 else None
 
 
-def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, Any] | None) -> dict[str, Any]:
+def assess(basket: list[str], sido: str, use_class: int | None, floors: float | None, area: float | None, built_year: int | None) -> dict[str, Any]:
+    """확인된 속성으로 계산하는 것들: 공식 기준 대조와 '1년 동안'의 위험. 시간·날씨에 따라 달라지는 '불이 났을 때' 점수는 화면이 계산한다."""
+    cell = (use_class, occurrence.floor_class(floors), occurrence.area_class(area))
+    return {"static_basket": basket, "use_class": use_class, "official": official_criteria.check(basket, floors, area, built_year), "annual": scoring.load_annual().result(basket, sido, cell)}
+
+
+def fill_attributes(building: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]:
+    """대장에서 확인하지 못한 칸에 사용자가 적은 값을 넣어 다시 계산한다. 확인된 칸은 바꾸지 않는다."""
+    basket = list(building["static_basket"])
+    missing = [name for name, parts in zip(scoring.BUILDING_GROUPS, scoring.split_groups(basket)) if not parts]
+    use = given.get("usage") if "용도" in missing else None
+    floors, area = building["floors"] or given.get("floors"), building["total_area_m2"] or given.get("total_area_m2")
+    added = {
+        "용도": building_codes.use_items(use),
+        "구조": (building_codes.wall_item(given.get("structure")),),
+        "지붕": (building_codes.roof_item(given.get("roof")),),
+        "층수": (scale_item(floors),),
+        "연면적": (area_item(area),),
+    }
+    filled = [name for name in missing if any(added[name])]
+    basket += [i for name in filled for i in added[name] if i]
+    use_class = building["use_class"] if building["use_class"] is not None else occurrence.use_of_building(use)
+    return {"filled": filled, **assess(basket, building["sido"], use_class, floors, area, building["built_year"])}
+
+
+def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, Any] | None, sido: str = "") -> dict[str, Any]:
     """대장 값을 한곳에 모은다. 브이월드 값이 먼저이고 비었을 때만 건축HUB 값을 쓴다. 둘 다 없으면 None."""
     hub = hub or {}
-    use = building_codes.use_from_code(bp.get("usability")) or building_codes.use_from_name(hub.get("use"))
+    by_code, by_name = building_codes.use_from_code(bp.get("usability")), building_codes.use_from_name(hub.get("use"))
+    use = by_code or by_name
+    # 두 자료의 용도가 다른 분류를 가리키면 숨기지 않고 화면에 함께 보여 준다 (근린생활시설 1종·2종처럼 항목이 같으면 같은 것으로 본다).
+    conflict = by_name if by_code and by_name and building_codes.use_items(by_code) != building_codes.use_items(by_name) else None
     structure = building_codes.structure_from_code(bp.get("strct_cd"))
     if structure in (None, "기타구조") and hub.get("structure"):
         structure = hub["structure"]
     floors = next((int(v) for v in (_positive(bp.get("grnd_flr")), _positive(sp.get("gro_flo_co")), _positive(hub.get("floors"))) if v and v <= 200), None)
+    area = _positive(bp.get("totalarea")) or hub.get("total_area")
+    built_year = bldg_hub_service.parse_year(bp.get("useapr_day")) or hub.get("built_year")
     wall = building_codes.wall_item(structure, hub.get("structure_detail"))
     roof = building_codes.roof_item(hub.get("roof"), hub.get("roof_detail"))
-    basket = [*building_codes.use_items(use, hub.get("use_detail")), wall, roof, scale_item(floors)]
+    basket = [i for i in (*building_codes.use_items(use, hub.get("use_detail")), wall, roof, scale_item(floors), area_item(area)) if i]
     return {
         "usage": use,
         "usage_detail": hub.get("use_detail"),
+        "usage_conflict": conflict,
         "structure": structure,
         "roof": hub.get("roof_detail") or hub.get("roof"),
-        "built_year": bldg_hub_service.parse_year(bp.get("useapr_day")) or hub.get("built_year"),
+        "built_year": built_year,
         "floors": floors,
-        "total_area_m2": _positive(bp.get("totalarea")) or hub.get("total_area"),
-        "static_basket": [b for b in basket if b],
-        # 규칙에 쓰는 건물 속성 네 가지 가운데 무엇을 확인했나
-        "known": {
-            "용도": bool(building_codes.use_items(use)),
-            "구조": wall is not None,
-            "지붕": roof is not None,
-            "층수": floors is not None,
-        },
+        "total_area_m2": area,
+        "sido": sido,
+        **assess(basket, sido, occurrence.use_of_building(use, bp.get("usability")), floors, area, built_year),
     }
 
 
@@ -543,10 +591,6 @@ def merge_layers(spbd_raw: list[dict[str, Any]], bldg_raw: list[dict[str, Any]])
     return merged
 
 
-def _building_id(rec: dict[str, Any]) -> str:
-    return str(rec["sp"].get("bd_mgt_sn") or rec["bp"].get("pnu") or "").strip()
-
-
 def _inner_point(geom: dict[str, Any], lon: float, lat: float) -> tuple[float, float]:
     """도형 안의 한 점. ㄷ자 건물처럼 중심이 밖에 있으면 같은 위도에서 가장 넓은 부분의 가운데를 쓴다."""
     if _contains(geom, lon, lat):
@@ -559,7 +603,7 @@ def _inner_point(geom: dict[str, Any], lon: float, lat: float) -> tuple[float, f
 
 
 def attach_parcels(records: list[dict[str, Any]], raw: list[dict[str, Any]]) -> None:
-    """건물이 선 필지(연속지적도)의 번호를 붙인다. 건물 안의 점이 필지 하나에만 들 때만 붙인다."""
+    """건물이 선 필지(연속지적도)의 번호와 지번을 붙인다. 건물 안의 점이 필지 하나에만 들 때만 붙인다."""
     parcels = _parse_features(raw, 0.0)
     grid = _Grid(parcels)
     for rec in records:
@@ -569,13 +613,39 @@ def attach_parcels(records: list[dict[str, Any]], raw: list[dict[str, Any]]) -> 
             rec["parcel"] = found[0]
 
 
-def ledger_numbers(rec: dict[str, Any]) -> list[str]:
+def _numbers(rec: dict[str, Any]) -> list[str]:
     """대장을 찾을 번호. 지적도의 필지 번호가 먼저다.
 
-    건물관리번호 앞 19자리도 필지 번호의 모양이지만, 번호를 처음 붙일 때의 행정구역과 지번이라서 지금과 다를 수 있다.
+    건물관리번호 앞 19자리도 필지 번호의 모양이지만, 번호를 처음 붙일 때의 행정구역과 지번이라서 지금과 다를 수 있다
+    (세종시 건물에 충남 연기군 번호가 남아 있다). 지적도를 쓰지 못했을 때만 도움이 된다.
     """
     found = (rec.get("parcel", {}).get("pnu"), rec["bp"].get("pnu"), rec["sp"].get("bd_mgt_sn"))
     return list(dict.fromkeys(n[:19] for n in (str(v or "").strip() for v in found) if len(n) >= 19 and n[:19].isdigit()))
+
+
+def _names(rec: dict[str, Any]) -> tuple[str, str]:
+    """(건물 이름, 동 이름)."""
+    sp, bp = rec["sp"], rec["bp"]
+    return str(sp.get("buld_nm") or bp.get("bld_nm") or "").strip(), str(sp.get("buld_nm_dc") or bp.get("dong_nm") or "").strip()
+
+
+def ledger_queries(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """bldg_hub_service.link_ledgers에 넘길 모양."""
+    out = []
+    for rec in records:
+        name, dong = _names(rec)
+        out.append(
+            {
+                "numbers": _numbers(rec),
+                "road": " ".join(x for x in _road_number(rec) if x) if all(_road_number(rec)) else "",
+                "name": name,
+                "dong": dong,
+                "day": re.sub(r"\D", "", str(rec["bp"].get("useapr_day") or "")),
+                "area": _positive(rec["bp"].get("totalarea")),
+                "footprint": rec["area"],
+            }
+        )
+    return out
 
 
 def _road_number(rec: dict[str, Any]) -> tuple[str, str]:
@@ -604,11 +674,14 @@ def build_features(
     records: list[dict[str, Any]],
     view: tuple[float, float, float, float],
     stations: list[dict[str, Any]],
-    pois: list[dict[str, Any]],
+    pois: list[dict[str, Any]] | None,
     dongs: dict[Any, Any],
+    sido: str = "",
 ) -> list[dict[str, Any]]:
+    """화면 안 건물마다 확인된 사실을 모은다. pois가 None이면 업소를 조회하지 못한 것이고, 빈 목록이면 없는 것이다. sido는 주소에 시도가 없는 시연 건물에만 쓴다."""
     neighbors = compute_polygon_neighbor_counts(records, radius_m=20.0)
-    shops = assign_pois(records, pois)
+    shops = assign_pois(records, pois or [])
+    ledgers = bldg_hub_service.link_ledgers(ledger_queries(records), dongs)
     this_year = date.today().year
     features = []
     for i, rec in enumerate(records):
@@ -617,14 +690,12 @@ def build_features(
             continue
         sp, bp = rec["sp"], rec["bp"]
         road, number = _road_number(rec)
-        base = str(sp.get("buld_nm") or bp.get("bld_nm") or "").strip()
-        dong = str(sp.get("buld_nm_dc") or bp.get("dong_nm") or "").strip()
-        building_id = _building_id(rec)
-        hub = bldg_hub_service.match_record(dongs, ledger_numbers(rec), road, number, base, dong)
-        attrs = resolve_attributes(sp, bp, hub)
-
+        base, dong = _names(rec)
+        hub, linked_by = ledgers[i]
+        lot = str(rec.get("parcel", {}).get("addr") or "").strip() or (hub or {}).get("lot_address")
         region = [str(sp.get(k) or "").strip() for k in ("sido", "sigungu", "gu")]
         address = " ".join(x for x in (*region, road, number) if x)
+        attrs = resolve_attributes(sp, bp, hub, sido or regions.address_sido(address) or regions.address_sido(lot, next(iter(_numbers(rec)), "")))
         area_name = next((x for x in reversed(region) if x), "")
         name = f"{base} {dong}".strip() if dong and dong not in base else base
         if not name:
@@ -637,17 +708,19 @@ def build_features(
                 "type": "Feature",
                 "geometry": rec["geom"],
                 "properties": {
-                    "id": building_id + f"@{lat:.6f},{lon:.6f}",
+                    "id": str(sp.get("bd_mgt_sn") or "") + f"@{lat:.6f},{lon:.6f}",
                     "name": name,
                     "subdistrict": area_name,
-                    "address": address or f"위도 {lat:.5f}, 경도 {lon:.5f}",
+                    "address": address or lot or f"위도 {lat:.5f}, 경도 {lon:.5f}",
+                    "lot_address": lot,
                     **attrs,
+                    "ledger": linked_by or None,
                     "age": this_year - attrs["built_year"] if attrs["built_year"] else None,
                     "footprint_area_m2": round(rec["area"], 1),
                     "neighbor_count_20m": neighbors[i],
                     "nearest_fire_station": nearest["name"] if nearest else None,
                     "dist_fire_station_m": round(to_meters(lat, lon, nearest["lat"], nearest["lon"])) if nearest else None,
-                    "fire_poi_count": len(found),
+                    "fire_poi_count": None if pois is None else len(found),
                     "fire_poi_types": [f"{t} {n}곳" for t, n in types.most_common()],
                     "fire_poi_names": sorted({p["title"] for p in found})[:5],
                 },
@@ -688,13 +761,13 @@ def get_viewport_dataset(min_lon: float, min_lat: float, max_lon: float, max_lat
         spbd, over_a = f_spbd.result()
         bldg, over_b = f_bldg.result()
         # 소방서·업소는 참고 정보라 실패해도 지도는 보여 주고, 빠졌다는 사실을 알린다.
-        extra: dict[str, list[dict[str, Any]]] = {}
+        extra: dict[str, list[dict[str, Any]] | None] = {}
         complete = True
         for label, fut in (("소방서", f_stations), ("업소", f_pois)):
             try:
                 extra[label] = fut.result()
             except RuntimeError as exc:
-                extra[label] = []
+                extra[label] = None
                 complete = False
                 notices.append(f"{label} 위치를 받지 못했습니다: {exc}")
         parcels: list[dict[str, Any]] = []
@@ -713,17 +786,21 @@ def get_viewport_dataset(min_lon: float, min_lat: float, max_lon: float, max_lat
 
     records = merge_layers(spbd, bldg)
     attach_parcels(records, parcels)
-    dongs, hub_status = bldg_hub_service.load_dongs([numbers[0] for r in records if (numbers := ledger_numbers(r))])
+    dongs, hub_status = bldg_hub_service.load_dongs([numbers[0] for r in records if (numbers := _numbers(r))])
     if hub_status["message"]:
         notices.append(hub_status["message"])
-    features = build_features(records, view, extra["소방서"], extra["업소"], dongs)
+    features = build_features(records, view, extra["소방서"] or [], extra["업소"], dongs)
     payload = {
         "buildings": {"type": "FeatureCollection", "features": features},
-        "stations": extra["소방서"],
+        "stations": extra["소방서"] or [],
         "meta": {
             "total_buildings": len(features),
-            "fire_poi_total": sum(f["properties"]["fire_poi_count"] for f in features),
+            "fire_poi_total": sum(f["properties"]["fire_poi_count"] or 0 for f in features),
             "building_hub": hub_status["state"],
+            "parcels": {
+                "buildings": sum("parcel" in r for r in records),
+                "same_as_management_number": sum(str(r["sp"].get("bd_mgt_sn") or "")[:19] == r["parcel"].get("pnu") for r in records if "parcel" in r),
+            },
             "notices": notices,
             "elapsed_sec": round(time.perf_counter() - t0, 2),
         },

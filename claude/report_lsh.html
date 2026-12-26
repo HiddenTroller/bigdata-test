@@ -1,392 +1,194 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>분석 리포트 — 대한민국 건물 화재 위험도 지도</title>
-  <style>
-    :root {
-      --bg: #f4f6fb;
-      --card: #ffffff;
-      --ink: #0f172a;
-      --muted: #475569;
-      --line: #e2e8f0;
-      --accent: #2563eb;
-      --accent-soft: #eff6ff;
-      --purple: #7c3aed;
-      --purple-soft: #f5f3ff;
-      --danger: #dc2626;
-      --danger-soft: #fef2f2;
-      --ok: #059669;
-      --ok-soft: #ecfdf5;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Pretendard", "Malgun Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      line-height: 1.65;
-    }
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(15, 23, 42, 0.96);
-      color: #fff;
-      padding: 14px 28px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.18);
-    }
-    .topbar h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-    .topbar-sub {
-      font-size: 12px;
-      color: #cbd5e1;
-      margin-top: 2px;
-    }
-    .topbar-actions {
-      display: flex;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-    .top-btn {
-      border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(255,255,255,0.1);
-      color: #fff;
-      padding: 7px 13px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .top-btn:hover { background: rgba(255,255,255,0.2); }
-
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 28px 20px 64px;
-    }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-      margin-bottom: 24px;
-    }
-    @media (max-width: 860px) {
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    .kpi-card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 16px 18px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
-    .kpi-card .label {
-      font-size: 12px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-    .kpi-card .value {
-      font-size: 24px;
-      font-weight: 800;
-      color: var(--ink);
-      margin: 4px 0 2px;
-      letter-spacing: -0.02em;
-    }
-    .kpi-card .desc {
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .section {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 24px 26px;
-      margin-bottom: 22px;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-    }
-    .section h2 {
-      margin: 0 0 6px;
-      font-size: 19px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .section .lead {
-      margin: 0 0 18px;
-      font-size: 14px;
-      color: var(--muted);
-    }
-
-    .pipeline-flow {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-      margin-top: 14px;
-    }
-    @media (max-width: 900px) {
-      .pipeline-flow { grid-template-columns: 1fr; }
-    }
-    .stage-card {
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 18px;
-      background: #fafcff;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .stage-badge {
-      display: inline-block;
-      width: fit-content;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-    .stage-card.s2 .stage-badge { background: var(--ok-soft); color: var(--ok); }
-    .stage-card.s3 .stage-badge { background: var(--purple-soft); color: var(--purple); }
-    .stage-card h3 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 800;
-    }
-    .stage-card p {
-      margin: 0;
-      font-size: 13.5px;
-      color: #334155;
-    }
-    .stage-metrics {
-      margin-top: auto;
-      padding-top: 10px;
-      border-top: 1px dashed var(--line);
-      font-size: 12.5px;
-      color: var(--ink);
-    }
-    .stage-metrics li {
-      margin-bottom: 4px;
-    }
-    .stage-metrics ul {
-      margin: 0;
-      padding-left: 18px;
-    }
-
-    .callout {
-      background: var(--accent-soft);
-      border-left: 4px solid var(--accent);
-      border-radius: 10px;
-      padding: 14px 16px;
-      font-size: 13.5px;
-      color: #1e3a8a;
-      margin-bottom: 16px;
-    }
-    .callout.purple {
-      background: var(--purple-soft);
-      border-left-color: var(--purple);
-      color: #4c1d95;
-    }
-
-    .two-col {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin-bottom: 18px;
-    }
-    @media (max-width: 820px) {
-      .two-col { grid-template-columns: 1fr; }
-    }
-    .model-box {
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 16px 18px;
-      background: #fcfdff;
-    }
-    .model-box h3 {
-      margin: 0 0 8px;
-      font-size: 15.5px;
-      font-weight: 800;
-    }
-    .model-box ul {
-      margin: 0;
-      padding-left: 18px;
-      font-size: 13.5px;
-      color: #334155;
-    }
-    .model-box li { margin-bottom: 5px; }
-
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-      background: #fff;
-    }
-    th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--line);
-      text-align: left;
-      vertical-align: middle;
-    }
-    th {
-      background: #f8fafc;
-      font-weight: 700;
-      color: #334155;
-      white-space: nowrap;
-    }
-    tr:last-child td { border-bottom: none; }
-    tr.highlight td { background: #f0f9ff; font-weight: 600; }
-    tr.highlight-cas td { background: #f5f3ff; font-weight: 600; }
-
-    .pill {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .pill-prop { background: var(--danger-soft); color: var(--danger); }
-    .pill-cas { background: var(--purple-soft); color: var(--purple); }
-    .pill-rej { background: #f1f5f9; color: #475569; }
-    .item-tag {
-      display: inline-block;
-      background: #f1f5f9;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      padding: 2px 7px;
-      font-size: 12px;
-      margin: 2px 4px 2px 0;
-      color: #1e293b;
-    }
-    code {
-      background: #f1f5f9;
-      padding: 1px 5px;
-      border-radius: 4px;
-      font-family: Consolas, "Courier New", monospace;
-      font-size: 12px;
-    }
-
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .tab-group {
-      display: flex;
-      gap: 6px;
-    }
-    .tab-btn {
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--muted);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--ink);
-      color: #fff;
-      border-color: var(--ink);
-    }
-    .filter-input {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 13px;
-      min-width: 240px;
-    }
-    .muted { color: var(--muted); font-size: 13px; }
-    h3.sub { margin: 22px 0 8px; font-size: 16px; }
-    .two-col { margin-top: 12px; }
-    .footer-note {
-      text-align: center;
-      color: #64748b;
-      font-size: 12.5px;
-      margin-top: 28px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#0f172a;--soft:#475569;--line:#d5dde7;--wash:#f3f6fa;--prop:#b65103;--cas:#824ed7;--burn:#088b7c;--gray:#8d99a8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e9edf2;color:var(--ink);font:15px/1.7 "Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+nav,main{max-width:980px;margin:0 auto}
+nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 4px}
+section{background:#fff;border-radius:12px;padding:34px 44px;margin-bottom:16px}
+h1{font-size:28px;line-height:1.35;letter-spacing:-.8px}
+h2{font-size:21px;line-height:1.4;letter-spacing:-.4px;margin-bottom:10px}
+h3{font-size:16px;margin:22px 0 6px}
+p{margin:0 0 10px}
+.lead{font-size:17px;color:var(--soft);margin-top:6px}
+.soft,small{font-size:13px;color:var(--soft)}
+ul{padding-left:20px;margin-bottom:10px}
+li{margin-bottom:4px}
+.box{background:var(--wash);border-radius:10px;padding:14px 18px;margin:14px 0}
+a,button,select,input{font:inherit;color:inherit}
+a.btn,button{display:inline-block;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 14px;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+button.primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+select,input{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;background:#fff;max-width:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.5;margin:8px 0 12px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:top}
+th{background:var(--wash);font-weight:600;color:var(--soft);overflow-wrap:normal}
+th:first-child,td:first-child{text-align:left}
+table.text td,table.text th{text-align:left}
+#issues td:first-child,#issues th:first-child{width:15%}#issues td:nth-child(2){width:26%}#issues td:nth-child(3){width:32%}
+.left{display:block;text-align:left}
+tr.now td{font-weight:700;background:#eef4ff}
+tr{break-inside:avoid}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:12px 0}
+.three h4{font-size:14px;margin-bottom:6px}
+.heat{display:block;margin:-3px -5px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--prop) var(--p),#fff);line-height:1.35}
+.heat small{color:inherit;opacity:.85}
+.hbar{display:grid;grid-template-columns:18px 1fr 50px;align-items:center;gap:8px;font-size:13px;height:24px}
+.hbar i{display:block;height:14px;border-radius:0 4px 4px 0}
+.hbar b{text-align:right;font-variant-numeric:tabular-nums}
+.hbar.wide{grid-template-columns:92px 1fr 44px}
+.average{position:relative}
+.average::after{content:"";position:absolute;top:0;bottom:0;left:calc(26px + (100% - 84px)*var(--at));border-left:1.5px dashed var(--soft)}
+svg text{font:12px "Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;fill:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+#failure{color:#a32a1b;font-weight:600}
+@media(max-width:720px){section{padding:20px 16px}.three{grid-template-columns:1fr}h1{font-size:23px}}
+@page{size:A4;margin:15mm 14mm}
+@media print{
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+body{background:#fff;font-size:11pt;line-height:1.6}
+nav,.screen{display:none!important}
+section{padding:0;margin:0 0 9mm;border-radius:0}
+h2,h3{break-after:avoid}
+.three,.box,svg{break-inside:avoid}
+table{font-size:9pt}.scroll{overflow:visible}
+table:not(.text) td:not(:first-child){white-space:nowrap}
+.scroll:not(#rules) table:not(.text){break-inside:avoid}
+.page{break-before:page}
+#issues table{font-size:8.5pt}#issues h3{margin-top:12px}
+#rules table{font-size:8pt}#rules th,#rules td{padding:5px}#rules td{white-space:nowrap}
+}
+</style>
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>🧬 분석 리포트 — PCY · 본페로니 · MinHash/LSH</h1>
-      <div class="topbar-sub">2026-2 빅데이터개론 · 이 페이지의 숫자는 모두 분석 스크립트가 만든 JSON에서 읽습니다</div>
-    </div>
-    <div class="topbar-actions">
-      <button class="top-btn" type="button" id="btn-print">🖨️ 인쇄 / PDF 저장</button>
-    </div>
-  </header>
-
-  <main class="container">
-    <div id="load-error" class="callout" hidden></div>
-    <section class="kpi-grid" id="kpis"></section>
-
-    <section class="section">
-      <h2>1. 분석 순서: PCY → 본페로니 → MinHash &amp; LSH</h2>
-      <p class="lead" id="population"></p>
-      <div class="pipeline-flow" id="stages"></div>
-    </section>
-
-    <section class="section">
-      <h2>2. 점수는 어떻게 계산하나</h2>
-      <p class="lead">배점, 가중치, 등급 경계를 사람이 정하지 않습니다. 두 점수 모두 '불이 났을 때 피해가 커질 가능성'의 순위이며, 불이 날 확률이 아닙니다.</p>
-      <div class="two-col" id="score-rules"></div>
-    </section>
-
-    <section class="section">
-      <h2>3. 본 적 없는 화재에서도 맞나</h2>
-      <p class="lead" id="validation-lead"></p>
-      <div id="validation"></div>
-    </section>
-
-    <section class="section">
-      <h2>4. 검정을 통과한 규칙 전체</h2>
-      <p class="lead">향상도 = 이 조건일 때의 피해 비율 ÷ 전체 건축물 화재의 피해 비율. 지도는 이 목록을 그대로 씁니다.</p>
-      <div class="filter-bar">
-        <div class="tab-group" id="rule-tabs">
-          <button class="tab-btn active" data-target="prop" type="button">🔥 대형 재산피해 (<span id="cnt-prop">0</span>)</button>
-          <button class="tab-btn" data-target="cas" type="button">🚑 인명피해 (<span id="cnt-cas">0</span>)</button>
-          <button class="tab-btn" data-target="rejected" type="button">기각 (<span id="cnt-rejected">0</span>)</button>
-        </div>
-        <input id="rule-search" class="filter-input" type="search" placeholder="조건 검색 (예: 심야, 철골조, 단독주택)" aria-label="조건 검색" />
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead id="rules-head"></thead>
-          <tbody id="rules-body"><tr><td class="muted">불러오는 중...</td></tr></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="section">
-      <h2>5. 읽을 때 주의할 점</h2>
-      <div class="model-box"><ul id="limits"></ul></div>
-    </section>
-  </main>
-  <script src="/static/report.js"></script>
+<nav><a class="btn" href="index_lsh.html">지도로</a><button class="primary" type="button" onclick="window.print()">인쇄 · PDF</button></nav>
+<main>
+<p id="failure" role="alert"></p>
+<section>
+  <p class="soft">빅데이터개론 2026-2 · Team01</p>
+  <h1>Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</h1>
+  <p class="lead">MinHash·LSH 유사 사례 탐색, 의사결정나무 비교, 공식 건물 수로 구한 발생률</p>
+  <div class="box"><ul id="summary"></ul></div>
+  <h2>1. 무엇을 피해라고 부르나</h2>
+  <p id="data"></p>
+  <div class="scroll" id="targets"></div>
+  <p class="soft" id="official"></p>
+  <p>장바구니에는 불이 나기 전에 정해져 있는 조건만 넣었다. 용도, 구조, 지붕, 층수, 연면적, 시간대, 계절, 습도, 풍속이다. 도착 시각이나 발화요인처럼 불이 난 뒤에 아는 값은 넣지 않았다.</p>
+</section>
+<section>
+  <h2>2. 자주 함께 나온 조건 찾기: A-Priori와 PCY</h2>
+  <p>두 알고리즘은 빈발 쌍과 그 횟수까지 똑같이 찾았다. PCY는 첫 번째 훑기에서 쌍을 해시 버킷에 미리 세어, 두 번째 훑기에서 셀 후보를 줄인다.</p>
+  <div class="scroll" id="mining"></div>
+  <p id="mining-note"></p>
+  <h3>PCY는 언제 유리한가</h3>
+  <p>항목을 잘게 나누고 최소 지지도를 낮출수록 한 번도 자주 나오지 않는 쌍이 많아져 PCY가 메모리를 크게 아낀다. 시간은 이 자료에서 늘 A-Priori가 짧았다. 버킷에 쌍을 세는 일이 줄어든 후보만큼의 이득보다 컸다.</p>
+  <div class="scroll" id="detail"></div>
+</section>
+<section>
+  <h2>3. 우연히 높아 보이는 쌍 거르기</h2>
+  <p id="testing"></p>
+  <div class="scroll" id="rules-future"></div>
+  <p class="soft">2020–2023년 화재로 고른 규칙을 2024–2025년 화재에서 다시 잰 값이다. ‘다시 유의’는 시험 기간의 화재만으로도 본페로니 검정을 통과한 규칙 수다.</p>
+  <h3>피해를 무작위로 섞어도 통과하나</h3>
+  <p id="shuffled"></p>
+  <h3>두 조건이 함께라서 위험한가</h3>
+  <div class="scroll" id="together"></div>
+  <p id="together-note"></p>
+  <h3>제출 보고서의 ‘M=477, 130/130’은 다시 나오나</h3>
+  <p>다시 나온다. 저장소에 스크립트가 없어 조건을 찾아 맞췄고, 보고서에 적힌 열두 숫자가 모두 같았다. 다만 그 실험은 지도의 규칙과 기준이 달랐고, 불이 난 뒤에 생기는 ‘출동도착’이 조건에 들어 있었다. 하나씩 고치면 아래와 같다.</p>
+  <div class="scroll" id="reproduce"></div>
+</section>
+<section>
+  <h2>4. 점수를 만들고 미래의 화재로 확인하기</h2>
+  <p>예전 점수에는 PCY 60점, 구조 10점, 노후도 10점처럼 사람이 정한 배점이 있었다. 근거를 찾지 못해 모두 없앴다. 지금은 PCY가 찾은 빈발 항목과 본페로니를 통과한 쌍을 로지스틱 회귀에 넣어 가중치를 자료에서 추정한다. 점수는 과거 화재 가운데 예측이 이보다 낮은 화재의 비율이고, 등급은 점수를 20점씩 나눈 것이다.</p>
+  <p id="split"></p>
+  <div class="three" id="grades"></div>
+  <p class="soft">등급마다 시험 기간 화재에서 실제로 피해가 난 비율이다. 세 그림의 눈금은 같다.</p>
+  <h3>다른 방법과 견주면</h3>
+  <div class="scroll" id="methods"></div>
+  <p class="soft">AUC는 0.5가 동전 던지기, 1이 완벽이다. 상위 10%는 점수가 높은 화재 10% 가운데 실제로 피해가 난 비율이다. Brier는 예측 확률의 평균 제곱 오차로 작을수록 좋다.</p>
+  <h3>예측 비율은 실제 비율과 맞나</h3>
+  <div class="three" id="calibration"></div>
+  <p class="soft" id="calibration-note"></p>
+  <h3>해마다 다시 배워도 맞나</h3>
+  <div class="scroll" id="yearly"></div>
+  <p class="soft">전해까지의 화재로 기준, 규칙, 가중치를 새로 만들고 다음 해 화재를 맞혔다. ‘규칙 유지’는 배운 기간에 통과한 규칙 가운데 다음 해에도 피해 비율이 평균보다 높은 규칙 수다.</p>
+  <h3>고치기 전과 견주면</h3>
+  <div class="scroll" id="versions"></div>
+  <p class="soft">판마다 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재와 같은 정답으로 다시 채점했다.</p>
+</section>
+<section class="page">
+  <h2>5. 불이 나는 빈도까지: 1년 동안의 위험</h2>
+  <p>4절의 점수는 이미 불이 난 화재끼리 견준 것이다. 그것만으로는 어느 건물에서 불이 자주 나는지 알 수 없다. 그래서 국토교통부 건축물통계의 건물 수를 분모로 써서 발생률을 구하고, 여기에 4절의 피해율을 곱했다.</p>
+  <div class="three" id="occurrence"></div>
+  <p class="soft" id="occurrence-note"></p>
+  <h3>시도마다 따로 있는 세 표를 하나로 맞추기</h3>
+  <p id="raking"></p>
+  <h3>전국 건물 속에 놓고 보면</h3>
+  <p id="nation-intro"></p>
+  <div class="scroll" id="nation"></div>
+  <p id="nation-note"></p>
+  <h3>예상한 건수와 실제 건수</h3>
+  <div class="scroll" id="year-grades"></div>
+  <p class="soft" id="year-grades-note"></p>
+  <h3>해마다 다시 배워도 맞나</h3>
+  <div class="scroll" id="nation-yearly"></div>
+  <h3>시도는 발생률에만 넣었다</h3>
+  <p id="sido-note"></p>
+</section>
+<section>
+  <h2>6. 세 가지 평가는 얼마나 다른가</h2>
+  <p>연구팀이 정한 배점, 공식 기준, PCY 기반 점수는 재는 것이 다르다. 한 척도로 합치지 않고, 같은 화재를 어떤 순서로 줄 세우는지만 견줬다.</p>
+  <div class="scroll" id="three-ways"></div>
+  <div class="scroll" id="cross"></div>
+  <p class="soft">2024–2025년 화재를 두 평가로 나눠, 칸마다 재산피해가 컸던 비율과 건수를 적었다. 30건보다 적은 칸은 건수만 적었다.</p>
+  <p id="three-note"></p>
+  <h3>설정을 바꿔도 결과가 같나</h3>
+  <div class="scroll" id="sensitivity"></div>
+  <p id="sensitivity-note"></p>
+  <h3>건물 정보가 비어 있으면</h3>
+  <p id="unknown"></p>
+  <div class="scroll" id="hidden"></div>
+</section>
+<section>
+  <h2>7. 비슷한 과거 화재 찾기: MinHash와 LSH</h2>
+  <p id="lsh"></p>
+  <div class="scroll" id="lsh-grid"></div>
+  <p id="lsh-check"></p>
+  <h2 style="margin-top:26px">8. 작게 끝난 불과 크게 번진 불</h2>
+  <p id="small"></p>
+  <div class="scroll" id="small-causes"></div>
+  <p id="arrival"></p>
+  <p class="soft">원자료에는 불이 난 곳이 실내인지, 소방대가 오기 전에 누가 껐는지 적는 칸이 없다. 그래서 일찍 꺼진 불을 실내 화재나 자체 진압으로 부르지 않았다.</p>
+</section>
+<section>
+  <h2>9. 고쳐도 남는 오류와 없애는 방법</h2>
+  <p id="issues-intro"></p>
+  <div id="issues"></div>
+  <h3>그래서 위험도를 이렇게 정의한다</h3>
+  <p id="definition"></p>
+</section>
+<section id="explore">
+  <h2>10. 규칙 찾아보기</h2>
+  <p id="explore-note"></p>
+  <div class="row screen">
+    <select id="target" aria-label="피해"><option value="prop">재산피해</option><option value="cas">인명피해</option><option value="burn">확산</option></select>
+    <select id="passed" aria-label="검정 결과"><option value="yes">통과</option><option value="each">통과 · 함께일 때 더 높음</option><option value="no">기각</option><option value="all">전부</option></select>
+    <input id="query" type="search" placeholder="철골조 심야" aria-label="조건 찾기">
+    <button id="save" type="button">CSV 저장</button>
+  </div>
+  <p class="soft" id="count"></p>
+  <div class="scroll" id="rules"></div>
+  <div class="row screen"><button id="prev" type="button">이전</button><button id="next" type="button">다음</button></div>
+</section>
+</main>
+<script src="static/report.js"></script>
 </body>
 </html>

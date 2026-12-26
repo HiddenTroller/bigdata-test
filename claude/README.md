@@ -1,57 +1,94 @@
-# 대한민국 건물 화재 위험도 지도 (claude/ 수정본)
+# 대한민국 건물 화재 위험도 지도
 
-2026-2 빅데이터개론 오석일조. `minkipper/apriori-solar-fire-mining` main `339dd85`의 `final/`을 가져와 오류를 고친 판입니다.
-무엇을 왜 고쳤는지, main과 비교한 결과, 영상·보고서에서 바꿀 곳은 **[docs/보고서.md](docs/보고서.md)** 에 있습니다.
+**Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증**
+빅데이터개론 2026-2 · Team01
 
-점수를 자료에서 추정한 가중치로 바꾸고 전국 구역 통계, 확산(소실면적), 시연 모드를 더한 다음 판은 [`chat-gpt/`](../chat-gpt)에 있습니다. 최종본으로는 그 폴더를 쓰세요. 두 폴더의 점수는 계산 방법이 달라 서로 견줄 수 없습니다.
+소방청 화재 기록 230,071건(2020–2025년)과 국토교통부의 공식 건물 수로 건물의 화재 위험을 지도에 보여 줍니다.
 
-지도의 점수는 "불이 났을 때 피해가 커질 가능성"의 순위입니다. 불이 날 확률이 아닙니다.
+> **건물 화재 위험도 = 1년 동안의 발생률 × 불이 났을 때 피해가 큰 비율**
 
-## 지도 실행
+조건이 같은 건물들의 순위입니다. 건물 한 동에 불이 날 확률이나 공식 안전등급이 아닙니다.
 
-Python 3.10 이상이면 되고, 따로 설치할 것은 없습니다.
+![지도 화면](docs/지도.png)
 
-1. `.env.example`을 `.env`로 복사하고 키를 채웁니다. `VWORLD_API_KEY`는 꼭 필요합니다. `BLDG_HUB_API_KEY`가 없으면 지붕을 확인하지 못하고, `UPSTAGE_API_KEY`가 없으면 체크리스트만 안 됩니다.
-2. 키가 잘 되는지 확인합니다: `python check_live.py --solar`
-3. 지도를 켭니다: `python server_lsh.py`
+## 실행
 
-키 없이 화면만 보려면 `python -m tests.fake_upstream`을 실행하세요. 시험용으로 만든 건물 네 채가 나옵니다.
+**Windows**: `지도_켜기.bat`을 두 번 누르면 브라우저가 열립니다. 파이썬 3.10 이상이 필요하고, 따로 설치할 라이브러리는 없습니다.
+
+**파이썬이 없을 때**: GitHub의 [Actions](https://github.com/HiddenTroller/bigdata-test/actions/workflows/claude-exe.yml) 탭에서 가장 최근 실행을 열고 아래쪽 Artifacts의 `FireRiskMap`을 받아 압축을 풀고 `FireRiskMap.exe`를 누릅니다.
+
+**명령으로**: `python server_lsh.py`
+
+키가 없으면 가상 건물 35동으로 된 시연 모드로 열립니다. 전국 구역 통계와 분석 리포트는 그대로 볼 수 있습니다. 실제 건물을 보려면 `.env.example`을 `.env`로 복사하고 키를 넣으세요. 발급 방법은 [docs/API_발급.md](docs/API_발급.md)에 있고, 키가 잘 되는지는 `키_점검.bat`(또는 `python check_live.py --solar 3`)으로 확인합니다.
+
+## 화면
+
+- **재산피해 · 인명피해 · 확산**과 **불이 났을 때 · 1년 동안**을 단추로 바꿉니다.
+- 건물을 누르면 점수를 올리고 내린 조건, 발생률 × 피해율 계산, 걸린 규칙, 비슷한 과거 화재, 예방 체크리스트, 공식 기준 대조가 나옵니다. 대장에 없는 속성은 직접 넣어 다시 계산할 수 있습니다.
+- 환경 시뮬레이터로 시간대·계절·습도·풍속을 바꿔 봅니다.
+- 지도를 축소하면 시도·시군구 통계가 나옵니다. 화면에 보이는 것은 CSV로 저장됩니다.
+
+## 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [docs/Team01_새_보고서.pdf](docs/Team01_새_보고서.pdf) | 새 보고서. 화면의 분석 리포트를 인쇄한 것 |
+| [docs/남는_오류와_해결.md](docs/남는_오류와_해결.md) | 고쳐도 남는 오류의 원인과 없애는 방법, 주제를 잡는 방향, 발표에서 바꿔 말할 문장 |
+| [docs/보고서.md](docs/보고서.md) | 수정 보고서: 이전 판과의 비교, 찾은 오류, 영상·PDF에서 바꿀 곳 |
+| [docs/가중치_근거.md](docs/가중치_근거.md) | 점수의 가중치를 정한 방법, 없앤 배점, 공식 기준 대응표 |
+| [docs/검증.md](docs/검증.md) | 자료 점검, 시간 분할 검증, 발생률 확인, 무작위 대조, 제출 실험 재현 |
+| [docs/성능_비교.md](docs/성능_비교.md) | A-Priori와 PCY, LSH, 예측 방법들의 성능 |
+| [docs/테스트_결과.md](docs/테스트_결과.md) | 자동화 테스트 결과 |
 
 ## 결과 다시 만들기
 
 ```bash
-python reproduce.py --test                       # 모든 결과, 보고서, 테스트 (약 6분)
-python reproduce.py --main <minkipper>/final     # main과의 비교까지
-python fire_pipeline.py --no-llm                 # 전체 화재 A-Priori / PCY 비교
-python -m unittest discover -s tests -t .        # 테스트만
+python reproduce.py                 # 모든 결과와 문서 (2코어에서 약 15분)
+python reproduce.py --only 지도      # 지도에 쓰는 결과만 (약 4분)
+python reproduce.py --test          # 끝나고 테스트까지
+python fire_pipeline.py --no-llm    # 전체 화재의 A-Priori·PCY 비교 (강의에서 쓰던 명령)
 ```
 
-테스트 하나는 화면과 검증 코드의 점수가 같은지 보려고 Node.js를 씁니다. 없으면 건너뜁니다.
+원자료는 `data/소방청_화재현황_2020_2025.csv.gz`이고 읽을 때마다 해시를 확인합니다. 문서와 보고서의 숫자는 모두 `data/`의 결과 파일에서 읽습니다.
 
-## Windows 실행파일
+## 테스트
+
+```bash
+python -m unittest discover -s tests -t . -v
+node tests/test_scores.js           # Node.js가 있을 때
+python tests/browser.py             # 실제 브라우저로 눌러 보기 (pip install playwright)
+```
+
+## Windows 실행파일 만들기
 
 ```bash
 pip install pyinstaller
-python build_exe.py                              # dist/FireRiskMap.exe
+python build_app.py                 # dist/FireRiskMap.exe를 만들고 바로 시험
 ```
 
-`.env`는 실행파일에 들어가지 않습니다. exe와 같은 폴더에 두세요.
+`.env`는 실행파일에 들어가지 않으니 exe와 같은 폴더에 두세요. GitHub에 올리면 Windows 서버가 같은 일을 합니다.
 
 ## 구성
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `scripts/fire_data.py` | 원자료 읽기, 건축물 화재 정의, 항목 만들기 (모든 단계가 함께 씀) |
-| `scripts/mining.py` | A-Priori, PCY 구현 |
-| `scripts/mine_pcy_bonferroni_rules.py` | PCY → 본페로니 → `data/pcy_bonferroni_rules.json` |
-| `scripts/scoring.py`, `static/scoring.js` | 점수와 등급 (검증용, 화면용) |
-| `scripts/validate_scores.py` | 2020–2023 → 2024–2025 시간 분할 검증 |
-| `scripts/decision_tree.py`, `scripts/train_casualty_tree.py` | 인명피해 결정 트리 |
-| `scripts/similar_fire_lsh.py`, `scripts/regions.py` | MinHash·LSH 유사 화재, 행정구역 이름 맞추기 |
-| `scripts/vworld_service.py`, `scripts/bldg_hub_service.py`, `scripts/building_codes.py` | 건물·대장 조회, 코드 대응표 |
-| `scripts/solar.py`, `scripts/config.py` | Upstage Solar 호출, 키 읽기 |
-| `scripts/benchmark_*.py`, `scripts/compare_with_main.py`, `scripts/build_report.py` | 성능 측정, main과 비교, 보고서 생성 |
-| `fire_pipeline.py`, `fire_apriori.py`, `fire_pcy.py` | 전체 화재 패턴 분석과 Solar 감사 |
+| `scripts/fire_data.py` | 원자료 읽기, 건축물 화재의 정의, 조건 만들기. 모든 단계가 함께 씁니다 |
+| `scripts/mining.py` | A-Priori, PCY |
+| `scripts/mine_pcy_bonferroni_rules.py`, `pair_groups.py` | PCY → 피셔·층화 검정과 본페로니 → `data/pcy_rules.json` |
+| `scripts/occurrence.py`, `data/stock/` | 공식 건물 수와 발생률 ([자료 설명](data/stock/README.md)) |
+| `scripts/logistic.py`, `scoring.py`, `build_model.py` | 가중치 추정, '불이 났을 때'와 '1년 동안'의 점수, 지도용 모형 |
+| `static/score.js` | 화면의 점수 계산 (파이썬과 같은 계산) |
+| `scripts/validate_scores.py`, `metrics.py`, `baselines.py`, `decision_tree.py` | 시간 분할 검증, 전국 건물 속의 순위, 비교 방법 |
+| `scripts/pair_checks.py`, `sensitivity.py`, `compare_versions.py`, `reproduce_submission.py`, `audit_data.py`, `small_fires.py` | 규칙 따져 보기, 민감도, 이전 판과의 비교, 제출 실험 재현, 자료 점검, 소규모 화재 |
+| `scripts/compare_mining.py`, `benchmark.py`, `check_lsh.py` | A-Priori·PCY와 LSH의 성능 |
+| `scripts/similar_fire_lsh.py`, `regions.py`, `build_regions.py` | 비슷한 화재 찾기, 행정구역 이름과 통계 |
+| `scripts/vworld_service.py`, `bldg_hub_service.py`, `building_codes.py`, `official_criteria.py` | 건물·대장 조회, 코드 대응표, 공식 기준 대조 |
+| `scripts/solar.py`, `config.py`, `demo.py` | AI 체크리스트와 답 검사, 키 읽기, 시연 자료 |
+| `scripts/open_issues.py`, `build_docs.py` | 남는 오류 정리, 문서 만들기 |
 | `server.py`, `index_lsh.html`, `report_lsh.html`, `static/` | 서버와 화면 |
 
-원자료: 소방청 화재현황 2020–2025 (`data/소방청_화재현황_2020_2025.csv.gz`)
+## 자료와 출처
+
+소방청 화재현황 2020–2025년 · 국토교통부 건축물통계 2019–2025년 · 브이월드와 건축HUB(국토교통부) · Open-Meteo · 행정구역 경계 통계청 2018년([설명](static/geo/README.md)) · Leaflet 1.9.4([고지](static/leaflet/LICENSE.txt))
+
+팀 원본은 [minkipper/apriori-solar-fire-mining의 final](https://github.com/minkipper/apriori-solar-fire-mining/tree/339dd8506e3b79610dbc18d044ca71686f0e3599/final)입니다. 연속지적도로 대장을 잇는 방법, 해마다 다시 배우는 검증, 무작위 대조는 팀원 저장소 [seenos/fire-damage-analysis](https://github.com/seenos/fire-damage-analysis)에서 배웠고, `tests/jochiwon_codes.json`은 그 저장소의 조회 기록입니다.

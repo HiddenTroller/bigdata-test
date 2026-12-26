@@ -1,6 +1,6 @@
 """소방청 화재현황 원자료를 읽어 '건축물 화재 장바구니'로 바꾸는 공통 모듈.
 
-규칙 채굴, 시간 분할 검증, 결정 트리, LSH 색인이 모두 이 파일 하나만 쓴다.
+규칙 채굴, 점수, 시간 분할 검증, LSH 색인이 모두 이 파일 하나만 쓴다.
 같은 화재가 단계마다 다른 기준으로 걸러지거나 다른 항목으로 바뀌는 일을 막기 위해서다.
 
 기준
@@ -8,31 +8,31 @@
 - 항목은 불이 나기 전에 정해져 있고, 지도에서도 공식 자료(건축물대장·기상)로 같은 값을 얻을 수 있는 것만 쓴다.
   출동 후 현장 도착까지 걸린 시간처럼 불이 난 뒤에 생기는 값은 쓰지 않는다.
 - 시간대·계절은 신고 접수 시각(RCPT_DT) 기준이다. 원자료에 발화 시각 칸이 없다.
+
+피해 세 가지
+- prop 재산피해: 건축물 화재 재산피해액 상위 5%
+- cas  인명피해: 사상자 1명 이상
+- burn 확산:     건축물 화재 소실면적 상위 5%
+소방청의 '대형화재'(사망 5명·사상 10명·재산피해 50억 원 이상)와는 다른 기준이다. is_official_major() 참고.
 """
 
 from __future__ import annotations
 
 import csv
 import gzip
-import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-# PyInstaller 실행파일이면 데이터가 풀린 임시 폴더, 아니면 프로젝트 폴더
-BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", ROOT_DIR)).resolve()
-DATA_DIR = ROOT_DIR / "data"
+from scripts import regions
+from scripts.dataset import dataset
 
-FIRE_CSV_NAME = "소방청_화재현황_2020_2025.csv.gz"
-RULES_NAME = "pcy_bonferroni_rules.json"
-TREE_NAME = "casualty_tree.json"
-VALIDATION_NAME = "validation_report.json"
-MINING_BENCH_NAME = "mining_benchmark.json"
-LSH_BENCH_NAME = "lsh_benchmark.json"
-COMPARE_NAME = "comparison_with_main.json"
+ROOT_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = ROOT_DIR / "data"
+# 실행파일이면 자료가 풀린 임시 폴더, 아니면 프로젝트의 data
+READ_DIR = Path(getattr(sys, "_MEIPASS", ROOT_DIR)) / "data"
 
 BUILDING_FIRE_TYPE = "건축,구조물"
 
@@ -140,13 +140,14 @@ HUM_DRY, HUM_MID, HUM_WET = "습도:건조(<30)", "습도:보통(30-60)", "습�
 WIND_ITEM = "풍속:5m/s이상"
 WIND_CALM_VALUE = "0~4 m/s"
 
-# 연면적 구간. 인명피해 결정 트리만 쓴다.
-AREA_BANDS = (
-    (100.0, "연면적:100㎡미만"),
-    (330.0, "연면적:100-330㎡"),
-    (1000.0, "연면적:330-1000㎡"),
-)
-AREA_TOP = "연면적:1000㎡이상"
+# 연면적 구간은 국토교통부 건축물통계의 면적별 구간과 똑같이 나눈다. 우리 자료에 맞춰 경계를 고르지 않았고, 구간마다 건물 수를 알 수 있다.
+AREA_EDGES = (100, 200, 300, 500, 1_000, 3_000, 10_000)
+AREA_ITEMS = ("연면적:100㎡미만", "연면적:100-200㎡", "연면적:200-300㎡", "연면적:300-500㎡", "연면적:500-1000㎡", "연면적:1000-3000㎡", "연면적:3000-10000㎡", "연면적:10000㎡이상")
+
+TRAIN_YEARS, TEST_YEARS = (2020, 2021, 2022, 2023), (2024, 2025)
+TARGETS = ("prop", "cas", "burn")
+TARGET_NAMES = {"prop": "재산피해", "cas": "인명피해", "burn": "확산"}
+TARGET_DEFS = {"prop": "재산피해액 상위 5%", "cas": "사상자 1명 이상", "burn": "소실면적 상위 5%"}
 
 VOCABULARY: tuple[str, ...] = tuple(
     sorted(
@@ -158,6 +159,7 @@ VOCABULARY: tuple[str, ...] = tuple(
         | {SCALE_LOW, SCALE_MID, SCALE_HIGH, TIME_NIGHT, TIME_DAY, TIME_EVENING}
         | set(SEASONS)
         | {HUM_DRY, HUM_MID, HUM_WET, WIND_ITEM}
+        | set(AREA_ITEMS)
     )
 )
 
@@ -258,48 +260,56 @@ def scale_item(floors: float | None) -> str | None:
 def area_item(gfa: float | None) -> str | None:
     if gfa is None or gfa <= 0:
         return None
-    for upper, label in AREA_BANDS:
-        if gfa < upper:
-            return label
-    return AREA_TOP
+    return AREA_ITEMS[sum(gfa >= edge for edge in AREA_EDGES)]
 
 
 # ───────────── 파일 읽기 ─────────────
-def resolve_data_file(name: str) -> Path:
-    for base in (BUNDLE_DIR / "data", DATA_DIR):
-        p = base / name
-        if p.is_file():
-            return p
-    raise FileNotFoundError(f"데이터 파일을 찾을 수 없습니다: data/{name}")
+def load_json(name: str) -> Any:
+    import json
+
+    for base in (READ_DIR, DATA_DIR):
+        if (base / name).is_file():
+            return json.loads((base / name).read_text(encoding="utf-8"))
+    raise FileNotFoundError(f"결과 파일이 없습니다: data/{name}  (python reproduce.py로 다시 만들 수 있습니다)")
 
 
-def fire_csv_path() -> Path:
-    override = os.environ.get("NFDS_CSV_PATH")
-    if override:
-        p = Path(override)
-        if not p.is_file():
-            raise FileNotFoundError(f"NFDS_CSV_PATH가 가리키는 파일이 없습니다: {p}")
-        return p
-    return resolve_data_file(FIRE_CSV_NAME)
+def save_json(name: str, value: dict[str, Any], packed: dict[str, Any] | None = None) -> None:
+    """읽기 좋게 줄을 나눠 저장한다. packed는 사람이 읽을 일이 없는 큰 표라서 한 줄로 붙여 쓴다."""
+    import json
+
+    text = json.dumps(value, ensure_ascii=False, indent=1)
+    for key, table in (packed or {}).items():
+        text = text[:-2] + f',\n "{key}": ' + json.dumps(table, ensure_ascii=False, separators=(",", ":")) + "\n}"
+    (DATA_DIR / name).write_text(text + "\n", encoding="utf-8")
 
 
-def iter_rows(path: Path | None = None) -> Iterator[dict[str, str]]:
-    path = path or fire_csv_path()
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt", encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f)
-        if reader.fieldnames:
-            reader.fieldnames = [h.strip().upper() for h in reader.fieldnames]
-        yield from reader
+def iter_rows(columns: Iterable[str] | None = None) -> Iterator[dict[str, str]]:
+    """원자료를 한 줄씩. columns를 주면 그 칸만 담아 빠르게 읽는다."""
+    with gzip.open(dataset(), "rt", encoding="utf-8-sig", newline="") as f:
+        reader = csv.reader(f)
+        header = [h.strip().upper() for h in next(reader)]
+        names = list(columns) if columns else header
+        where = [header.index(n) for n in names]
+        for line in reader:
+            yield {n: line[i] for n, i in zip(names, where)}
 
 
 def is_building_fire(row: dict[str, str]) -> bool:
     return cell(row, "FIRE_TYPE_NM") == BUILDING_FIRE_TYPE
 
 
+BASKET_COLUMNS = (
+    "FIRE_TYPE_NM", "FCLT_PLC_LCLSF_NM", "FCLT_PLC_MCLSF_NM", "SPFPTG_NM", "BLDG_STRCTR_NM", "BLDG_SRTRF_NM",
+    "GRND_NOFL", "BLDG_GFA", "RCPT_DT", "HR_UNIT_HUM", "HR_UNIT_WSPD_INFO",
+)
+FIRE_COLUMNS = (
+    *BASKET_COLUMNS, "FCLT_PLC_SCLSF_NM", "PRPT_DAM_AMT", "DTH_CNT", "INJPSN_CNT", "SO_AREA", "IGTN_DMNT_LCLSF_NM", "CMBS_EXPOBJ_LCLSF_NM", "CTPV_NM", "SGG_NM",
+)
+
+
 def build_basket(row: dict[str, str]) -> frozenset[str]:
     """화재 1건 → 항목 집합. 값이 없는 속성은 항목을 만들지 않는다."""
-    items: set[str] = set()
+    items: set[str | None] = set()
     large, middle = cell(row, "FCLT_PLC_LCLSF_NM"), cell(row, "FCLT_PLC_MCLSF_NM")
     if large in PLACE_LARGE:
         items.add(f"장소대:{large}")
@@ -307,43 +317,53 @@ def build_basket(row: dict[str, str]) -> frozenset[str]:
         items.add(f"장소중:{PLACE_MIDDLE[middle]}")
     if cell(row, "SPFPTG_NM") == NEIGHBORHOOD_USE:
         items.add(NEIGHBORHOOD_ITEM)
-
     wall = WALL_ITEMS.get(cell(row, "BLDG_STRCTR_NM"))
     if wall:
         items.add(f"구조(기둥벽):{wall}")
     roof = ROOF_ITEMS.get(cell(row, "BLDG_SRTRF_NM"))
     if roof:
         items.add(f"구조(지붕):{roof}")
-
-    received = parse_dt(row.get("RCPT_DT"))
-    optional = [
+    items |= {
         scale_item(to_float(row.get("GRND_NOFL"))),
+        area_item(to_float(row.get("BLDG_GFA"))),
         humidity_item(to_float(row.get("HR_UNIT_HUM"))),
         wind_item(row.get("HR_UNIT_WSPD_INFO")),
-    ]
+    }
+    received = parse_dt(row.get("RCPT_DT"))
     if received:
-        optional += [time_item(received.hour), season_item(received.month)]
-    items.update(it for it in optional if it)
-    return frozenset(items)
+        items |= {time_item(received.hour), season_item(received.month)}
+    return frozenset(i for i in items if i)
 
 
-def load_building_fires(path: Path | None = None) -> tuple[int, list[dict[str, Any]]]:
+def load_building_fires() -> tuple[int, list[dict[str, Any]]]:
     """(전체 화재 수, 건축물 화재 목록)."""
     total = 0
     fires: list[dict[str, Any]] = []
-    for row in iter_rows(path):
+    shared: dict[Any, Any] = {}  # 같은 장바구니·장소는 한 벌만 둔다
+    for row in iter_rows(FIRE_COLUMNS):
         total += 1
         if not is_building_fire(row):
             continue
-        received = parse_dt(row.get("RCPT_DT"))
+        basket = build_basket(row)
+        received = parse_dt(row["RCPT_DT"])
+        sido = regions.SIDO.get(cell(row, "CTPV_NM"), "")  # 강원도 → 강원특별자치도처럼 지금 이름으로
+        dead, hurt = int(to_float(row["DTH_CNT"]) or 0), int(to_float(row["INJPSN_CNT"]) or 0)
+        place = (cell(row, "FCLT_PLC_LCLSF_NM"), cell(row, "FCLT_PLC_MCLSF_NM"), cell(row, "FCLT_PLC_SCLSF_NM"))
         fires.append(
             {
-                "basket": build_basket(row),
-                "prop": to_float(row.get("PRPT_DAM_AMT")) or 0.0,  # 천원
-                "cas": to_float(row.get("HNL_DAM_CNT")) or 0.0,  # 사망 + 부상 (명)
+                "basket": shared.setdefault(basket, basket),
+                "prop": to_float(row["PRPT_DAM_AMT"]) or 0.0,  # 천원
+                "cas": dead + hurt,
+                "dead": dead,
+                "burn": to_float(row["SO_AREA"]) or 0.0,  # ㎡
+                "floors": to_float(row["GRND_NOFL"]),
+                "area": to_float(row["BLDG_GFA"]) or None,  # 연면적 ㎡
                 "year": received.year if received else None,
-                "sido": cell(row, "CTPV_NM"),
-                "area_item": area_item(to_float(row.get("BLDG_GFA"))),
+                "hour": received.hour if received else None,
+                "month": received.month if received else None,
+                "place": shared.setdefault(place, place),
+                "sido": sido,
+                "sgg": cell(row, "SGG_NM"),
                 "cause": known(row, "IGTN_DMNT_LCLSF_NM"),
                 "spread": known(row, "CMBS_EXPOBJ_LCLSF_NM"),
             }
@@ -351,9 +371,28 @@ def load_building_fires(path: Path | None = None) -> tuple[int, list[dict[str, A
     return total, fires
 
 
-def large_damage_threshold(fires: list[dict[str, Any]]) -> float:
-    """대형 재산피해 기준: '건축물 화재' 재산피해의 95백분위수(천원). 기준 이상인 화재가 상위 5%가 된다."""
-    ordered = sorted(f["prop"] for f in fires)
-    if not ordered:
-        raise ValueError("건축물 화재가 없습니다.")
-    return ordered[int(len(ordered) * 0.95)]
+# ───────────── 피해 기준 ─────────────
+def top_share_limit(values: Iterable[float], share: float = 0.05) -> float:
+    """이 값 이상이면 상위 share에 드는 경계."""
+    ordered = sorted(values)
+    return ordered[int(len(ordered) * (1 - share))]
+
+
+def damage_limits(fires: list[dict[str, Any]], share: float = 0.05) -> dict[str, float]:
+    """피해 종류별 기준값. 이 값 이상이면 '피해가 큰 화재'다. 반드시 학습에 쓰는 화재로만 계산한다."""
+    return {"prop": top_share_limit((f["prop"] for f in fires), share), "cas": 1, "burn": top_share_limit((f["burn"] for f in fires), share)}
+
+
+def labels(fires: list[dict[str, Any]], target: str, limits: dict[str, float]) -> list[bool]:
+    limit = limits[target]
+    return [f[target] >= limit for f in fires]
+
+
+def is_official_major(f: dict[str, Any]) -> bool:
+    """소방청 분류의 '대형화재': 사망 5명 이상, 사상자 10명 이상, 재산피해 50억 원 이상 가운데 하나."""
+    return f["dead"] >= 5 or f["cas"] >= 10 or f["prop"] >= 5_000_000
+
+
+def by_years(fires: list[dict[str, Any]], years: Iterable[int]) -> list[dict[str, Any]]:
+    wanted = set(years)
+    return [f for f in fires if f["year"] in wanted]

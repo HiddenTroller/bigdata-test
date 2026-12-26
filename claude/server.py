@@ -1,6 +1,7 @@
 """대한민국 건물 화재 위험도 지도 — 로컬 웹 서버.
 
 화면 파일과 분석 결과 JSON을 보내 주고, 브이월드·기상·Solar 요청을 대신 보낸다. API 키는 브라우저로 나가지 않는다.
+브이월드 키가 없으면 가상 건물 35동으로 된 시연 모드로 열린다.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ import argparse
 import json
 import math
 import os
+import signal
 import sys
 import threading
 import time
@@ -28,31 +30,32 @@ for _dir in (ROOT_DIR, BUNDLE_DIR):
     if str(_dir) not in sys.path:
         sys.path.insert(0, str(_dir))
 
-from scripts import config, fire_data, similar_fire_lsh, solar, vworld_service  # noqa: E402
+from scripts import building_codes, config, demo, fire_data, scoring, similar_fire_lsh, solar, vworld_service  # noqa: E402
 
 START_PAGE = "/index_lsh.html"
 # 화면이 직접 받는 파일만 내보낸다. 그 밖의 파일(.env, 코드, 원자료, 캐시, 폴더 목록)은 404.
+RESULT_FILES = ("score_model.json", "pcy_rules.json", "pair_checks.json", "validation_report.json", "sensitivity.json", "mining.json", "lsh_benchmark.json", "lsh_check.json", "small_fires.json", "comparison.json", "submission_check.json", "audit.json", "regions.json", "occurrence.json", "open_issues.json")
 PUBLIC_FILES = frozenset(
     {
         START_PAGE,
         "/report_lsh.html",
         "/static/app_lsh.js",
         "/static/report.js",
-        "/static/scoring.js",
+        "/static/score.js",
+        "/static/regions.js",
+        "/static/geo/regions.topo.json",
         "/static/style.css",
-        "/static/vendor/leaflet/leaflet.js",
-        "/static/vendor/leaflet/leaflet.css",
-        f"/data/{fire_data.RULES_NAME}",
-        f"/data/{fire_data.TREE_NAME}",
-        f"/data/{fire_data.VALIDATION_NAME}",
-        f"/data/{fire_data.MINING_BENCH_NAME}",
-        f"/data/{fire_data.LSH_BENCH_NAME}",
+        "/static/leaflet/leaflet.min.js",
+        "/static/leaflet/leaflet.css",
+        *(f"/data/{name}" for name in RESULT_FILES),
     }
 )
 # 다른 이름으로 이 서버를 부르는 것(DNS 리바인딩)을 막는다.
 ALLOWED_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "[::1]"})
 TILE_LAYERS = {"Base": "png", "white": "png", "midnight": "png", "Hybrid": "png", "Satellite": "jpeg"}
 MAX_BODY = 200_000
+# 대장에 없는 속성을 직접 고를 때의 목록. 화재 통계에 같은 뜻의 분류가 있는 것만 넣는다.
+CHOICES = {"usage": list(building_codes.USE_ITEMS), "structure": sorted(building_codes.WALL_CLASSES), "roof": sorted(building_codes.ROOF_CLASSES)}
 
 
 class BadRequest(ValueError):
@@ -105,7 +108,15 @@ class FireRiskRequestHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # 화면이 다른 곳으로 옮겨 가며 요청을 끊은 것
+
+    def log_message(self, format: str, *args: Any) -> None:
+        """오류만 적는다. 요청마다 한 줄씩 쌓이면 정작 봐야 할 안내가 밀려 올라간다."""
+        if len(args) > 1 and str(args[1]).startswith(("4", "5")):
+            super().log_message(format, *args)
 
     def _answer(self, work: Any) -> None:
         """요청 오류 400, 키 없음 503, 바깥 서비스 오류 502로 구분해 알린다."""
@@ -147,11 +158,45 @@ class FireRiskRequestHandler(SimpleHTTPRequestHandler):
             return
         path = urllib.parse.urlparse(self.path).path
         if path == "/api/ai/checklist":
-            self._answer(lambda: solar.generate_checklist(self._read_json()))
+            self._answer(self._checklist)
         elif path == "/api/fires/similar":
             self._answer(self._similar_fires)
+        elif path == "/api/attributes":
+            self._answer(self._attributes)
         else:
             self._send_json({"error": "없는 주소입니다.", "code": "not_found"}, 404)
+
+    def _attributes(self) -> dict[str, Any]:
+        """대장에 없는 속성을 직접 적은 값으로 채워 다시 계산한다."""
+        p = self._read_json()
+        given = p.get("given")
+        if not isinstance(given, dict):
+            raise BadRequest("given은 적은 값의 객체여야 합니다.")
+
+        def number(source: dict[str, Any], key: str, top: float) -> float | None:
+            v = source.get(key)
+            if v is None:
+                return None
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= top:
+                raise BadRequest(f"{key}는 0보다 크고 {top:,.0f} 이하인 숫자여야 합니다.")
+            return float(v)
+
+        for key, allowed in CHOICES.items():
+            if given.get(key) is not None and given[key] not in allowed:
+                raise BadRequest(f"{key} 값이 목록에 없습니다.")
+        use_class, sido = p.get("use_class"), p.get("sido") or ""
+        if use_class not in (None, 0, 1, 2, 3, 4) or isinstance(use_class, bool) or not isinstance(sido, str):
+            raise BadRequest("use_class 또는 sido 값이 올바르지 않습니다.")
+        limits = {"floors": 200, "total_area_m2": 10_000_000}
+        building = {"static_basket": _strings(p, "static_basket"), "use_class": use_class, "sido": sido, "built_year": int(y) if (y := number(p, "built_year", 2100)) else None, **{k: number(p, k, top) for k, top in limits.items()}}
+        return vworld_service.fill_attributes(building, {**{k: given.get(k) for k in CHOICES}, **{k: number(given, k, top) for k, top in limits.items()}})
+
+    def _checklist(self) -> dict[str, Any]:
+        payload = self._read_json()
+        try:
+            return solar.generate_checklist(payload)
+        except (ValueError, OverflowError) as exc:  # OverflowError: 1e999처럼 무한대가 되는 숫자
+            raise BadRequest(str(exc)) from exc
 
     def _similar_fires(self) -> dict[str, Any]:
         p = self._read_json()
@@ -161,8 +206,11 @@ class FireRiskRequestHandler(SimpleHTTPRequestHandler):
         static, env = _strings(p, "static_basket"), _strings(p, "env_items")
         if not static:
             raise BadRequest("확인된 건물 속성이 없어 비슷한 화재를 찾을 수 없습니다.")
+        target, scope = p.get("target", "prop"), p.get("scope", "major")
+        if target not in fire_data.TARGETS or scope not in similar_fire_lsh.SCOPES:
+            raise BadRequest("target 또는 scope 값이 올바르지 않습니다.")
         return similar_fire_lsh.get_lsh_index().query(
-            static, env, address=str(p.get("address") or "")[:200], top_k=top_k, prefer_casualty=p.get("prefer_casualty") is True
+            static, env, address=str(p.get("address") or "")[:200], top_k=top_k, target=target, scope=scope, exact=p.get("exact") is True
         )
 
     # ───────────── GET ─────────────
@@ -174,7 +222,9 @@ class FireRiskRequestHandler(SimpleHTTPRequestHandler):
         query = {k: v[0].strip() for k, v in urllib.parse.parse_qs(url.query).items()}
         path = START_PAGE if url.path == "/" else url.path
         if path == "/api/status":
-            self._send_json({"keys": {name: bool(config.api_key(name)) for name in config.KEY_NAMES}})
+            self._send_json({"keys": {name: bool(config.api_key(name)) for name in config.KEY_NAMES}, "choices": CHOICES})
+        elif path == "/api/demo":
+            self._send_json(demo.demo_data())
         elif path == "/api/weather":
             self._answer(lambda: self._weather(query))
         elif path == "/api/vworld/search":
@@ -283,9 +333,17 @@ def main() -> None:
     print(f"대한민국 건물 화재 위험도 지도: {url}")
     for service, label in (("vworld", "브이월드(지도·건물, 필수)"), ("building_hub", "건축HUB(지붕·세부 용도)"), ("solar", "Solar(체크리스트)")):
         print(f"  {label}: {'키 있음' if config.api_key(service) else '키 없음 → ' + config.KEY_NAMES[service][0]}")
-    print("  끝내려면 이 창을 닫거나 Ctrl+C를 누르세요.")
+    if not config.api_key("vworld"):
+        print("  → 키가 없어 가상 건물 35동으로 된 시연 모드로 엽니다.")
+    print("  끝내려면 이 창을 닫거나 Ctrl+C를 누르세요.", flush=True)
 
-    threading.Thread(target=similar_fire_lsh.get_lsh_index, daemon=True).start()  # 첫 질의를 기다리지 않게 미리 만든다
+    threading.Thread(target=lambda: (scoring.load_annual(), similar_fire_lsh.get_lsh_index()), daemon=True).start()  # 첫 질의를 기다리지 않게 미리 만든다
+    def stop(*_: Any) -> None:
+        raise KeyboardInterrupt
+
+    for name in ("SIGTERM", "SIGBREAK"):  # 창을 닫거나 작업을 끝낼 때도 아래의 정리를 거친다 (SIGBREAK는 Windows에만 있다)
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
     if not args.no_browser:
         threading.Thread(target=lambda: (time.sleep(0.5), webbrowser.open(url)), daemon=True).start()
     try:

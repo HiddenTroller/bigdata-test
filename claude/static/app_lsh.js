@@ -1,678 +1,699 @@
+/* 지도 화면.
+   '불이 났을 때' 점수는 시간·날씨에 따라 달라지므로 여기서(score.js) 계산하고,
+   '1년 동안'의 값은 서버(scripts/scoring.py의 Annual)가 건물마다 붙여 준 것을 그대로 쓴다. */
 (() => {
   "use strict";
-  const S = window.FireScoring;
+  const $ = id => document.getElementById(id);
+  const text = (id, value) => {$(id).textContent = value;};
+  const show = (id, open) => $(id).classList.toggle("hidden", !open);
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const fmt = v => Number(v).toLocaleString("ko-KR");
+  const pct = (v, digits = 1) => (100 * v).toFixed(digits) + "%";
+  const points = (score, digits = 0) => (Math.floor(score * 10 ** digits) / 10 ** digits).toFixed(digits);  // 79.6점을 80점으로 올리면 B등급인데 A등급의 점수로 보인다
+  const change = v => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(1) + "%p";
+  const count = v => v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2);  // 1만 동당 건수
+  const short = item => item.slice(item.indexOf(":") + 1);
+  const topShare = score => {const rest = 100 - score; return "상위 " + (rest < 1 ? "1% 안" : `${Math.ceil(rest)}%`);};
 
-  const START = [37.5665, 126.978];
-  const BUILDING_ZOOM = 16;
-  const MAX_CACHE = 40;
-  const WEATHER_REFRESH_MS = 10 * 60 * 1000;
-  const UNKNOWN_COLOR = "#94a3b8";
-
-  // 등급 경계는 여기서 정하지 않는다. 규칙·트리 JSON에 계산되어 들어 있다.
-  const MODES = {
-    property: {
-      target: "prop",
-      button: "🔥 재산피해",
-      title: "🔥 대형 재산피해 위험 순위",
-      damage: "대형 재산피해",
-      colors: { A: "#ef4444", B: "#f97316", C: "#eab308", D: "#38bdf8", E: "#22c55e" },
-      labels: { A: "위험(A)", B: "경고(B)", C: "주의(C)", D: "보통(D)", E: "낮음(E)" },
-    },
-    casualty: {
-      target: "cas",
-      button: "🚑 인명피해",
-      title: "🚑 인명피해 위험 순위",
-      damage: "인명피해",
-      colors: { A: "#581c87", B: "#9333ea", C: "#c084fc", D: "#ddd6fe", E: "#f5f3ff" },
-      labels: { A: "매우높음(A)", B: "높음(B)", C: "보통(C)", D: "낮음(D)", E: "매우낮음(E)" },
-    },
+  const NAMES = {prop: "재산피해", cas: "인명피해", burn: "확산"}, ICONS = {prop: "🔥", cas: "🚑", burn: "🧱"};
+  const LABELS = {
+    now: {A: "위험(A)", B: "경고(B)", C: "주의(C)", D: "보통(D)", E: "낮음(E)"},
+    year: {A: "상위 1%", B: "상위 1–5%", C: "상위 5–20%", D: "상위 20–50%", E: "하위 50%"}
   };
-  const DARK_TEXT = new Set(["#c084fc", "#ddd6fe", "#f5f3ff"]);
-
-  const koreaNow = () => new Date(Date.now() + 9 * 3600 * 1000);
-  const state = {
-    rules: null,
-    rulesMeta: null,
-    tree: null,
-    mode: "property",
-    env: { timeItem: S.timeItem(koreaNow().getUTCHours()), seasonItem: S.seasonItem(koreaNow().getUTCMonth() + 1), humidity: null, wind: null },
-    live: true, // false면 사용자가 조건을 직접 정한 상태
-    weather: null, // 마지막으로 받은 실시간 기상
-    weatherAt: null,
-    features: [],
-    meta: {},
-    selected: null,
-    layers: new Map(),
-    views: new Map(),
-    similar: new Map(),
-    checklists: new Map(),
-    showStations: true,
-    similarToken: 0,
-    checklistPending: null,
+  const RAMP = {
+    prop: {A: "#ef4444", B: "#f97316", C: "#eab308", D: "#38bdf8", E: "#22c55e"},
+    cas: {A: "#581c87", B: "#9333ea", C: "#c084fc", D: "#ddd6fe", E: "#f5f3ff"},
+    burn: {A: "#134e4a", B: "#0f766e", C: "#14b8a6", D: "#99f6e4", E: "#ecfdf5"}
   };
-
-  const $ = (id) => document.getElementById(id);
-  const el = {
-    input: $("search-input"), search: $("btn-search"), results: $("search-results"),
-    weatherText: $("weather-text"), live: $("btn-reset-live"), envToggle: $("btn-toggle-env"), envPanel: $("env-panel"), humBadge: $("env-hum-badge"),
-    hum: $("slider-humidity"), wind: $("slider-wind"), humVal: $("val-humidity"), windVal: $("val-wind"),
-    report: $("btn-open-report"), mode: $("btn-toggle-risk-mode"), stations: $("btn-toggle-stations"),
-    status: $("status-text"), notice: $("notice"), zoomHint: $("zoom-hint"), legend: $("map-legend"),
-    card: $("info-card"), close: $("btn-close-info"), sub: $("ic-sub"), grade: $("ic-grade"), name: $("ic-name"), addr: $("ic-addr"), summary: $("ic-summary"),
-    scoreBox: $("ic-score-box"), score: $("ic-score"), detailToggle: $("btn-toggle-score-detail"), detail: $("ic-score-detail"), coverage: $("ic-coverage"),
-    casualty: $("ic-casualty-section"), casualtyBox: $("ic-casualty-box"), poi: $("ic-poi-section"), poiBox: $("ic-poi-box"),
-    rules: $("ic-pcy-rules"), similar: $("ic-lsh-box"), aiButton: $("btn-gen-ai-checklist"), ai: $("ic-ai-result"), list: $("ic-list"),
+  const SHADES = {A: "#640e02", B: "#8e2e00", C: "#b65103", D: "#db750b", E: "#f3c08a"};  // 재산피해를 한 가지 색의 진하기로 (색을 가려 보기 어려울 때)
+  const GRAY = "#94a3b8", LIGHT = new Set(["#c084fc", "#ddd6fe", "#f5f3ff", "#99f6e4", "#ecfdf5", "#f3c08a"]);
+  const LEVELS = [["sido", 7, 7], ["sgg", 9, 9], ["emd", 12, 13], ["building", 16, 17]];  // 단계, 시작 배율, 단추를 눌렀을 때 배율
+  const LEVEL_NAMES = {sido: "시도", sgg: "시군구", emd: "읍면동", building: "건물"};
+  const EXAMPLE = {time: "시간대:주간(06-18)", season: "계절:봄", humidity: 50, wind: 2.5};
+  const SCOPE_NOTES = {
+    small: "소규모: 사상자 없음, 재산피해 100만 원 미만",
+    quick: "소규모 가운데 신고 접수부터 완진까지 10분 이하. 실내 화재인지, 누가 껐는지는 자료에 없습니다."
   };
+  const FIELDS = {"용도": ["usage", "용도"], "구조": ["structure", "구조"], "지붕": ["roof", "지붕"], "층수": ["floors", "지상 층수"], "연면적": ["total_area_m2", "연면적(㎡)"]};
 
-  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const num = (v) => Number(v).toLocaleString();
-  const pct = (v, digits = 1) => `${(v * 100).toFixed(digits)}%`;
-  const short = (item) => item.split(":").pop();
-  const mode = () => MODES[state.mode];
+  let keys = {}, choices = {}, demo = null, score = null, rules = null, stats = null, shapes = null, rates = null;
+  let mode = "prop", basis = "now", shades = false, env = {...EXAMPLE}, live = true, weather = null, ready = false;
+  let selected = null, region = null, cases = [], peers = null, features = [];
+  let moveTimer, caseTimer, tileError = false;
+  const edits = new Map();  // 건물 → 사용자가 채운 속성으로 다시 계산한 값
 
-  async function getJson(url, options) {
-    const resp = await fetch(url, options);
-    let data = null;
+  // ───────────── 요청 ─────────────
+  // 같은 종류의 앞선 요청은 끊는다. 늦게 온 옛 응답이 새 화면을 덮지 않게 하려는 것이다.
+  const running = new Map();
+  function cancel(...kinds) {
+    for (const kind of kinds) {running.get(kind)?.abort(); running.delete(kind);}
+  }
+  async function request(kind, url, payload, success, failure) {
+    cancel(kind);
+    const control = new AbortController();
+    running.set(kind, control);
+    const options = payload ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)} : {};
     try {
-      data = await resp.json();
-    } catch {
-      /* 아래에서 상태 코드로 알린다 */
+      const resp = await fetch(url, {...options, signal: control.signal});
+      const data = await resp.json().catch(() => null);
+      if (control.signal.aborted) return;
+      if (!resp.ok || !data) throw Error(data?.error || `서버가 답하지 않았습니다 (HTTP ${resp.status}).`);
+      success(data);
+    } catch (err) {
+      if (!control.signal.aborted) failure(err instanceof TypeError ? "서버에 연결하지 못했습니다. 실행 창이 켜져 있는지 확인하세요." : err.message);
+    } finally {
+      if (running.get(kind) === control) running.delete(kind);
     }
-    if (!resp.ok || !data) throw new Error(data?.error || `서버 응답 오류 (HTTP ${resp.status})`);
-    return data;
-  }
-  const postJson = (url, body) => getJson(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-
-  function remember(cache, key, value) {
-    cache.delete(key);
-    cache.set(key, value);
-    if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
   }
 
-  // ───── 지도 ─────
-  const renderer = L.canvas({ padding: 0.5 });
-  const map = L.map("map", { center: START, zoom: BUILDING_ZOOM, minZoom: 7, maxZoom: 19, preferCanvas: true, renderer });
-  L.tileLayer("/api/vworld/wmts/Base/{z}/{y}/{x}", { attribution: "&copy; 국토교통부 브이월드(V-World)", maxZoom: 19 }).addTo(map);
-  const buildingGroup = L.layerGroup().addTo(map);
-  const stationGroup = L.layerGroup().addTo(map);
+  // ───────────── 지도 ─────────────
+  const map = L.map("map", {center: [36.4, 127.8], zoom: 7, minZoom: 7, maxZoom: 19, preferCanvas: true, zoomControl: false});
+  L.control.zoom({position: "topleft", zoomInTitle: "확대", zoomOutTitle: "축소"}).addTo(map);
+  const regionLayer = L.layerGroup().addTo(map), labelLayer = L.layerGroup().addTo(map);
+  const buildingLayer = L.layerGroup().addTo(map), stationLayer = L.layerGroup().addTo(map), route = L.layerGroup().addTo(map);
+  const seen = new Map();  // 화면 범위 → 받은 건물
+  let shown = null, results = new Map();
+  const level = () => LEVELS.filter(([, from]) => map.getZoom() >= from).pop()[0];
+  const ramp = t => t === "prop" && shades ? SHADES : RAMP[t];
+  const ink = color => LIGHT.has(color) ? "#3b0764" : "#ffffff";
 
-  // ───── 점수 ─────
-  const envItems = () => S.environmentItems(state.env);
+  /** 불이 났을 때의 결과. 확인된 건물 속성이 없으면 null. */
+  function nowOf(p, target = mode) {
+    if (!score) return null;
+    const key = target + "|" + p.static_basket.join("|");
+    if (!results.has(key)) results.set(key, Scores.evaluate(score, target, p.static_basket, env));
+    return results.get(key);
+  }
+  /** 1년 동안의 결과. 건물 수 통계와 맞출 수 없는 건물이면 null. */
+  const yearOf = (p, target = mode) => p.annual ? {...p.annual[target], fires: p.annual.fires} : null;
+  const resultOf = (p, target = mode) => basis === "now" ? nowOf(p, target) : yearOf(p, target);
+  const colorOf = (r, target = mode) => r ? ramp(target)[r.grade] : GRAY;
 
-  /** 건물 하나의 결과. 확인된 건물 속성이 하나도 없으면 낮은 점수가 아니라 null(판정 불가). */
-  function evaluate(p) {
-    if (!p.static_basket.length || !state.rules || !state.tree) return null;
-    const items = [...p.static_basket, ...envItems()];
-    if (state.mode === "property") return S.propertyScore(items, state.rules);
-    const area = S.areaItem(p.total_area_m2);
+  function buildingStyle(feature, hover = false) {
+    const p = feature.properties, r = resultOf(p), active = selected === p;
     return {
-      ...S.casualtyLeaf(area ? [...items, area] : items, state.tree.tree),
-      matched: S.matchedRules(items, state.rules, "cas"),
+      fillColor: colorOf(r), fillOpacity: active || hover ? .95 : r ? .75 : .35,
+      color: active ? "#0f172a" : hover ? "#ffffff" : "#1e293b", weight: active ? 3 : hover ? 2 : .7,
+      dashArray: basis === "now" && r && r.lowGrade !== r.highGrade && !active ? "3 3" : null
     };
   }
+  function buildingTip(p) {
+    const r = resultOf(p);
+    const line = !r ? (p.static_basket.length ? "건물 수 통계와 맞출 수 없음" : "확인된 건물 속성이 없어 판정하지 않음") :
+      basis === "now" ? `${NAMES[mode]} ${points(r.score)}점 · ${LABELS.now[r.grade]}` : `${NAMES[mode]} 1년 위험 전국 ${topShare(r.score)}`;
+    return `<strong>${esc(p.name)}</strong><br>${line}<br>${[p.usage || "용도 미확인", p.floors ? p.floors + "층" : "층수 미확인", p.built_year && p.built_year + "년"].filter(Boolean).map(esc).join(" · ")}`;
+  }
 
-  const color = (ev) => (ev ? mode().colors[ev.grade] : UNKNOWN_COLOR);
-  const label = (ev) => (ev ? mode().labels[ev.grade] : "자료 부족");
-  const missing = (p) => Object.entries(p.known).filter(([, ok]) => !ok).map(([k]) => k);
-
-  function style(feature, hover = false) {
-    const ev = evaluate(feature.properties);
-    const selected = state.selected?.properties.id === feature.properties.id;
-    const strong = selected || hover;
+  // ───────────── 구역 ─────────────
+  const rowsOf = lv => lv === "sido" ? stats.sido : stats.sgg;
+  const valueOf = p => rowsOf(p.level).rows[p.level === "sido" ? p.sido : p.sgg];
+  const regionValue = row => basis === "now" ? row[mode].rate : row.year[mode];
+  const regionCuts = lv => basis === "now" ? rowsOf(lv).cuts[mode] : rowsOf(lv).year_cuts[mode];
+  const regionText = v => basis === "now" ? pct(v) : count(v) + "건";
+  function regionStyle(feature, hover = false) {
+    const p = feature.properties, cut = regionCuts(p.level).filter(c => regionValue(valueOf(p)) >= c).length;
+    const active = region === p, faint = p.level === "emd";
     return {
-      color: selected ? "#0f172a" : hover ? "#ffffff" : "#1e293b",
-      weight: selected ? 3 : hover ? 2 : 0.7,
-      opacity: strong ? 1 : 0.6,
-      fillColor: color(ev),
-      fillOpacity: strong ? 0.92 : ev ? 0.72 : 0.3,
+      fillColor: ramp(mode)[Scores.GRADES[4 - cut]], fillOpacity: (faint ? .35 : .7) + (hover ? .2 : 0),
+      color: active ? "#0f172a" : hover ? "#ffffff" : "#f8fafc", weight: active ? 3 : hover ? 2 : 1
     };
   }
-
-  function tooltip(p) {
-    const ev = evaluate(p);
-    const head = ev ? `${esc(mode().damage)} ${ev.score.toFixed(0)}점 · ${label(ev)}` : "확인된 건물 속성이 없어 판정할 수 없습니다";
-    return `<strong>${esc(p.name)}</strong><br/>${head}<br/>${esc(p.usage || "용도 미확인")} · ${p.floors ? `${p.floors}층` : "층수 미확인"}`;
-  }
-
-  function summary(p, ev) {
-    if (!ev) return "건축물대장에서 용도·구조·지붕·층수를 하나도 확인하지 못해 위험 순위를 매기지 않았습니다.";
-    if (state.mode === "casualty") {
-      return `비슷한 조건의 과거 화재에서 사상자가 나온 비율은 ${pct(ev.rate)}로, 전체 평균의 ${ev.lift.toFixed(2)}배입니다.`;
+  function drawRegions(lv) {
+    regionLayer.clearLayers();
+    labelLayer.clearLayers();
+    if (!shapes || !stats) return;
+    const view = map.getBounds().pad(.2);
+    const visible = shapes[lv].filter(f => view.intersects(f.properties.box));
+    L.geoJSON({type: "FeatureCollection", features: visible}, {
+      style: f => regionStyle(f),
+      onEachFeature: (f, l) => {
+        const p = f.properties;
+        l.bindTooltip(() => `<strong>${esc(p.name)}</strong><br>${NAMES[mode]} ${basis === "now" ? "비율" : "연면적 100만㎡당 해마다"} ${regionText(regionValue(valueOf(p)))}${p.level === "emd" ? " (시군구 값)" : ""}`, {sticky: true, className: "bldg-tooltip"});
+        l.on({mouseover: () => l.setStyle(regionStyle(f, true)), mouseout: () => l.setStyle(regionStyle(f)), click: () => selectRegion(p)});
+      }
+    }).addTo(regionLayer);
+    // 이름표는 넓은 구역부터 놓고, 이미 놓은 이름표와 겹치면 건너뛴다.
+    const placed = [];
+    for (const {properties: p} of [...visible].sort((a, b) => b.properties.area - a.properties.area)) {
+      const at = map.latLngToContainerPoint(p.label), half = p.short.length * 6 + 4;
+      if (placed.some(q => Math.abs(q.x - at.x) < q.half + half && Math.abs(q.y - at.y) < 17)) continue;
+      placed.push({x: at.x, y: at.y, half});
+      L.marker(p.label, {interactive: false, icon: L.divIcon({className: "region-label", html: `<span>${esc(p.short)}</span>`, iconSize: [0, 0]})}).addTo(labelLayer);
     }
-    if (!ev.matched.length) return "지금 조건에서는 대형 재산피해와 유의하게 이어진 과거 패턴에 걸리지 않습니다.";
-    const top = ev.matched[0];
-    return `'${top.items.map(short).join(" + ")}' 조건의 과거 화재는 대형 재산피해 비율이 평균의 ${top.lift_prop.toFixed(2)}배였습니다.`;
   }
 
-  // ───── 정보 카드 ─────
-  function detailHtml(p, ev) {
-    if (!ev) return "";
-    const facts =
-      `<div class="sd-sub">참고 정보(점수에 넣지 않음): ${p.built_year ? `사용승인 ${p.built_year}년(${p.age}년 경과)` : "사용승인일 미확인"} · ` +
-      `20m 안 다른 건물 ${p.neighbor_count_20m}동 · 불을 쓰는 업소 ${p.fire_poi_count}곳</div>`;
-    let how;
-    if (state.mode === "casualty") {
-      how =
-        `결정 트리에서 같은 잎에 든 과거 화재 <strong>${num(ev.n)}건</strong> 중 <strong>${num(ev.pos)}건</strong>(${pct(ev.rate)})에서 사상자가 나왔습니다. ` +
-        `과거 건축물 화재의 <strong>${ev.score.toFixed(1)}%</strong>는 이보다 비율이 낮은 잎에 있습니다. 이 백분위가 점수입니다.`;
-    } else if (!ev.matched.length) {
-      how = `검정을 통과한 대형 재산피해 규칙에 걸리지 않아 <strong>0점</strong>입니다. 과거 건축물 화재의 ${pct(state.rulesMeta.score.unmatched_share)}가 여기에 해당합니다.`;
-    } else {
-      const r = ev.matched[0];
-      how =
-        `걸린 규칙 ${ev.matched.length}개 중 향상도가 가장 큰 ${r.items.map((i) => `<code>${esc(i)}</code>`).join(" + ")} 기준입니다. ` +
-        `과거 ${num(r.total_fires)}건 중 ${num(r.count_prop)}건(${pct(r.rate_prop)})이 대형 재산피해로, 평균의 <strong>${r.lift_prop.toFixed(2)}배</strong>입니다. ` +
-        `과거 건축물 화재의 <strong>${ev.score.toFixed(1)}%</strong>는 이보다 향상도가 낮습니다. 이 백분위가 점수입니다.`;
+  function selectRegion(p) {
+    closeCards();
+    region = p;
+    const row = valueOf(p), y = row.year, all = stats.nation.year, only = p.level === "emd";
+    text("rg-name", p.name);
+    text("rg-sub", `${only ? p.sgg + "의 통계 · " : ""}2020–2025년 건축물 화재 ${fmt(row.fires)}건`);
+    const line = (name, value, usual) => `<dt>${name}</dt><dd>${value} <small>전국 ${usual}</small></dd>`;
+    $("rg-year").innerHTML = line("연면적 100만㎡당 화재", count(y.fires) + "건", count(all.fires) + "건") +
+      Scores.TARGETS.map(t => line({prop: "재산피해가 큰 화재", cas: "사상자가 나온 화재", burn: "넓게 탄 화재"}[t], count(y[t]) + "건", count(all[t]) + "건")).join("") +
+      line("인구 10만 명당 화재", count(row.per_100k) + "건", count(stats.nation.per_100k) + "건") + line("30년 이상 된 건축물", pct(row.old_share, 0), pct(stats.nation.old_share, 0));
+    $("rg-table").innerHTML = `<table><thead><tr><th>피해</th><th>비율 (건수)</th><th>전국</th><th>조건으로 예상</th></tr></thead><tbody>` + Scores.TARGETS.map(t => {
+      const v = row[t], where = v.expected < v.ci95[0] ? "예상보다 높음" : v.expected > v.ci95[1] ? "예상보다 낮음" : "예상과 비슷함";
+      return `<tr><th>${NAMES[t]}</th><td><b>${pct(v.rate)}</b> (${fmt(v.hits)})<br><small>95% 구간 ${pct(v.ci95[0])}–${pct(v.ci95[1])}</small></td><td>${pct(stats.nation[t].rate)}</td><td>${pct(v.expected)}<br><small>${where}</small></td></tr>`;
+    }).join("") + "</tbody></table>";
+    text("rg-note", (only ? "소방청 자료에 읍면동이 없어 시군구 값을 보여 줍니다. " : "") + "1년 값은 6년 평균 화재 수를 2025년 말 건축물 연면적과 주민등록 인구로 나눈 것입니다. ‘조건으로 예상’은 이 지역 화재의 건물·시간·날씨만 보고 계산한 비율이며, 실제와의 차이에는 시도마다 피해를 기록하는 방식의 차이가 섞여 있습니다.");
+    show("region-card", true);
+    paintRegions();
+  }
+  /** 구역의 색을 다시 칠한다. 고른 구역은 테두리가 이웃에 덮이지 않게 맨 위로 올린다. */
+  function paintRegions() {
+    regionLayer.eachLayer(g => {
+      g.setStyle(f => regionStyle(f));
+      g.eachLayer(l => {if (region && l.feature.properties === region) l.bringToFront();});
+    });
+  }
+
+  // ───────────── 건물 그리기 ─────────────
+  function drawBuildings(data) {
+    regionLayer.clearLayers();
+    labelLayer.clearLayers();
+    buildingLayer.clearLayers();
+    stationLayer.clearLayers();
+    features = data.buildings.features;
+    for (const {properties: p} of features) if (edits.has(p.id) && !p.edited) applyEdit(p, edits.get(p.id));
+    shown = L.geoJSON(data.buildings, {
+      style: f => buildingStyle(f),
+      onEachFeature: (f, l) => {
+        l.bindTooltip(() => buildingTip(f.properties), {sticky: true, className: "bldg-tooltip"});
+        l.on({mouseover: () => l.setStyle(buildingStyle(f, true)), mouseout: () => l.setStyle(buildingStyle(f)), click: () => select(f.properties)});
+      }
+    }).addTo(buildingLayer);
+    for (const s of data.stations || []) {
+      L.marker([s.lat, s.lon], {title: s.name, icon: L.divIcon({className: "", html: `<div class="station-pin">🚒 ${esc(s.name)}</div>`, iconSize: null, iconAnchor: [45, 12]})}).bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.address)}`).addTo(stationLayer);
     }
-    return `<div class="sd-block"><div class="sd-head"><span>점수가 나온 이유</span><strong>${ev.score.toFixed(1)} / 100</strong></div><div class="sd-pcy-reason">${how}</div>${facts}</div>`;
+    if (selected && !features.some(f => f.properties === selected)) {
+      const again = features.find(f => f.properties.id === selected.id);
+      if (again) selected = again.properties;
+    }
+    status();
+    text("warning", [warning(), ...(data.meta?.notices || [])].filter(Boolean).join(" "));
+  }
+  function status() {
+    if (level() !== "building" || !shown) return;
+    const graded = features.map(f => resultOf(f.properties)), none = graded.filter(r => !r).length, high = graded.filter(r => r && (r.grade === "A" || r.grade === "B")).length;
+    text("status-text", (demo ? `가상 건물 ${features.length}동입니다. 건물을 눌러 보세요.` : `이 화면 ${fmt(features.length)}동`) + ` · ${basis === "now" ? "위험(A)·경고(B)" : "전국 상위 5% 안"} ${fmt(high)}동` + (none ? ` · 자료 부족 ${fmt(none)}동` : ""));
   }
 
-  function rulesHtml(ev) {
-    const t = mode().target;
-    // 두 조건이 함께라서 위험한지, 한 조건만으로도 위험한지 견줄 수 있게 조건 하나일 때의 비율을 붙인다
-    const alone = (r) => r[`alone_${t}`].map((v, k) => (v === null ? "" : `${esc(short(r.items[k]))}만 맞으면 ${pct(v)}`)).filter(Boolean).join(", ");
-    if (!ev?.matched.length) return `<p class="muted-note">지금 조건에서 ${mode().damage} 검정을 통과한 규칙에 걸리지 않습니다.</p>`;
-    return ev.matched
-      .slice(0, 3)
-      .map(
-        (r) => `
-        <div class="pcy-rule-card">
-          <div class="pcy-rule-top">
-            <div class="pcy-tags">${r.items.map((i) => `<span class="pcy-tag">${esc(i)}</span>`).join("")}</div>
-            <span class="pcy-lift-badge">평균의 ${r[`lift_${t}`].toFixed(2)}배</span>
-          </div>
-          <div class="pcy-stats-line">과거 화재 ${num(r.total_fires)}건 중 ${mode().damage} <strong>${num(r[`count_${t}`])}건</strong> (${pct(r[`rate_${t}`])})<br/>
-          ${alone(r)}<br/>
-          가장 많은 발화요인: <strong>${esc(r.top_cause)}</strong></div>
-        </div>`
-      )
-      .join("");
+  function refreshMap() {
+    const lv = level();
+    document.querySelectorAll("[data-level]").forEach(b => b.classList.toggle("active", b.dataset.level === lv));
+    legend();
+    cancel("map");
+    if (lv !== "building") {
+      buildingLayer.clearLayers();
+      stationLayer.clearLayers();
+      features = [];
+      drawRegions(lv);
+      text("status-text", lv === "emd" ? "읍면동은 경계만 있습니다. 색은 그 시군구의 값입니다." : `${LEVEL_NAMES[lv]}를 누르면 2020–2025년 화재 통계를 봅니다.`);
+      return;
+    }
+    if (demo) {
+      drawBuildings(demo);
+      if (!map.getBounds().intersects(shown.getBounds())) text("status-text", "건물 조회에는 브이월드 키가 필요합니다. 지금은 가상 구역의 건물만 볼 수 있습니다.");
+      return;
+    }
+    const b = map.getBounds(), box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(v => v.toFixed(4)).join(",");
+    if (seen.has(box)) return drawBuildings(seen.get(box));
+    text("status-text", "건물 정보를 불러오는 중입니다.");
+    request("map", "/api/vworld/buildings?bbox=" + box, null, data => {
+      if (data.too_many) {
+        buildingLayer.clearLayers();
+        return text("status-text", data.message);
+      }
+      if (!data.meta.notices.length) {
+        seen.set(box, data);
+        if (seen.size > 20) seen.delete(seen.keys().next().value);
+      }
+      drawBuildings(data);
+    }, err => {
+      buildingLayer.clearLayers();
+      text("status-text", err);
+    });
   }
 
-  function casualtyHtml(ev) {
-    if (!ev) return '<p class="muted-note">확인된 건물 속성이 없습니다.</p>';
-    const c = color(ev);
-    return `
-      <div class="cas-head">
-        <div><strong>${pct(ev.rate)}</strong> <span class="cas-sub">과거 인명피해 비율 (전체 평균 ${pct(state.tree.base_rate)})</span></div>
-        <span class="cas-badge" style="background:${c};color:${DARK_TEXT.has(c) ? "#3b0764" : "#fff"}">평균의 ${ev.lift.toFixed(2)}배</span>
+  // ───────────── 범례 ─────────────
+  // 피해의 기준을 문장에 넣을 모양으로. "불이 났을 때 (재산피해가 5,132만 원 이상일) 가능성"
+  function damage(t, past = false) {
+    const limit = score?.models[t].limit;
+    if (t === "cas") return past ? "사상자가 나온" : "사상자가 나올";
+    if (!limit) return `${NAMES[t]}이 상위 5%에 ${past ? "든" : "들"}`;
+    return t === "prop" ? `재산피해가 ${fmt(Math.floor(limit / 10))}만 원 이상${past ? "인" : "일"}` : `${fmt(limit)}㎡ 이상 ${past ? "탄" : "탈"}`;
+  }
+  function legend() {
+    const lv = level(), box = $("map-legend"), colors = ramp(mode);
+    const row = (color, label, value) => `<div class="lg-row"><i class="lg-swatch" style="background:${color}"></i><span>${label}</span><b>${value}</b></div>`;
+    const head = title => `<h2>${ICONS[mode]} ${title}</h2>`, note = t => `<p class="lg-note">${t}</p>`;
+    let out = "";
+    if (lv === "building" && score) {
+      const spec = score.models[mode], checked = score.annual.checked_grades[mode];
+      if (basis === "now") {
+        out = head(`${NAMES[mode]} 위험`) + note(`불이 났을 때 ${esc(damage(mode))} 가능성의 순위`) + `<div class="lg-head"><span>점수</span><span>실제 비율</span></div>` +
+          spec.checked_grades.map((g, i) => row(colors[g.grade], `${LABELS.now[g.grade]} ${80 - 20 * i}–${100 - 20 * i}`, pct(g.rate))).join("") +
+          row(GRAY, "자료 부족", "") + `<div class="lg-row"><i class="lg-swatch dashed"></i><span>모르는 속성에 따라 등급이 달라짐</span></div>` + note("실제 비율은 배우지 않은 2024–2025년 화재로 잰 값");
+      } else {
+        out = head(`${NAMES[mode]} 1년 위험`) + note(`건물 1만 동에서 해마다 ${esc(damage(mode, true))} 화재가 나는 수의 전국 순위`) + `<div class="lg-head"><span>전국 건물 중</span><span>1만 동당 실제</span></div>` +
+          checked.map(g => row(colors[g.grade], LABELS.year[g.grade], count(g.observed) + "건")).join("") + row(GRAY, "자료 부족", "") +
+          note(`2024–2025년 실제 화재로 잰 값. 상위 5% 건물에서 이런 화재의 ${pct(checked[0].hit_share + checked[1].hit_share, 0)}가 났습니다.`);
+      }
+    } else if (lv !== "building" && stats) {
+      const cuts = regionCuts(lv);
+      out = head(basis === "now" ? `${NAMES[mode]} 비율` : `${NAMES[mode]} 1년 발생`) +
+        note(basis === "now" ? `건축물 화재 가운데 ${esc(damage(mode, true))} 비율` : `건축물 연면적 100만㎡당 해마다 ${esc(damage(mode, true))} 화재`) +
+        Scores.GRADES.map((g, i) => row(colors[g], i === 4 ? `${regionText(cuts[0])} 미만` : `${regionText(cuts[3 - i])} 이상`, "")).join("") + note(`2020–2025년. 전국 ${regionText(regionValue(stats.nation))}`);
+    }
+    box.innerHTML = out + (mode === "prop" ? `<label class="lg-note"><input type="checkbox" id="shades"${shades ? " checked" : ""}> 색 대신 진하기로 구분</label>` : "");
+    if ($("shades")) $("shades").onchange = e => {shades = e.target.checked; repaint();};
+  }
+  const warning = () => [!score && "점수 자료를 읽지 못했습니다. python reproduce.py로 다시 만드세요.", !stats && "구역 통계를 읽지 못했습니다.", tileError && "배경 지도를 받지 못했습니다."].filter(Boolean).join(" ");
+  function repaint() {
+    legend();
+    status();
+    shown?.setStyle(f => buildingStyle(f));
+    paintRegions();
+    if (selected) select(selected, true);
+    if (region) selectRegion(region);
+  }
+
+  // ───────────── 건물 카드 ─────────────
+  function closeCards() {
+    clearTimeout(caseTimer);
+    cancel("cases", "ai", "fill");
+    route.clearLayers();
+    selected = region = null;
+    cases = [];
+    show("info-card", false);
+    show("region-card", false);
+    shown?.setStyle(f => buildingStyle(f));
+    paintRegions();
+  }
+
+  /** same: 고른 건물과 조건이 그대로이고 보는 방법만 바뀌었을 때. 사례와 체크리스트는 다시 만들지 않는다. */
+  function select(p, same = false) {
+    if (selected !== p) {
+      closeCards();
+      selected = p;
+      openDetail(false);
+      $("info-card").scrollTop = 0;
+      if (matchMedia("(max-width: 900px)").matches) toggleEnv(false);
+      shown?.setStyle(f => buildingStyle(f));
+    }
+    const now = nowOf(p), r = resultOf(p), color = colorOf(r);
+    text("ic-sub", p.demo ? "가상 건물" : p.subdistrict || "위치 미상");
+    text("ic-grade", r ? `${NAMES[mode]} ${LABELS[basis][r.grade]}` : "자료 부족");
+    $("ic-grade").style.cssText = `background:${color};color:${ink(color)}`;
+    text("ic-name", p.name);
+    text("ic-addr", p.address + (p.lot_address && p.lot_address !== p.address ? ` · 지번 ${p.lot_address}` : ""));
+    text("ic-score", r ? basis === "now" ? points(r.score) : topShare(r.score).replace("상위 ", "") : "—");
+    text("ic-score-unit", basis === "now" ? "/ 100" : "전국 상위");
+    $("ic-score-box").style.borderColor = $("ic-score").style.color = LIGHT.has(color) ? "#475569" : color;
+    text("ic-summary", summary(p, now));
+    fillBox(p, now);
+    detail(p, now);
+    bars(p);
+    yearBox(p);
+    text("ic-print-env", $("weather-text").textContent);
+    ruleCards(now);
+    official(p.official);
+    facts(p);
+    show("info-card", true);
+    if (same) return;
+    aiReady(false);
+    text("ic-cases", "찾는 중입니다. 처음 한 번은 색인을 만드느라 10초쯤 걸립니다.");
+    clearTimeout(caseTimer);
+    caseTimer = setTimeout(() => findCases(p), 150);
+  }
+
+  function summary(p, r) {
+    if (!score) return "점수 자료를 읽지 못해 계산하지 않았습니다.";
+    if (!r) return "건축물대장에서 용도·구조·지붕·층수·연면적을 하나도 확인하지 못했습니다. 위험이 낮다는 뜻이 아닙니다.";
+    if (basis === "year") {
+      const y = yearOf(p);
+      if (!y) return "주소의 시도를 확인하지 못해 1년 위험을 계산하지 못했습니다.";
+      return `조건이 이 건물과 같은 ${p.sido}의 건물 1만 동에서는 해마다 ${damage(mode, true)} 화재가 ${count(y.count)}건쯤 납니다. 전국 건물 평균 ${count(score.annual.mean[mode])}건의 ${(y.count / score.annual.mean[mode]).toFixed(1)}배입니다.`;
+    }
+    const base = score.models[mode].base_rate;
+    return `지금 조건에서 이 건물에 불이 났을 때 ${damage(mode)} 가능성은 ${pct(r.probability)}입니다. 과거 건축물 화재 평균 ${pct(base)}의 ${r.ratio.toFixed(1)}배입니다.`;
+  }
+
+  function bars(p) {
+    $("ic-bars").innerHTML = Scores.TARGETS.map(t => {
+      const r = resultOf(p, t), range = basis === "now" && r && r.high - r.low >= 1;
+      const track = r ? `<i class="fill" style="width:${r.score}%;background:${ramp(t)[r.grade]}"></i>` + (range ? `<i class="range" style="left:${r.low}%;width:${r.high - r.low}%"></i>` : "") : "";
+      return `<button type="button" class="bar${t === mode ? " on" : ""}" data-pick="${t}"><span>${NAMES[t]}</span><span class="track">${track}</span><b>${r ? basis === "now" ? points(r.score) : topShare(r.score) : "—"}</b><small>${r ? basis === "now" ? pct(r.probability) : count(r.count) + "건" : ""}</small></button>`;
+    }).join("");
+    $("ic-bars").querySelectorAll("[data-pick]").forEach(b => {b.onclick = () => setMode(b.dataset.pick);});
+  }
+
+  /** 발생률 × 피해율을 풀어서 보여 준다. */
+  function yearBox(p) {
+    const a = p.annual, y = yearOf(p);
+    if (!a || !score) {$("ic-year").innerHTML = `<p class="muted-note">${p.static_basket.length ? "주소의 시도를 확인하지 못해 공식 건물 수와 맞추지 못했습니다." : "확인된 건물 속성이 없어 계산하지 못했습니다."}</p>`; return;}
+    const mean = score.annual.mean, times = (v, usual) => `전국 평균의 ${(v / usual).toFixed(1)}배`;
+    const now = env.time && rates ? rates.hourly[env.time][env.season] : null;
+    $("ic-year").innerHTML = `<div class="year-steps">
+        <div><small>① 1만 동당 화재</small><b>${count(a.fires)}건</b><small>${times(a.fires, mean.fires)}</small></div><span>×</span>
+        <div><small>② ${esc(damage(mode, true))} 비율</small><b>${pct(y.share)}</b><small>시간·날씨 평균</small></div><span>=</span>
+        <div class="on"><small>1만 동당 해마다</small><b>${count(y.count)}건</b><small>전국 ${topShare(y.score)}</small></div>
       </div>
-      <div class="cas-meta">같은 잎의 과거 화재 ${num(ev.n)}건 중 ${num(ev.pos)}건</div>
-      <div class="cas-path">${ev.path.map((s) => `<span class="cas-step">${s.yes ? "" : "아님: "}${esc(s.item)}</span>`).join("")}</div>`;
+      ${a.parts ? `<p class="year-parts">① ${esc(a.parts[0][0])} ${count(a.parts[0][1])}건 × ${esc(a.parts[1][0])} ${a.parts[1][1].toFixed(1)}배 × ${esc(a.parts[2][0])} ${a.parts[2][1].toFixed(1)}배</p>` : ""}
+      <p class="muted-note">①은 ${esc(p.sido)}에서 용도·층수·연면적이 같은 건물의 2020–2025년 화재 수를 국토교통부의 건물 수로 나눈 추정값입니다.${a.parts ? " 배수는 1층, 100㎡ 미만 건물과 견준 것입니다." : ` ${a.unknown.join("·")} 자료가 없어 나머지 조건이 같은 건물의 평균을 썼습니다.`}${p.demo ? " 가상 건물이라 세종에 있다고 보고 계산했습니다." : ""} 이 건물 한 동의 확률이 아니라 조건이 같은 건물들의 평균이며, 노후도나 관리 상태는 들어 있지 않습니다.${now ? ` 지금 시간대·계절에는 건축물 화재가 한 시간에 평균의 ${now.toFixed(1)}배로 납니다.` : ""}</p>`;
   }
 
-  function showCard(feature) {
-    const previous = state.selected;
-    state.selected = feature;
-    if (previous) state.layers.get(previous.properties.id)?.setStyle(style(previous));
-    state.layers.get(feature.properties.id)?.setStyle(style(feature));
+  /** 상세 점수: 어떤 조건이 점수를 올리고 내렸나. */
+  function detail(p, r) {
+    if (!r) {$("ic-score-detail").innerHTML = `<p class="muted-note">확인된 속성이 없습니다.</p>`; return;}
+    const list = Scores.contributions(score, mode, p.static_basket, env), top = Math.max(...list.map(c => Math.abs(c.change)), 1e-9);
+    $("ic-score-detail").innerHTML = `<div class="sd-head"><span>${basis === "year" ? "불이 났을 때의 " : ""}${NAMES[mode]} 점수를 올리고 내린 조건</span><strong>${points(r.score, 1)} / 100</strong></div>` + list.map(c => {
+      const w = 50 * Math.abs(c.change) / top;
+      return `<div class="why"><span>${c.name} <b>${esc(c.values.join(", "))}</b></span><span class="axis"><i style="${c.change >= 0 ? "left:50%" : `left:${50 - w}%`};width:${w}%;background:${c.change >= 0 ? "#dc2626" : "#64748b"}"></i></span><span class="num">${change(c.change)}</span></div>`;
+    }).join("") + `<p class="muted-note">그 조건을 몰랐을 때와 견준 예측 비율의 차이입니다. 조건끼리 겹치므로 더해도 전체와 같지 않고, 원인이라는 뜻도 아닙니다. 점수는 과거 건축물 화재의 몇 %보다 예측이 높은지를 뜻하고, 20점씩 다섯 등급으로 나눴습니다. 배점이나 가중치를 사람이 정하지 않았습니다.</p>`;
+  }
+  function openDetail(open = $("ic-score-detail").classList.contains("hidden")) {
+    show("ic-score-detail", open);
+    text("btn-toggle-score-detail", open ? "상세 점수 닫기" : "상세 점수 보기");
+    $("btn-toggle-score-detail").setAttribute("aria-expanded", open);
+  }
 
-    const p = feature.properties;
-    const ev = evaluate(p);
-    const c = color(ev);
-    el.sub.textContent = p.subdistrict || "-";
-    el.grade.textContent = label(ev);
-    el.grade.style.background = c;
-    el.grade.style.color = DARK_TEXT.has(c) ? "#3b0764" : "";
-    el.name.textContent = p.name;
-    el.addr.textContent = p.address;
-    el.summary.textContent = summary(p, ev);
-    el.score.textContent = ev ? ev.score.toFixed(0) : "–";
-    el.score.style.color = el.scoreBox.style.borderColor = DARK_TEXT.has(c) ? "#7e22ce" : c;
-
-    const gaps = missing(p);
-    el.coverage.textContent = gaps.length ? `건물 속성 4가지 중 ${4 - gaps.length}가지 확인 · 미확인: ${gaps.join(", ")} (미확인 속성의 규칙은 적용하지 못함)` : "건물 속성 4가지(용도·구조·지붕·층수) 모두 확인";
-    el.coverage.classList.toggle("partial", gaps.length > 0);
-
-    if (previous?.properties.id !== p.id) {
-      setDetail(false);
-      el.card.scrollTop = 0;
+  // ───── 모르는 속성 채우기 ─────
+  function applyEdit(p, d) {
+    p.before = {static_basket: p.static_basket, annual: p.annual, official: p.official};
+    Object.assign(p, {static_basket: d.static_basket, annual: d.annual, official: d.official, edited: d.filled});
+  }
+  function fillBox(p, r) {
+    const unknown = Scores.missing(p.static_basket);
+    show("ic-fill", unknown.length > 0 || !!p.edited);
+    if (p.edited) {
+      $("ic-fill").innerHTML = `<p><b>${p.edited.join("·")}</b>은 직접 넣은 값입니다. 건축물대장의 값이 아닙니다. <button type="button" class="link-btn" id="btn-undo">되돌리기</button></p>`;
+      $("btn-undo").onclick = () => {Object.assign(p, p.before, {edited: null}); edits.delete(p.id); shown?.setStyle(f => buildingStyle(f)); status(); select(p);};
+      return;
     }
-    el.detailToggle.classList.toggle("hidden", !ev);
-    el.detail.innerHTML = detailHtml(p, ev);
-    el.casualty.classList.toggle("hidden", state.mode !== "casualty");
-    if (state.mode === "casualty") el.casualtyBox.innerHTML = casualtyHtml(ev);
-    el.poi.classList.toggle("hidden", !p.fire_poi_count);
-    el.poiBox.innerHTML = `<div class="poi-head"><span>주소나 위치가 이 건물과 일치한 업소 ${p.fire_poi_count}곳</span><span>참고 정보</span></div>
-      <div class="poi-type-tags">${p.fire_poi_types.map((t) => `<span class="poi-tag">${esc(t)}</span>`).join("")}</div>`;
-    el.rules.innerHTML = rulesHtml(ev);
+    if (!unknown.length) return;
+    const field = name => {
+      const [key, label] = FIELDS[name];
+      return `<label>${label} ${choices[key] ? `<select data-fill="${key}"><option value="">모름</option>${choices[key].map(c => `<option>${esc(c)}</option>`).join("")}</select>` : `<input data-fill="${key}" type="number" min="1" step="1" placeholder="모름">`}</label>`;
+    };
+    const effect = !r ? "" : basis === "now" ? ` 이 값에 따라 점수가 ${points(r.low)}–${points(r.high)}점일 수 있습니다.` : " 나머지 조건이 같은 건물들의 평균으로 계산했습니다.";
+    $("ic-fill").innerHTML = `<p>대장에서 확인하지 못한 속성: <b>${unknown.join("·")}</b>.${effect}</p>
+      <details><summary>아는 값을 넣어 다시 계산</summary><div class="fill-form">${unknown.map(field).join("")}<button type="button" class="btn-primary" id="btn-fill">다시 계산</button></div><p class="muted-note" id="fill-note"></p></details>`;
+    $("btn-fill").onclick = () => {
+      const given = {};
+      $("ic-fill").querySelectorAll("[data-fill]").forEach(e => {if (e.value) given[e.dataset.fill] = e.type === "number" ? Number(e.value) : e.value;});
+      if (!Object.keys(given).length) return text("fill-note", "값을 하나 이상 넣으세요.");
+      const known = Object.fromEntries(["static_basket", "use_class", "sido", "floors", "total_area_m2", "built_year"].map(k => [k, p[k]]));
+      request("fill", "/api/attributes", {...known, given}, d => {
+        edits.set(p.id, d);
+        applyEdit(p, d);
+        shown?.setStyle(f => buildingStyle(f));
+        status();
+        if (selected === p) select(p);
+      }, err => text("fill-note", err));
+    };
+  }
 
+  function ruleCards(r) {
+    const found = r ? Scores.rulesFor(rules.pairs, mode, r.items) : [];
+    // 두 조건이 함께라서 위험한지, 한 조건만으로도 위험한지 견줄 수 있게 조건 하나일 때의 비율을 붙인다
+    const alone = rule => rule["alone_" + mode].map((v, k) => v == null ? "" : `${esc(short(rule.items[k]))}만 맞으면 ${pct(v)}`).filter(Boolean).join(", ");
+    const card = (rule, i) => `<div class="pcy-rule-card" id="rule-R${i + 1}">
+      <div class="pcy-rule-top"><div class="pcy-tags"><b>R${i + 1}</b>${rule.items.map(x => `<span class="pcy-tag">${esc(x)}</span>`).join("")}</div><span class="pcy-lift-badge">평균의 ${rule["lift_" + mode].toFixed(1)}배</span></div>
+      <div class="pcy-stats-line">소방청 ${fmt(rule.total_fires)}건 중 ${fmt(rule["count_" + mode])}건 (<b>${pct(rule["rate_" + mode])}</b>) · ${alone(rule)}<br>${rule["above_each_" + mode] ? "두 조건이 함께일 때 더 잦습니다." : "조건 하나일 때와의 차이는 뚜렷하지 않습니다."} 발화: <b>${esc(rule.top_cause)}</b></div></div>`;
+    $("ic-rules").innerHTML = found.slice(0, 3).map(card).join("") + (found.length > 3 ? `<details><summary>나머지 ${found.length - 3}개</summary>${found.slice(3).map((x, i) => card(x, i + 3)).join("")}</details>` : "") ||
+      `<p class="muted-note">지금 조건에서 본페로니 검정을 통과한 ${NAMES[mode]} 규칙이 발동하지 않았습니다. 안전하다는 뜻은 아닙니다.</p>`;
+  }
+
+  function official(list) {
+    const cls = {"해당": "yes", "해당 없음": "no", "확인 불가": "unknown"};
+    $("ic-official").innerHTML = (list || []).map(o => `<div class="official"><span class="state ${cls[o.state]}">${o.state}</span><span><b>${esc(o.name)}</b><small>${esc(o.reason)} · ${esc(o.basis)}</small></span></div>`).join("") +
+      `<p class="muted-note">층수·면적·용도만 대조했습니다. 안전등급이 아니며, 실제 지정이나 설치 여부는 관할 소방서와 건축물대장에서 확인하세요.</p>`;
+  }
+
+  function facts(p) {
     const rows = [
-      ["주용도", p.usage ? p.usage + (p.known.용도 ? "" : " (화재 통계에 같은 분류 없음)") : "미확인"],
-      ["세부 용도", p.usage_detail || "미확인"],
-      ["주구조", p.structure || "미확인"],
-      ["지붕", p.roof || "미확인"],
-      ["사용승인", p.built_year ? `${p.built_year}년 (${p.age}년 경과)` : "미확인"],
-      ["지상층수", p.floors ? `${p.floors}층` : "미확인"],
-      ["연면적", p.total_area_m2 ? `${num(Math.round(p.total_area_m2))}㎡` : "미확인"],
-      ["도형 면적", `${num(Math.round(p.footprint_area_m2))}㎡`],
-      ["20m 안 다른 건물", `${p.neighbor_count_20m}동`],
-      ["가까운 소방서·센터", p.nearest_fire_station ? `${p.nearest_fire_station} (직선 ${p.dist_fire_station_m >= 1000 ? `${(p.dist_fire_station_m / 1000).toFixed(1)}km` : `${p.dist_fire_station_m}m`})` : "확인된 곳 없음"],
+      ["주용도", p.usage && p.usage + (p.usage_detail ? ` (${p.usage_detail})` : "") + (p.usage_conflict ? `. 건축HUB의 용도(${p.usage_conflict})와 달라 확인이 필요합니다` : "")], ["주구조", p.structure], ["지붕", p.roof], ["지상층수", p.floors && p.floors + "층"],
+      ["연면적", p.total_area_m2 && fmt(p.total_area_m2) + "㎡"], ["사용승인", p.built_year && `${p.built_year}년 (${p.age}년 경과)`], ["대장 연결", p.ledger || "연결된 건축HUB 대장 없음"],
+      ["20m 안 건물", fmt(p.neighbor_count_20m) + "동"], ["가까운 소방서", p.nearest_fire_station && `${p.nearest_fire_station}, 직선 ${fmt(p.dist_fire_station_m)}m`],
+      ["불을 쓰는 업소", p.fire_poi_count == null ? null : p.fire_poi_count ? `${p.fire_poi_types.join(", ")} (검색된 주소 기준)` : "검색되지 않음"]
     ];
-    el.list.innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
-    el.card.classList.remove("hidden");
-    loadSimilar(p);
-    syncChecklist(p, ev);
-  }
-
-  function closeCard() {
-    const previous = state.selected;
-    state.selected = null;
-    state.similarToken += 1;
-    if (previous) state.layers.get(previous.properties.id)?.setStyle(style(previous));
-    el.card.classList.add("hidden");
-  }
-
-  function setDetail(open) {
-    el.detail.classList.toggle("hidden", !open);
-    el.detailToggle.textContent = open ? "계산 근거 닫기" : "계산 근거 보기";
-    el.detailToggle.classList.toggle("active", open);
-  }
-
-  // ───── 비슷한 화재 ─────
-  const conditionKey = (p) => [p.id, state.mode, ...envItems()].join("|");
-
-  function caseHtml(c, regional) {
-    return `
-      <div class="lsh-case-card ${regional ? "regional" : ""}">
-        <div class="lsh-case-top">
-          <span class="lsh-sim-badge ${regional ? "regional" : ""}">조건 ${c.conditions_total}개 중 ${c.conditions_matched}개 일치 · 유사도 ${Math.round(c.jaccard * 100)}%</span>
-          <span class="lsh-dmg-badge">${esc(c.property_display)}</span>
-        </div>
-        <div class="lsh-case-title">${esc(c.date)} · ${esc(c.region)} (${esc(c.center || "출동 기관 미상")})</div>
-        <div class="lsh-case-meta">${esc(c.place)} · ${esc(c.structure)}<br/>원인: <strong>${esc(c.cause)}</strong> · 확산: ${esc(c.spread)} · ${c.has_casualty ? `<strong class="cas-count">${esc(c.casualties)}</strong>` : esc(c.casualties)}</div>
-      </div>`;
-  }
-
-  function similarHtml(d) {
-    const use = d.purpose_label ? `같은 용도(${esc(d.purpose_label)})` : "모든 용도(용도 미확인)";
-    const what = state.mode === "casualty" ? "사상자가 나온 화재" : "대형 재산피해 화재";
-    const r = d.regional;
-    const banner = !r.region_label
-      ? "주소의 시군구를 확인하지 못해 지역 이력을 보여 드리지 못합니다."
-      : r.total_fires
-        ? `<strong>${esc(r.region_label)}</strong> ${use} 2020–2025년 화재 <strong>${num(r.total_fires)}건</strong> (대형 재산피해 또는 인명피해 ${num(r.severe_fires)}건)${r.top_cause ? ` · 가장 많은 원인: <strong>${esc(r.top_cause)}</strong>` : ""}`
-        : `<strong>${esc(r.region_label)}</strong>에는 ${use} 화재 기록이 없습니다.`;
-    const local = r.cases.length ? `<div class="lsh-sub-title">같은 지역에서 조건이 가장 비슷한 ${what}</div><div class="lsh-case-list">${r.cases.map((c) => caseHtml(c, true)).join("")}</div>` : "";
-    const national = d.similar_cases.length
-      ? `<div class="lsh-sub-title">전국에서 조건이 가장 비슷한 ${what}</div><div class="lsh-case-list">${d.similar_cases.map((c) => caseHtml(c, false)).join("")}</div>`
-      : `<p class="muted-note">${use} 가운데 ${what} 기록이 없습니다.</p>`;
-    const a = d.alike;
-    const alike = a.n > d.similar_cases.length
-      ? `<p class="muted-note">유사도 ${Math.round(a.least * 100)}% 이상인 ${what}는 모두 ${num(a.n)}건이고 위 사례는 그 일부입니다. ${num(a.n)}건의 발화요인은 ${a.causes.map((c) => `${esc(c.cause)} ${a.n < 30 ? `${num(c.count)}건` : pct(c.share, 0)}`).join(", ")}입니다.</p>`
-      : "";
-    return `<p class="muted-note">아래는 다른 건물에서 난 실제 화재이며, 이 건물의 화재 이력이 아닙니다.</p><div class="lsh-region-banner">📍 ${banner}</div>${local}${national}${alike}`;
-  }
-
-  async function loadSimilar(p) {
-    const token = ++state.similarToken;
-    if (!p.static_basket.length) {
-      el.similar.innerHTML = '<p class="muted-note">확인된 건물 속성이 없어 비슷한 화재를 찾을 수 없습니다.</p>';
-      return null;
-    }
-    const key = conditionKey(p);
-    if (!state.similar.has(key)) {
-      el.similar.innerHTML = '<div class="ai-loading">과거 건축물 화재에서 비슷한 사례를 찾는 중...</div>';
-      try {
-        const data = await postJson("/api/fires/similar", {
-          static_basket: p.static_basket, env_items: envItems(), address: p.address, top_k: 3, prefer_casualty: state.mode === "casualty",
-        });
-        remember(state.similar, key, data);
-      } catch (err) {
-        if (token === state.similarToken) el.similar.innerHTML = `<div class="ai-error">비슷한 화재 조회 실패: ${esc(err.message)}</div>`;
-        return null;
-      }
-    }
-    const data = state.similar.get(key);
-    if (token === state.similarToken) el.similar.innerHTML = similarHtml(data);
-    return data;
-  }
-
-  // ───── Solar 체크리스트 ─────
-  function checklistHtml(d) {
-    const css = { 긴급: "urgent", 중요: "important", 권장: "normal" };
-    return `
-      ${d.summary ? `<div class="ai-summary">${esc(d.summary)}</div>` : ""}
-      <div class="ai-check-list">${d.items
-        .map(
-          (it) => `
-        <label class="ai-check-item"><input type="checkbox" /><div class="ai-check-content">
-          <div class="ai-check-top"><span class="ai-prio-badge ${css[it.priority]}">${esc(it.priority)}</span><strong>${esc(it.title)}</strong></div>
-          <p>${esc(it.detail)}</p></div></label>`
-        )
-        .join("")}</div>
-      <div class="ai-model-meta">Upstage ${esc(d.model)}이 위 자료를 보고 쓴 안내입니다. 법정 점검을 대신하지 않습니다.</div>`;
-  }
-
-  function syncChecklist(p, ev) {
-    const key = conditionKey(p);
-    if (state.checklistPending === key) return; // 만드는 중이면 진행 표시를 그대로 둔다
-    const saved = state.checklists.get(key);
-    el.aiButton.disabled = !ev;
-    el.aiButton.textContent = saved ? "다시 생성" : "체크리스트 생성";
-    el.ai.innerHTML = saved ? checklistHtml(saved) : `<p class="muted-note">${ev ? "버튼을 누르면 위 건물 속성·규칙·실제 화재 사례를 근거로 Solar AI가 예방 체크리스트를 씁니다." : "확인된 건물 속성이 없어 만들 수 없습니다."}</p>`;
-  }
-
-  async function makeChecklist() {
-    const p = state.selected?.properties;
-    const ev = p && evaluate(p);
-    if (!ev) return;
-    const key = conditionKey(p);
-    const t = mode().target;
-    const showing = () => state.selected && conditionKey(state.selected.properties) === key;
-    state.checklistPending = key;
-    const payload = {
-      building: p,
-      evaluation: { mode: state.mode, score: ev.score, grade: label(ev) },
-      environment: { items: envItems(), humidity: state.env.humidity, wind: state.env.wind },
-      matched_rules: ev.matched.slice(0, 3).map((r) => ({ items: r.items, total_fires: r.total_fires, count: r[`count_${t}`], lift: r[`lift_${t}`], top_cause: r.top_cause })),
-    };
-    el.aiButton.disabled = true;
-    el.aiButton.textContent = "생성 중...";
-    el.ai.innerHTML = '<div class="ai-loading">Solar AI가 체크리스트를 쓰는 중입니다...</div>';
-    try {
-      const similar = state.similar.get(key) || (await loadSimilar(p));
-      payload.similar_cases = [...(similar?.regional.cases || []), ...(similar?.similar_cases || [])].slice(0, 4);
-      payload.alike = similar?.alike;
-      const data = await postJson("/api/ai/checklist", payload);
-      remember(state.checklists, key, data);
-      if (showing()) {
-        el.ai.innerHTML = checklistHtml(data);
-        el.aiButton.textContent = "다시 생성";
-      }
-    } catch (err) {
-      if (showing()) {
-        el.ai.innerHTML = `<div class="ai-error">${esc(err.message)}</div>`;
-        el.aiButton.textContent = "다시 시도";
-      }
-    }
-    if (state.checklistPending === key) state.checklistPending = null;
-    if (showing()) el.aiButton.disabled = false;
-  }
-
-  // ───── 건물 불러오기 ─────
-  function clearBuildings() {
-    closeCard();
-    state.features = [];
-    state.layers.clear();
-    buildingGroup.clearLayers();
-    stationGroup.clearLayers();
-  }
-
-  function setNotice(lines) {
-    el.notice.textContent = lines.join(" ");
-    el.notice.classList.toggle("hidden", !lines.length);
-  }
-
-  function hint(message) {
-    el.zoomHint.textContent = message;
-    el.zoomHint.classList.toggle("hidden", !message);
-  }
-
-  function updateStatus() {
-    if (!state.features.length) {
-      el.status.textContent = "이 화면에는 조회된 건물이 없습니다.";
-      return;
-    }
-    const results = state.features.map((f) => evaluate(f.properties));
-    const judged = results.filter(Boolean);
-    const high = judged.filter((e) => e.grade === "A" || e.grade === "B").length;
-    const names = mode().labels;
-    el.status.textContent = `이 화면 ${num(results.length)}동 · ${names.A}·${names.B} ${num(high)}동 · 자료 부족 ${num(results.length - judged.length)}동`;
-  }
-
-  function restyle() {
-    state.features.forEach((f) => {
-      const layer = state.layers.get(f.properties.id);
-      layer?.setStyle(style(f));
-      layer?.setTooltipContent(tooltip(f.properties));
-    });
-    updateStatus();
-    if (state.selected) showCard(state.selected);
-  }
-
-  function showDataset(data) {
-    clearBuildings();
-    state.meta = data.meta;
-    if (data.too_many) {
-      hint(data.message);
-      el.status.textContent = data.message;
-      setNotice([]);
-      return;
-    }
-    hint("");
-    setNotice(data.meta.notices || []);
-    state.features = data.buildings.features;
-    state.features.forEach((f) => {
-      const layer = L.geoJSON(f, { renderer, style: () => style(f) }).getLayers()[0];
-      layer.bindTooltip(tooltip(f.properties), { sticky: true, direction: "top", className: "bldg-tooltip", offset: [0, -6] });
-      layer.on({ mouseover: () => layer.setStyle(style(f, true)), mouseout: () => layer.setStyle(style(f)), click: () => showCard(f) });
-      state.layers.set(f.properties.id, layer);
-      buildingGroup.addLayer(layer);
-    });
-    data.stations.forEach((s) => {
-      L.marker([s.lat, s.lon], { icon: L.divIcon({ className: "station-pin", html: `🚒 ${esc(s.name)}`, iconSize: null }) })
-        .bindPopup(`<strong>${esc(s.name)}</strong><br/>${esc(s.address)}`)
-        .addTo(stationGroup);
-    });
-    updateStatus();
-  }
-
-  let request = null;
-  async function loadBuildings() {
-    request?.abort();
-    if (map.getZoom() < BUILDING_ZOOM) {
-      clearBuildings();
-      setNotice([]);
-      hint("지도를 확대하면 건물별 위험 순위를 볼 수 있습니다.");
-      el.status.textContent = "지도를 확대해 주세요.";
-      return;
-    }
-    const b = map.getBounds();
-    const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(4)).join(",");
-    if (state.views.has(bbox)) {
-      showDataset(state.views.get(bbox));
-      return;
-    }
-    request = new AbortController();
-    const { signal } = request;
-    el.status.textContent = "건물 자료를 불러오는 중...";
-    try {
-      const data = await getJson(`/api/vworld/buildings?bbox=${encodeURIComponent(bbox)}`, { signal });
-      if (data.too_many || data.meta.building_hub !== "error") remember(state.views, bbox, data);
-      showDataset(data);
-    } catch (err) {
-      if (signal.aborted) return;
-      // 실패했을 때 이전 화면의 건물과 카드를 남겨 두면 지금 위치의 결과처럼 보인다.
-      clearBuildings();
-      setNotice([]);
-      hint(`건물 자료를 불러오지 못했습니다. ${err.message}`);
-      el.status.textContent = "건물 조회 실패";
-    }
-  }
-
-  // ───── 검색 ─────
-  async function search() {
-    const q = el.input.value.trim();
-    if (!q) return;
-    const message = (text) => (el.results.innerHTML = `<div class="sr-item muted">${esc(text)}</div>`);
-    el.results.classList.remove("hidden");
-    message("검색 중...");
-    try {
-      const { items } = await getJson(`/api/vworld/search?q=${encodeURIComponent(q)}`);
-      if (!items.length) {
-        message("검색 결과가 없습니다.");
-        return;
-      }
-      el.results.innerHTML = "";
-      items.forEach((it) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "sr-item";
-        button.innerHTML = `<strong>${esc(it.title)}</strong><span>${esc(it.address || it.category)}</span>`;
-        button.addEventListener("click", () => {
-          el.results.classList.add("hidden");
-          clearBuildings(); // 이동하는 동안 이전 장소의 카드가 남지 않게 한다
-          map.flyTo([it.lat, it.lon], 17, { duration: 0.7 });
-        });
-        el.results.appendChild(button);
+    $("ic-list").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v ?? "미확인")}</dd>`).join("") + `<dt></dt><dd class="muted-note">사용승인·주변 건물·소방서·업소는 화재 기록에 값이 없어 효과를 확인할 수 없었습니다. 점수에 넣지 않습니다.</dd>`;
+    route.clearLayers();
+    if (p.nearest_fire_station && map.hasLayer(stationLayer)) {
+      stationLayer.eachLayer(m => {
+        if (m.options.title === p.nearest_fire_station && shown) {
+          shown.eachLayer(l => {if (l.feature.properties === p) L.polyline([l.getBounds().getCenter(), m.getLatLng()], {color: "#dc2626", weight: 2, dashArray: "6 5", interactive: false}).addTo(route);});
+        }
       });
-    } catch (err) {
-      message(`검색하지 못했습니다. ${err.message}`);
     }
   }
 
-  // ───── 날씨와 조건 ─────
-  function syncEnvironment() {
-    const { timeItem, seasonItem, humidity, wind } = state.env;
-    const known = humidity !== null && wind !== null;
-    el.humVal.textContent = humidity === null ? "모름" : `${humidity}%`;
-    el.windVal.textContent = wind === null ? "모름" : `${wind.toFixed(1)} m/s`;
-    if (known) {
-      el.hum.value = humidity;
-      el.wind.value = wind;
-    }
-    el.humBadge.textContent = envItems().slice(2).join(" · ") || "습도·풍속 조건 없음";
-    document.querySelectorAll("#time-seg .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.time === timeItem));
-    document.querySelectorAll("#season-seg .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.season === seasonItem));
-    const when = `${short(timeItem)} · ${short(seasonItem)}`;
-    const air = known ? `습도 ${humidity}% · 풍속 ${wind.toFixed(1)}m/s` : "습도·풍속 모름";
-    el.live.classList.toggle("hidden", state.live);
-    if (!state.live) el.weatherText.textContent = `직접 정한 조건: ${air} (${when})`;
-    else if (state.weather) el.weatherText.textContent = `실시간 기상: ${state.weather.temperature_c.toFixed(1)}°C · ${air} (${when})`;
-    else el.weatherText.textContent = `실시간 기상을 받지 못해 습도·풍속 조건 없이 계산합니다 (${when})`;
+  // ───────────── 비슷한 과거 화재 ─────────────
+  function findCases(p) {
+    clearTimeout(caseTimer);
+    cancel("ai");  // 체크리스트는 사례 번호를 근거로 드니, 사례를 다시 찾으면 체크리스트도 다시 만들어야 한다
+    aiReady(false);
+    if (!p.static_basket.length) {text("ic-cases", "확인된 건물 속성이 없어 찾지 않았습니다."); return;}
+    const scope = $("scope").value, exact = $("exact").checked;
+    request("cases", "/api/fires/similar", {static_basket: p.static_basket, env_items: Scores.envItems(env), address: p.demo ? "" : p.address, target: mode, scope, exact, top_k: 3}, d => {
+      const here = d.regional, s = d.stats, use = esc(d.purpose_label || "모든 용도");
+      cases = [...here.cases, ...d.similar_cases];
+      peers = d.peers;
+      const card = (c, i) => `<div class="lsh-case-card" id="case-C${i + 1}">
+        <div class="lsh-case-top"><span class="lsh-sim-badge">C${i + 1} · 유사도 ${Math.round(100 * c.jaccard)}%</span><span class="lsh-dmg-badge">${esc(c.property_display)}</span></div>
+        <div class="lsh-case-title">${esc(c.date)} · ${esc(c.region)}${c.center ? ` (${esc(c.center)})` : ""}</div>
+        <div class="lsh-case-meta">${esc(c.place)} · ${esc(c.structure)}<br>원인: <b>${esc(c.cause)}</b> · 확산: ${esc(c.spread)} · <b class="${c.has_casualty ? "cas-count" : ""}">${esc(c.casualties)}</b><br>조건 ${c.conditions_total}개 중 ${c.conditions_matched}개 일치 · 소실 ${fmt(c.burnt_area)}㎡${c.minutes == null ? "" : ` · 접수에서 완진까지 ${fmt(c.minutes)}분`}</div></div>`;
+      const counts = Scores.TARGETS.map(t => `${NAMES[t]} ${fmt(here.counts[t])}건`).join(", ");
+      const banner = !here.region_label ? "" : here.total_fires
+        ? `📍 <b>${esc(here.region_label)}</b> 내 같은 용도(${use}) 6개년 화재 <b>${fmt(here.total_fires)}건</b>. 이 가운데 피해가 컸던 화재: ${counts}.${here.top_cause ? ` 가장 많은 발화요인: <b>${esc(here.top_cause)}</b>` : ""}`
+        : `📍 <b>${esc(here.region_label)}</b> 내 같은 용도(${use}) 6개년 화재 기록이 없습니다.`;
+      $("ic-cases").innerHTML = (banner ? `<div class="lsh-region-banner">${banner}</div>` : "") + here.cases.map(card).join("") +
+        `<div class="lsh-sub-title">전국 유사 화재</div>` + (d.similar_cases.map((c, i) => card(c, i + here.cases.length)).join("") || `<p class="muted-note">조건에 맞는 화재가 없습니다.</p>`) +
+        (peers.n > d.similar_cases.length ? `<p class="muted-note peers">유사도 ${Math.round(100 * peers.least)}% 이상인 화재는 모두 ${fmt(peers.n)}건이고 위 사례는 그 일부입니다. ${fmt(peers.n)}건의 발화요인은 ${peers.causes.map(c => `${esc(c.cause)} ${peers.n < (score?.minMatch || 30) ? fmt(c.count) + "건" : pct(c.share, 0)}`).join(", ")}입니다.</p>` : "") +
+        `<p class="muted-note">다른 건물의 화재입니다. 공개 자료에 번지가 없어 이 주소에 불이 난 적이 있는지는 알 수 없습니다. ${SCOPE_NOTES[scope] || ""} ${esc(s.method)}: ${fmt(s.indexed_fires)}건 가운데 ${fmt(s.compared_fires)}건을 비교했습니다 (${s.search_ms}ms).</p>`;
+      aiReady(true);
+    }, err => {
+      cases = [];
+      peers = null;
+      text("ic-cases", err);
+      aiReady(true);  // 사례가 없어도 규칙만으로 체크리스트를 만들 수 있다
+    });
   }
 
-  function applyLive() {
-    state.live = true;
-    const now = koreaNow();
-    const w = state.weather;
-    state.env = w
-      ? { timeItem: w.time_item, seasonItem: w.season_item, humidity: w.humidity, wind: w.wind_ms }
-      : { timeItem: S.timeItem(now.getUTCHours()), seasonItem: S.seasonItem(now.getUTCMonth() + 1), humidity: null, wind: null };
-    document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
-    syncEnvironment();
-    restyle();
+  // ───────────── Solar 체크리스트 ─────────────
+  function aiReady(can) {
+    $("btn-ai").disabled = !(can && selected && nowOf(selected));
+    text("btn-ai", "생성");
+    $("ic-ai").innerHTML = `<p class="muted-note">${keys.solar ? "규칙과 유사 사례를 근거로 Solar AI가 예방 체크리스트를 씁니다. 주소와 건물 이름은 보내지 않고, 보낸 자료에 없는 숫자나 시설을 말한 답은 버립니다." : "UPSTAGE_API_KEY가 없습니다. 누르면 AI 대신 규칙과 사례로 만든 기본 체크리스트를 보여 줍니다."}</p>`;
+  }
+  function makeChecklist() {
+    const p = selected, r = p && nowOf(p);
+    if (!r) return;
+    $("btn-ai").disabled = true;
+    $("ic-ai").innerHTML = `<div class="ai-loading">체크리스트를 만드는 중입니다.</div>`;
+    const found = Scores.rulesFor(rules.pairs, mode, r.items).slice(0, 3).map(x => ({items: x.items, total_fires: x.total_fires, count: x["count_" + mode], rate: x["rate_" + mode], lift: x["lift_" + mode], top_cause: x.top_cause}));
+    const known = Object.fromEntries(["usage", "usage_detail", "structure", "roof", "floors", "total_area_m2", "built_year", "static_basket"].map(k => [k, p[k]]));
+    const css = {"긴급": "urgent", "중요": "important", "권장": "normal"};
+    request("ai", "/api/ai/checklist", {target: mode, building: known, result: {score: r.score, grade: r.grade}, environment: Scores.envItems(env), rules: found, cases: cases.slice(0, 4), peers}, d => {
+      $("btn-ai").disabled = false;
+      text("btn-ai", "다시 생성");
+      const link = {B: "건물 정보", R: "규칙", C: "사례", S: "유사 화재"}, anchor = x => x === "B" ? "ic-list" : x === "S" ? "ic-cases" : (x[0] === "R" ? "rule-" : "case-") + x;
+      $("ic-ai").innerHTML = `<div class="ai-summary">${esc(d.summary)}</div><div class="ai-check-list">` + d.items.map(i => `<label class="ai-check-item"><input type="checkbox"><span class="ai-check-content"><span class="ai-check-top"><span class="ai-prio-badge ${css[i.priority] || "normal"}">${esc(i.priority)}</span><strong>${esc(i.title)}</strong></span><span>${esc(i.detail)} <a href="#${esc(anchor(i.source))}">근거 ${link[i.source[0]]} ${/\d/.test(i.source) ? esc(i.source) : ""}</a></span></span></label>`).join("") +
+        `</div><p class="muted-note">${d.source === "solar" ? `${esc(d.model)}이 썼고 근거 번호·숫자·용도·시설 단정을 검사했습니다. 그래도 사람이 확인해야 하며 법정 점검을 대신하지 않습니다.` : `기본 체크리스트입니다. AI 답을 쓰지 않은 이유: ${esc(d.reason)}`}</p>`;
+    }, err => {$("btn-ai").disabled = false; $("ic-ai").innerHTML = `<div class="ai-error">${esc(err)}</div>`;});
   }
 
-  async function loadWeather(force = false) {
+  // ───────────── 환경 시뮬레이터 ─────────────
+  function controls() {
+    $("slider-humidity").value = env.humidity;
+    $("slider-wind").value = env.wind;
+    text("val-humidity", env.humidity + "%");
+    text("val-wind", env.wind + " m/s");
+    text("env-hum-badge", Scores.humidity(env.humidity) || "습도 미상");
+    document.querySelectorAll(".env-block .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.time === env.time || b.dataset.season === env.season));
+    const now = `습도 ${env.humidity}% · 풍속 ${env.wind}m/s (${env.time.slice(4, 6)}·${env.season.slice(3)})`;
+    text("weather-text", live && weather ? `실시간 기상: ${weather.temperature_c}℃ · ${now}` : (live && !demo ? "날씨를 받지 못해 예시 조건: " : live ? "예시 조건: " : "시뮬레이션 중: ") + now);
+    $("weather-row").classList.toggle("sim-mode", !live);
+    show("btn-reset-live", !live);
+    text("env-note", (live && weather ? `날씨는 Open-Meteo의 ${weather.observed_at.slice(11, 16)} 값입니다. ` : "") + "조건을 바꾸면 ‘불이 났을 때’ 점수가 달라집니다. 시간대의 영향이 크고 습도·풍속의 영향은 작습니다. ‘1년 동안’은 시간·날씨를 모두 평균한 값이라 달라지지 않습니다.");
+  }
+  function refresh() {
+    results = new Map();
+    controls();
+    legend();
+    status();
+    shown?.setStyle(f => buildingStyle(f));
+    paintRegions();
+    if (selected) select(selected);
+    if (region) selectRegion(region);
+  }
+  function simulate(next) {
+    cancel("weather");
+    live = false;
+    env = {...env, ...next};
+    refresh();
+  }
+  function loadWeather() {
+    if (!live || demo) return;
     const c = map.getCenter();
-    const last = state.weatherAt;
-    if (!force && last && Math.abs(c.lat - last.lat) < 0.02 && Math.abs(c.lng - last.lng) < 0.02) return;
-    try {
-      state.weather = await getJson(`/api/weather?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}`);
-      state.weatherAt = c;
-    } catch {
-      state.weather = null; // 다른 곳이나 예전 날씨를 지금 날씨처럼 보여 주지 않는다
-      state.weatherAt = null;
-    }
-    if (state.live) applyLive();
+    request("weather", `/api/weather?lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}`, null, w => {
+      weather = w;
+      const next = {time: w.time_item, season: w.season_item, humidity: w.humidity, wind: w.wind_ms};
+      if (JSON.stringify(next) === JSON.stringify(env)) return controls();
+      env = next;
+      refresh();
+    }, () => {weather = null; env = {...EXAMPLE}; refresh();});
+  }
+  function toggleEnv(open = $("env-panel").classList.contains("hidden")) {
+    show("env-panel", open);
+    $("btn-toggle-env").classList.toggle("active", open);
+    $("btn-toggle-env").setAttribute("aria-expanded", open);
+  }
+  const press = (name, value) => document.querySelectorAll(`[data-${name}]`).forEach(b => {const on = b.dataset[name] === value; b.classList.toggle("active", on); b.setAttribute("aria-pressed", on);});
+  function setMode(next) {
+    mode = next;
+    press("mode", mode);
+    refresh();
+  }
+  function setBasis(next) {
+    basis = next;
+    press("basis", basis);
+    repaint();
   }
 
-  function simulate(change) {
-    state.live = false;
-    // 날씨를 못 받은 상태에서 조건을 만지면 슬라이더에 보이는 값부터 시작한다.
-    if (state.env.humidity === null) state.env.humidity = Number(el.hum.value);
-    if (state.env.wind === null) state.env.wind = Number(el.wind.value);
-    Object.assign(state.env, change);
-    syncEnvironment();
-    restyle();
-  }
-
-  // ───── 범례 ─────
-  function renderLegend() {
-    const m = mode();
-    let ranges;
-    if (state.mode === "property" && state.rules) {
-      const lifts = {};
-      state.rules.filter((r) => r.pass_prop).forEach((r) => (lifts[r.grade_prop] ||= []).push(r.lift_prop));
-      const low = (g) => Math.min(...lifts[g]).toFixed(1);
-      ranges = { A: `평균의 ${low("A")}배 이상`, B: `평균의 ${low("B")}배 이상`, C: `평균의 ${low("C")}배 이상`, D: `평균의 ${low("D")}배 이상`, E: "걸린 규칙 없음" };
-    } else {
-      ranges = { A: "상위 20%", B: "20–40%", C: "40–60%", D: "60–80%", E: "하위 20%" };
-    }
-    const row = (c, name, text) => `<div class="lg-row"><span class="lg-swatch" style="background:${c}"></span><strong>${esc(name)}</strong>&nbsp;${esc(text)}</div>`;
-    el.legend.innerHTML =
-      `<h4>${m.title}</h4>` +
-      Object.keys(m.labels).map((g) => row(m.colors[g], m.labels[g], ranges[g])).join("") +
-      row(UNKNOWN_COLOR, "자료 부족", "확인된 건물 속성 없음") +
-      '<div class="lg-note">불이 났을 때 피해가 커질 가능성의 순위입니다. 불이 날 확률이 아닙니다.</div>';
-  }
-
-  function bind() {
-    el.search.addEventListener("click", search);
-    el.input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.isComposing) {
-        e.preventDefault();
-        search();
-      }
-    });
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest("#search-box")) el.results.classList.add("hidden");
-    });
-    el.envToggle.addEventListener("click", () => el.envToggle.classList.toggle("active", !el.envPanel.classList.toggle("hidden")));
-    el.live.addEventListener("click", () => {
-      applyLive();
-      loadWeather(true);
-    });
-    const presets = document.querySelectorAll(".preset-btn");
-    const manual = (change) => {
-      presets.forEach((b) => b.classList.remove("active"));
-      simulate(change);
+  // ───────────── 검색 ─────────────
+  function search() {
+    const q = $("search-input").value.trim().replace(/\s+/g, " "), box = $("search-results");
+    cancel("search");
+    show("search-results", !!q);
+    if (!q) return;
+    box.replaceChildren();
+    const add = (title, sub, go) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "sr-item";
+      b.innerHTML = `<strong>${esc(title)}</strong><span>${esc(sub)}</span>`;
+      b.onclick = () => {show("search-results", false); closeCards(); go();};
+      box.append(b);
     };
-    document.querySelectorAll("#time-seg .seg-btn").forEach((b) => b.addEventListener("click", () => manual({ timeItem: b.dataset.time })));
-    document.querySelectorAll("#season-seg .seg-btn").forEach((b) => b.addEventListener("click", () => manual({ seasonItem: b.dataset.season })));
-    el.hum.addEventListener("input", () => manual({ humidity: Number(el.hum.value) }));
-    el.wind.addEventListener("input", () => manual({ wind: Number(el.wind.value) }));
-    presets.forEach((b) =>
-      b.addEventListener("click", () => {
-        manual({ timeItem: b.dataset.time, seasonItem: b.dataset.season, humidity: Number(b.dataset.humidity), wind: Number(b.dataset.wind) });
-        b.classList.add("active");
-      })
-    );
-    el.stations.addEventListener("click", () => {
-      state.showStations = !state.showStations;
-      el.stations.classList.toggle("active", state.showStations);
-      if (state.showStations) stationGroup.addTo(map);
-      else map.removeLayer(stationGroup);
-    });
-    el.close.addEventListener("click", closeCard);
-    el.detailToggle.addEventListener("click", () => setDetail(el.detail.classList.contains("hidden")));
-    el.aiButton.addEventListener("click", makeChecklist);
-    el.report.addEventListener("click", () => window.open("/report_lsh.html", "_blank"));
-    el.mode.addEventListener("click", () => {
-      state.mode = state.mode === "property" ? "casualty" : "property";
-      el.mode.textContent = mode().button;
-      el.mode.classList.toggle("active", state.mode === "casualty");
-      renderLegend();
-      restyle();
-    });
-    let timer = null;
-    map.on("moveend", () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        loadBuildings();
-        loadWeather();
-      }, 200);
-    });
-    setInterval(() => loadWeather(true), WEATHER_REFRESH_MS);
-  }
-
-  async function init() {
-    bind();
-    syncEnvironment();
-    try {
-      const [rules, tree] = await Promise.all([getJson("/data/pcy_bonferroni_rules.json"), getJson("/data/casualty_tree.json")]);
-      state.rules = rules.rules;
-      state.rulesMeta = rules.metadata;
-      state.tree = tree;
-    } catch (err) {
-      hint(`분석 결과 파일을 읽지 못해 위험 순위를 표시할 수 없습니다. ${err.message}`);
+    const say = message => {const p = document.createElement("p"); p.className = "sr-item muted"; p.textContent = message; box.append(p);};
+    const last = q.split(" ").pop(), found = [];
+    for (const lv of ["sido", "sgg", "emd"]) for (const f of shapes?.[lv] || []) if (f.properties.short.startsWith(last) && q.split(" ").every(w => f.properties.name.includes(w))) found.push(f.properties);
+    found.slice(0, 5).forEach(p => add(p.name, LEVEL_NAMES[p.level], () => {map.fitBounds(p.box, {maxZoom: 16, animate: false}); selectRegion(p);}));
+    if (demo) {
+      const near = demo.buildings.features.filter(f => f.properties.name.includes(q));
+      near.slice(0, 5).forEach(f => add(f.properties.name, "가상 건물", () => {map.setView(L.geoJSON(f).getBounds().getCenter(), 18, {animate: false}); select(f.properties);}));
+      if (!found.length && !near.length) say("찾지 못했습니다. 키가 없을 때는 행정구역과 가상 건물만 찾습니다.");
       return;
     }
-    renderLegend();
-    await Promise.all([loadWeather(true), loadBuildings()]);
+    request("search", "/api/vworld/search?q=" + encodeURIComponent(q), null, d => {
+      d.items.forEach(i => add(i.title, i.address || i.category, () => map.setView([i.lat, i.lon], 17, {animate: false})));
+      if (!found.length && !d.items.length) say("찾지 못했습니다.");
+    }, say);
   }
 
-  init();
+  // ───────────── 내보내기 ─────────────
+  const cellText = v => {
+    const s = String(v ?? "");
+    return '"' + (/^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s)) ? "'" + s : s).replaceAll('"', '""') + '"';  // 엑셀이 수식으로 읽지 않게
+  };
+  function saveCsv() {
+    const lv = level();
+    let head, rows;
+    if (lv === "building") {
+      if (!features.length) return text("status-text", "저장할 건물이 없습니다.");
+      head = ["이름", "주소", "용도", "구조", "지붕", "지상층수", "연면적(㎡)", "사용승인", ...Scores.TARGETS.flatMap(t => [`${NAMES[t]} 점수`, `${NAMES[t]} 등급`, `${NAMES[t]} 예측비율`, `${NAMES[t]} 점수범위`]),
+        "1년: 1만 동당 화재", ...Scores.TARGETS.flatMap(t => [`1년: 1만 동당 ${NAMES[t]}`, `1년: ${NAMES[t]} 전국 백분위`]), "확인 못 한 속성", "직접 넣은 속성", ...(features[0].properties.official || []).map(o => o.name), "조건"];
+      rows = features.map(({properties: p}) => [p.name, p.address, p.usage, p.structure, p.roof, p.floors, p.total_area_m2, p.built_year,
+        ...Scores.TARGETS.flatMap(t => {const r = nowOf(p, t); return r ? [points(r.score, 1), r.grade, r.probability.toFixed(4), `${points(r.low, 1)}~${points(r.high, 1)}`] : ["", "자료 부족", "", ""];}),
+        p.annual?.fires, ...Scores.TARGETS.flatMap(t => p.annual ? [p.annual[t].count, points(p.annual[t].score, 1)] : ["", ""]),
+        Scores.missing(p.static_basket).join("·"), (p.edited || []).join("·"), ...(p.official || []).map(o => o.state), $("weather-text").textContent]);
+    } else {
+      head = ["구역", "건축물 화재(2020–2025)", "연면적 100만㎡당 연간 화재", "인구 10만 명당 연간 화재", "30년 이상 건축물 연면적 비율", ...Scores.TARGETS.flatMap(t => [`${NAMES[t]} 건수`, `${NAMES[t]} 비율`, `${NAMES[t]} 95% 구간`, `${NAMES[t]} 조건으로 예상`, `연면적 100만㎡당 연간 ${NAMES[t]}`])];
+      rows = Object.entries(rowsOf(lv).rows).map(([name, r]) => [name, r.fires, r.year.fires, r.per_100k, r.old_share, ...Scores.TARGETS.flatMap(t => [r[t].hits, r[t].rate, r[t].ci95.join("~"), r[t].expected, r.year[t]])]);
+    }
+    const url = URL.createObjectURL(new Blob(["\ufeff" + [head, ...rows].map(r => r.map(cellText).join(",")).join("\r\n")], {type: "text/csv;charset=utf-8"}));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = lv === "building" ? "건물_화재위험도.csv" : `${LEVEL_NAMES[lv === "emd" ? "sgg" : lv]}_화재통계.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ───────────── 시작 ─────────────
+  function bind() {
+    $("btn-search").onclick = search;
+    $("search-input").oninput = () => {cancel("search"); show("search-results", false);};
+    $("search-input").onkeydown = e => {if (e.key === "Enter" && !e.isComposing) search();};
+    document.addEventListener("click", e => {if (!e.target.closest("#search-box")) show("search-results", false);});
+    document.addEventListener("keydown", e => {if (e.key === "Escape") closeCards();});
+    document.querySelectorAll("[data-close]").forEach(b => {b.onclick = closeCards;});
+    $("btn-toggle-env").onclick = () => toggleEnv();
+    $("btn-toggle-score-detail").onclick = () => openDetail();
+    $("btn-reset-live").onclick = () => {live = true; weather = null; env = {...EXAMPLE}; refresh(); loadWeather();};
+    document.querySelectorAll(".seg-btn, .preset-btn").forEach(b => {
+      b.onclick = () => {
+        const {time, season, humidity, wind} = b.dataset;
+        simulate({...(time && {time}), ...(season && {season}), ...(humidity && {humidity: +humidity}), ...(wind && {wind: +wind})});
+      };
+    });
+    $("slider-humidity").oninput = e => simulate({humidity: +e.target.value});
+    $("slider-wind").oninput = e => simulate({wind: +e.target.value});
+    document.querySelectorAll("[data-mode]").forEach(b => {b.onclick = () => setMode(b.dataset.mode);});
+    document.querySelectorAll("[data-basis]").forEach(b => {b.onclick = () => setBasis(b.dataset.basis);});
+    document.querySelectorAll("[data-level]").forEach(b => {b.onclick = () => {
+      const [name, , zoom] = LEVELS.find(([lv]) => lv === b.dataset.level);
+      closeCards();
+      if (name === "building" && demo) map.setView(demo.center, 18); else map.setZoom(zoom);
+    };});
+    $("btn-toggle-stations").onclick = e => {
+      const on = !map.hasLayer(stationLayer);
+      if (on) stationLayer.addTo(map); else {stationLayer.remove(); route.clearLayers();}
+      e.currentTarget.classList.toggle("active", on);
+      e.currentTarget.setAttribute("aria-pressed", on);
+    };
+    $("btn-csv").onclick = saveCsv;
+    $("btn-legend").onclick = e => e.currentTarget.setAttribute("aria-expanded", $("map-legend").classList.toggle("open"));  // 좁은 화면에서만 보이는 단추
+    $("btn-open-report").onclick = () => window.open("report_lsh.html", "_blank", "noopener");
+    $("btn-print").onclick = () => {openDetail(true); window.print();};
+    $("btn-ai").onclick = makeChecklist;
+    $("rg-zoom").onclick = () => {const box = region.box; closeCards(); map.fitBounds(box, {maxZoom: 16});};
+    for (const id of ["scope", "exact"]) $(id).onchange = () => {if (selected) findCases(selected);};
+    map.on("moveend", () => {
+      if (!ready) return;
+      clearTimeout(moveTimer);
+      moveTimer = setTimeout(() => {refreshMap(); loadWeather();}, level() === "building" && !demo ? 300 : 0);
+    });
+  }
+
+  async function start() {
+    const load = async url => {try {const r = await fetch(url); return r.ok ? await r.json() : null;} catch {return null;}};
+    const [state, model, found, regionStats, topo, occurrence] = await Promise.all([load("/api/status"), load("/data/score_model.json"), load("/data/pcy_rules.json"), load("/data/regions.json"), load("/static/geo/regions.topo.json"), load("/data/occurrence.json")]);
+    bind();
+    if (!state) return text("status-text", "서버에 연결하지 못했습니다. python server_lsh.py로 다시 여세요.");
+    keys = state.keys;
+    choices = state.choices;
+    rates = occurrence;
+    if (Scores.valid(model, found)) {score = Scores.prepare(model); rules = found;}
+    if (regionStats && topo) {stats = regionStats; shapes = Regions.decode(topo);}
+    if (keys.vworld) {
+      const tiles = L.tileLayer("/api/vworld/wmts/Base/{z}/{y}/{x}", {attribution: "배경 지도·건물 © 국토교통부 브이월드", maxZoom: 19}).addTo(map);
+      tiles.on("tileerror", () => {if (!tileError) {tileError = true; text("warning", warning());}});
+      tiles.on("load", () => {if (tileError) {tileError = false; text("warning", warning());}});
+    } else {
+      demo = await load("/api/demo");
+      $("map").classList.add("plain");
+    }
+    map.attributionControl.setPrefix("Leaflet").addAttribution("화재 소방청(2020–2025) · 건물 수 국토교통부 · 경계 통계청(2018)");
+    text("warning", warning());
+    press("basis", basis);
+    setMode("prop");
+    ready = true;
+    if (demo) map.setView(demo.center, matchMedia("(max-width: 900px)").matches ? 17 : 18, {animate: false}); else map.setView([37.5665, 126.978], 16, {animate: false});
+    refreshMap();
+    loadWeather();
+  }
+  start();
 })();

@@ -1,0 +1,354 @@
+{
+ "bands": 15,
+ "rows": 4,
+ "exact_limit": 1000,
+ "new_queries": {
+  "overall": {
+   "n": 688,
+   "lsh_only": 0.9419,
+   "automatic": 0.999,
+   "identical": 673,
+   "methods": {
+    "LSH": 329,
+    "전수 (LSH 후보가 모자람)": 1,
+    "전수 (기록이 적은 용도)": 358
+   }
+  },
+  "by_use": {
+   "근린생활시설": {
+    "sets": 9471,
+    "fires": 22549,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 29,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "단독주택": {
+    "sets": 5377,
+    "fires": 31500,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "음식점": {
+    "sets": 4857,
+    "fires": 15351,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "공장시설": {
+    "sets": 4228,
+    "fires": 13231,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 28,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "창고시설": {
+    "sets": 3100,
+    "fires": 8068,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 29,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "판매시설": {
+    "sets": 2655,
+    "fires": 5875,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 28,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "공동주택": {
+    "sets": 2568,
+    "fires": 28496,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 28,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "동식물시설": {
+    "sets": 1974,
+    "fires": 5471,
+    "n": 30,
+    "lsh_only": 0.9778,
+    "automatic": 0.9778,
+    "identical": 28,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "일반업무": {
+    "sets": 1753,
+    "fires": 6336,
+    "n": 30,
+    "lsh_only": 0.9667,
+    "automatic": 1.0,
+    "identical": 29,
+    "methods": {
+     "LSH": 29,
+     "전수 (LSH 후보가 모자람)": 1
+    }
+   },
+   "숙박시설": {
+    "sets": 1047,
+    "fires": 2226,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 28,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "자동차시설": {
+    "sets": 1030,
+    "fires": 1393,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 28,
+    "methods": {
+     "LSH": 30
+    }
+   },
+   "종교시설": {
+    "sets": 807,
+    "fires": 1074,
+    "n": 30,
+    "lsh_only": 0.9556,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "교육시설": {
+    "sets": 769,
+    "fires": 1917,
+    "n": 30,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "위생시설": {
+    "sets": 672,
+    "fires": 950,
+    "n": 30,
+    "lsh_only": 0.9667,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "운동시설": {
+    "sets": 481,
+    "fires": 628,
+    "n": 30,
+    "lsh_only": 0.9556,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "의료시설": {
+    "sets": 466,
+    "fires": 965,
+    "n": 30,
+    "lsh_only": 0.9556,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "위락시설": {
+    "sets": 428,
+    "fires": 715,
+    "n": 30,
+    "lsh_only": 0.9222,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "노유자시설": {
+    "sets": 415,
+    "fires": 686,
+    "n": 30,
+    "lsh_only": 0.9889,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "발전시설": {
+    "sets": 214,
+    "fires": 256,
+    "n": 30,
+    "lsh_only": 0.8,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "문화집회시설": {
+    "sets": 190,
+    "fires": 220,
+    "n": 30,
+    "lsh_only": 0.9556,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "운수시설": {
+    "sets": 182,
+    "fires": 233,
+    "n": 30,
+    "lsh_only": 0.8333,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "교정군사시설": {
+    "sets": 139,
+    "fires": 151,
+    "n": 30,
+    "lsh_only": 0.7667,
+    "automatic": 1.0,
+    "identical": 30,
+    "methods": {
+     "전수 (기록이 적은 용도)": 30
+    }
+   },
+   "수련시설": {
+    "sets": 29,
+    "fires": 29,
+    "n": 28,
+    "lsh_only": 0.5952,
+    "automatic": 1.0,
+    "identical": 28,
+    "methods": {
+     "전수 (기록이 적은 용도)": 28
+    }
+   }
+  }
+ },
+ "previous_queries": {
+  "overall": {
+   "n": 120,
+   "lsh_only": 0.9139,
+   "automatic": 0.9917,
+   "identical": 114,
+   "methods": {
+    "LSH": 80,
+    "전수 (기록이 적은 용도)": 40
+   }
+  },
+  "by_use": {
+   "공동주택": {
+    "before_lsh_only": 1.0,
+    "before_automatic": 1.0,
+    "n": 20,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 20,
+    "methods": {
+     "LSH": 20
+    }
+   },
+   "창고·공장시설": {
+    "before_lsh_only": 1.0,
+    "before_automatic": 1.0,
+    "n": 20,
+    "lsh_only": 0.9833,
+    "automatic": 0.9833,
+    "identical": 17,
+    "methods": {
+     "LSH": 20
+    }
+   },
+   "역사·터미널": {
+    "before_lsh_only": 0.26667,
+    "before_automatic": 0.8,
+    "n": 20,
+    "lsh_only": 0.5333,
+    "automatic": 1.0,
+    "identical": 20,
+    "methods": {
+     "전수 (기록이 적은 용도)": 20
+    }
+   },
+   "교육연구시설": {
+    "before_lsh_only": 1.0,
+    "before_automatic": 1.0,
+    "n": 20,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 20,
+    "methods": {
+     "전수 (기록이 적은 용도)": 20
+    }
+   },
+   "전통시장·상점가": {
+    "before_lsh_only": 1.0,
+    "before_automatic": 1.0,
+    "n": 20,
+    "lsh_only": 0.9667,
+    "automatic": 0.9667,
+    "identical": 17,
+    "methods": {
+     "LSH": 20
+    }
+   },
+   "단독주택": {
+    "before_lsh_only": 1.0,
+    "before_automatic": 1.0,
+    "n": 20,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "identical": 20,
+    "methods": {
+     "LSH": 20
+    }
+   }
+  }
+ }
+}

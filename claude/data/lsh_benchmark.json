@@ -1,32 +1,166 @@
 {
- "n_queries": 300,
- "top_k": 3,
- "hashes": 40,
- "bands": 10,
- "rows": 4,
- "indexed_fires": 148338,
- "unique_patterns": 22314,
- "build_seconds": 13.21,
- "full_scan_fires": {
-  "mean_ms": 91.31,
-  "median_ms": 87.43
+ "n_fires": 148338,
+ "distinct_sets": 42110,
+ "build_seconds": 9.0,
+ "n_queries": 330,
+ "uses": [
+  "근린생활시설",
+  "공동주택",
+  "공장시설",
+  "단독주택",
+  "동식물시설",
+  "숙박시설",
+  "음식점",
+  "일반업무",
+  "자동차시설",
+  "창고시설",
+  "판매시설"
+ ],
+ "exact": {
+  "median_ms": 2.517,
+  "mean_ms": 2.781
  },
- "full_scan_patterns": {
-  "mean_ms": 8.52,
-  "median_ms": 7.18
+ "exact_without_use_ms": 13.8,
+ "grid": [
+  {
+   "bands": 20,
+   "rows": 2,
+   "hashes": 40,
+   "threshold": 0.224,
+   "recall": 1.0,
+   "candidate_share": 0.8429,
+   "median_ms": 3.562,
+   "mean_ms": 3.743
+  },
+  {
+   "bands": 10,
+   "rows": 3,
+   "hashes": 30,
+   "threshold": 0.464,
+   "recall": 0.9949,
+   "candidate_share": 0.3807,
+   "median_ms": 1.39,
+   "mean_ms": 1.66
+  },
+  {
+   "bands": 13,
+   "rows": 3,
+   "hashes": 39,
+   "threshold": 0.425,
+   "recall": 0.996,
+   "candidate_share": 0.4226,
+   "median_ms": 1.542,
+   "mean_ms": 1.808
+  },
+  {
+   "bands": 20,
+   "rows": 3,
+   "hashes": 60,
+   "threshold": 0.368,
+   "recall": 0.999,
+   "candidate_share": 0.5415,
+   "median_ms": 1.994,
+   "mean_ms": 2.233
+  },
+  {
+   "bands": 10,
+   "rows": 4,
+   "hashes": 40,
+   "threshold": 0.562,
+   "recall": 0.9596,
+   "candidate_share": 0.174,
+   "median_ms": 0.393,
+   "mean_ms": 0.638
+  },
+  {
+   "bands": 15,
+   "rows": 4,
+   "hashes": 60,
+   "threshold": 0.508,
+   "recall": 0.9869,
+   "candidate_share": 0.2461,
+   "median_ms": 0.654,
+   "mean_ms": 0.865
+  },
+  {
+   "bands": 20,
+   "rows": 4,
+   "hashes": 80,
+   "threshold": 0.473,
+   "recall": 0.9919,
+   "candidate_share": 0.2761,
+   "median_ms": 0.848,
+   "mean_ms": 1.04
+  },
+  {
+   "bands": 25,
+   "rows": 4,
+   "hashes": 100,
+   "threshold": 0.447,
+   "recall": 0.997,
+   "candidate_share": 0.3353,
+   "median_ms": 1.121,
+   "mean_ms": 1.291
+  },
+  {
+   "bands": 15,
+   "rows": 5,
+   "hashes": 75,
+   "threshold": 0.582,
+   "recall": 0.9505,
+   "candidate_share": 0.1228,
+   "median_ms": 0.254,
+   "mean_ms": 0.37
+  },
+  {
+   "bands": 20,
+   "rows": 5,
+   "hashes": 100,
+   "threshold": 0.549,
+   "recall": 0.9687,
+   "candidate_share": 0.1575,
+   "median_ms": 0.384,
+   "mean_ms": 0.511
+  }
+ ],
+ "chosen": {
+  "bands": 15,
+  "rows": 4,
+  "hashes": 60,
+  "threshold": 0.508,
+  "recall": 0.9869,
+  "candidate_share": 0.2461,
+  "median_ms": 0.654,
+  "mean_ms": 0.865
  },
- "lsh": {
-  "mean_ms": 0.98,
-  "median_ms": 0.74
- },
- "speedup_vs_patterns_median": 9.7,
- "speedup_vs_patterns_mean": 8.7,
- "speedup_vs_fires_median": 118.2,
- "speedup_vs_fires_mean": 93.2,
- "skipped_pct_mean": 95.53,
- "skipped_pct_median": 97.63,
- "full_scan_share": 0.0133,
- "recall_at_k": 0.9767,
- "minhash_mae": 0.0594,
+ "rule": "같은 용도 안 후보 비율 25% 이하 가운데 재현율이 가장 높은 조합",
+ "rule_choice": [
+  15,
+  4
+ ],
+ "previous": [
+  {
+   "bands": 20,
+   "rows": 2,
+   "hashes": 40,
+   "threshold": 0.224,
+   "recall": 1.0,
+   "candidate_share": 0.8429,
+   "median_ms": 3.562,
+   "mean_ms": 3.743
+  },
+  {
+   "bands": 10,
+   "rows": 4,
+   "hashes": 40,
+   "threshold": 0.562,
+   "recall": 0.9596,
+   "candidate_share": 0.174,
+   "median_ms": 0.393,
+   "mean_ms": 0.638
+  }
+ ],
+ "break_even_sets": 814,
+ "exact_limit": 1000,
  "environment": "Python 3.13.18 / Linux x86_64"
 }

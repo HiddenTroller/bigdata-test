@@ -42,6 +42,21 @@ INCHEON_NEW_GU: dict[str, tuple[str, ...]] = {
 CITY_LEVEL = ("부천시", "화성시")
 
 
+# 필지 번호·건물관리번호의 앞 두 자리. 주소에 시도가 없을 때만 쓴다.
+SIDO_CODES = {
+    "11": "서울특별시", "26": "부산광역시", "27": "대구광역시", "28": "인천광역시", "29": "광주광역시", "30": "대전광역시", "31": "울산광역시", "36": "세종특별자치시", "41": "경기도",
+    "42": "강원특별자치도", "51": "강원특별자치도", "43": "충청북도", "44": "충청남도", "45": "전북특별자치도", "52": "전북특별자치도", "46": "전라남도", "47": "경상북도", "48": "경상남도", "50": "제주특별자치도",
+}
+
+
+def address_sido(address: str | None, number: str | None = None) -> str:
+    """지도 주소의 시도. 화재 기록과 공식 건물 수에 쓰는 이름으로 돌려주고, 모르면 ''."""
+    first, *rest = (address or "").split() or [""]
+    if first in MERGED_SIDO:
+        return "광주광역시" if rest and rest[0] in GWANGJU_GU else "전라남도"
+    return SIDO.get(first) or SIDO_CODES.get((number or "")[:2], "")
+
+
 def record_region(sido: str, sigungu: str) -> Region | None:
     """화재 기록의 시도·시군구 → 하나로 통일한 이름."""
     name = SIDO.get(sido.strip())

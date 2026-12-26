@@ -65,9 +65,9 @@ def build_basket(row: dict[str, str]) -> frozenset[str]:
     return frozenset(items)
 
 
-def load(path: Path | None, place: str) -> tuple[int, list[tuple[frozenset[str], float, float]]]:
+def load(place: str) -> tuple[int, list[tuple[frozenset[str], float, float]]]:
     total, records = 0, []
-    for row in fire_data.iter_rows(path):
+    for row in fire_data.iter_rows():
         total += 1
         if place and not any(place in fire_data.cell(row, c) for c in PLACE_COLUMNS):
             continue
@@ -106,7 +106,6 @@ def solar_prompt(rows: list[dict[str, Any]], target: str, scope: str) -> str:
 def run(algorithms: tuple[str, ...], stem: str, doc: str) -> None:
     """algorithms: ('apriori', 'pcy') 가운데 쓸 것. 둘이면 비교표를 만든다."""
     ap = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--csv", type=Path, help="CSV 또는 CSV.GZ (기본: data/ 안의 2020-2025 자료)")
     ap.add_argument("--place", default="", help="장소 (예: 음식점, 공동주택). 대·중·소분류 이름에 들어 있으면 고른다")
     ap.add_argument("--target", choices=["property", "casualty"], default="property")
     ap.add_argument("--min-support", type=float, default=0.01, help="전체 화재 최소 지지도")
@@ -120,7 +119,7 @@ def run(algorithms: tuple[str, ...], stem: str, doc: str) -> None:
     args = ap.parse_args()
 
     print("[1/4] 원자료 읽기와 장바구니 변환")
-    total, records = load(args.csv, args.place)
+    total, records = load(args.place)
     n = len(records)
     scope = f"장소 '{args.place}'" if args.place else "전체 화재"
     if args.target == "property":
@@ -195,7 +194,7 @@ def run(algorithms: tuple[str, ...], stem: str, doc: str) -> None:
         "",
         "## 1. 알고리즘",
         "",
-        "| 알고리즘 | C2 후보 쌍 | 빈발 쌍 | 시간(초) |",
+        f"| 알고리즘 | C2 후보 쌍 | 빈발 쌍 | 시간(초, 조건 {args.max_k}개짜리까지) |",
         "|---|---|---|---|",
         *(f"| {s['algorithm']} | {s['c2_candidates']:,} | {s['l2_frequent_pairs']:,} | {s['seconds']} |" for s in stats.values()),
     ]
