@@ -10,6 +10,17 @@ concurrency:
   group: claude-exe
   cancel-in-progress: true
 jobs:
+  oldest-python:
+    name: 가장 오래된 지원 버전 (Python 3.10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
+      - run: python -m unittest discover -s tests -t .
+        working-directory: claude
   build:
     runs-on: windows-latest
     timeout-minutes: 40

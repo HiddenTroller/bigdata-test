@@ -108,7 +108,7 @@ def test(exe: Path) -> None:
                 shown = [f["properties"] for f in json.loads(ask(base + "/api/demo"))["buildings"]["features"]]
                 assert len(shown) == 35 and sum(b["annual"] is not None for b in shown) == 33, "가상 건물의 1년 위험이 계산되지 않음"
                 known = {k: shown[0][k] for k in ("static_basket", "use_class", "sido", "floors", "total_area_m2", "built_year")}
-                filled = json.loads(ask(base + "/api/attributes", {**known, "static_basket": known["static_basket"][:2], "given": {"structure": "철골조"}}))
+                filled = json.loads(ask(base + "/api/attributes", {**known, "static_basket": [i for i in known["static_basket"] if not i.startswith("구조(기둥벽)")], "given": {"structure": "철골조"}}))
                 assert filled["filled"] == ["구조"] and filled["annual"]["fires"] > 0
                 n_fires = fire_data.load_json("pcy_rules.json")["metadata"]["n_fires"]
                 found = json.loads(ask(base + "/api/fires/similar", {"static_basket": ["장소대:운수자동차시설", "장소중:운수시설"], "env_items": []}))

@@ -380,32 +380,31 @@
   }
 
   // ───── 모르는 속성 채우기 ─────
+  // 여러 번에 나눠 넣어도 늘 대장의 값(before)에서 다시 계산한다. 그래야 먼저 넣은 값이 빠지지 않는다.
   function applyEdit(p, d) {
-    p.before = {static_basket: p.static_basket, annual: p.annual, official: p.official};
-    Object.assign(p, {static_basket: d.static_basket, annual: d.annual, official: d.official, edited: d.filled});
+    p.before ??= {static_basket: p.static_basket, annual: p.annual, official: p.official};
+    Object.assign(p, {static_basket: d.static_basket, annual: d.annual, official: d.official, edited: d.filled, given: d.given});
   }
   function fillBox(p, r) {
     const unknown = Scores.missing(p.static_basket);
     show("ic-fill", unknown.length > 0 || !!p.edited);
-    if (p.edited) {
-      $("ic-fill").innerHTML = `<p><b>${p.edited.join("·")}</b>은 직접 넣은 값입니다. 건축물대장의 값이 아닙니다. <button type="button" class="link-btn" id="btn-undo">되돌리기</button></p>`;
-      $("btn-undo").onclick = () => {Object.assign(p, p.before, {edited: null}); edits.delete(p.id); shown?.setStyle(f => buildingStyle(f)); status(); select(p);};
-      return;
-    }
-    if (!unknown.length) return;
+    const mine = p.edited ? `<p>직접 넣은 값: <b>${p.edited.join("·")}</b>. 건축물대장의 값이 아니고 창을 닫으면 사라집니다. <button type="button" class="link-btn" id="btn-undo">되돌리기</button></p>` : "";
     const field = name => {
       const [key, label] = FIELDS[name];
       return `<label>${label} ${choices[key] ? `<select data-fill="${key}"><option value="">모름</option>${choices[key].map(c => `<option>${esc(c)}</option>`).join("")}</select>` : `<input data-fill="${key}" type="number" min="1" step="1" placeholder="모름">`}</label>`;
     };
     const effect = !r ? "" : basis === "now" ? ` 이 값에 따라 점수가 ${points(r.low)}–${points(r.high)}점일 수 있습니다.` : " 나머지 조건이 같은 건물들의 평균으로 계산했습니다.";
-    $("ic-fill").innerHTML = `<p>대장에서 확인하지 못한 속성: <b>${unknown.join("·")}</b>.${effect}</p>
-      <details><summary>아는 값을 넣어 다시 계산</summary><div class="fill-form">${unknown.map(field).join("")}<button type="button" class="btn-primary" id="btn-fill">다시 계산</button></div><p class="muted-note" id="fill-note"></p></details>`;
+    $("ic-fill").innerHTML = mine + (unknown.length ? `<p>대장에서 확인하지 못한 속성: <b>${unknown.join("·")}</b>.${effect}</p>
+      <details><summary>아는 값을 넣어 다시 계산</summary><div class="fill-form">${unknown.map(field).join("")}<button type="button" class="btn-primary" id="btn-fill">다시 계산</button></div><p class="muted-note" id="fill-note"></p></details>` : "");
+    if (p.edited) $("btn-undo").onclick = () => {Object.assign(p, p.before, {before: null, edited: null, given: null}); edits.delete(p.id); shown?.setStyle(f => buildingStyle(f)); status(); select(p);};
+    if (!unknown.length) return;
     $("btn-fill").onclick = () => {
       const given = {};
       $("ic-fill").querySelectorAll("[data-fill]").forEach(e => {if (e.value) given[e.dataset.fill] = e.type === "number" ? Number(e.value) : e.value;});
       if (!Object.keys(given).length) return text("fill-note", "값을 하나 이상 넣으세요.");
-      const known = Object.fromEntries(["static_basket", "use_class", "sido", "floors", "total_area_m2", "built_year"].map(k => [k, p[k]]));
-      request("fill", "/api/attributes", {...known, given}, d => {
+      const ledger = Object.fromEntries(["static_basket", "use_class", "sido", "floors", "total_area_m2", "built_year"].map(k => [k, p.before?.[k] ?? p[k]])), all = {...p.given, ...given};
+      request("fill", "/api/attributes", {...ledger, given: all}, d => {
+        d.given = all;
         edits.set(p.id, d);
         applyEdit(p, d);
         shown?.setStyle(f => buildingStyle(f));

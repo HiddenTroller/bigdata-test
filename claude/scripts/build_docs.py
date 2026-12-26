@@ -58,6 +58,7 @@ def slowdown() -> str:
 
 # ═════════════ 보고서 ═════════════
 SHUFFLED = D["pair_checks"]["shuffled"]
+WIDE = next(g for g in D["lsh_benchmark"]["grid"] if (g["bands"], g["rows"]) == (20, 2))  # 1차 수정본의 LSH 구성
 # (문제, 있던 판, 고친 내용). 원본: 팀 저장소 main, 1차: ChatGPT 수정본, 2차: claude 폴더 첫 판, 3차: chat-gpt 폴더 재수정판
 ANALYSIS_ERRORS = (
     ("재산피해 점수에 인명피해 향상도를 섞음 (`max_lift`). 심야 + 공동주택은 재산피해가 평균보다 적은데 인명 2.08배로 가점을 받음", "원본", "피해마다 그 피해의 검정을 통과한 규칙만 사용"),
@@ -80,7 +81,7 @@ ANALYSIS_ERRORS = (
     ("역사·터미널·공항·항만 화재에 용도 항목이 없음. 이런 건물의 비슷한 화재를 26.67%만 찾음", "원본, 1차", "`운수시설` 항목을 더함"),
     ("메모리 추적기를 켠 채 시간을 잼. " + slowdown(), "1차", "시간과 메모리를 따로 재고, 순서를 번갈아 5번 잰 평균과 표준편차를 적음"),
     ("PCY의 비트맵이 버킷마다 1비트가 아니고, 버킷 수를 정한 까닭이 없음", "원본", "1비트로 고치고, 버킷 수는 메모리가 가장 작은 값을 씀"),
-    ("LSH 20밴드 × 2행은 같은 용도 화재의 83%를 후보로 뽑아 전수 비교보다 느림", "1차", f"질의 {D['lsh_benchmark']['n_queries']}개로 다시 골라 {D['lsh_benchmark']['chosen']['bands']}밴드 × {D['lsh_benchmark']['chosen']['rows']}행"),
+    (f"LSH 20밴드 × 2행은 같은 용도 화재의 {pct(WIDE['candidate_share'], 0)}를 후보로 뽑아 전수 비교보다 느림", "1차", f"질의 {D['lsh_benchmark']['n_queries']}개로 다시 골라 {D['lsh_benchmark']['chosen']['bands']}밴드 × {D['lsh_benchmark']['chosen']['rows']}행"),
     ("보고서의 M=477·130/130, 인명 트리, LSH 시간을 만드는 코드가 저장소에 없음", "원본", "모두 스크립트로 만들고, 130/130은 조건을 찾아 열두 숫자를 재현 (`scripts/reproduce_submission.py`)"),
 )
 MAP_ERRORS = (
@@ -366,7 +367,7 @@ def performance_doc() -> str:
             ["1차 수정본을 점검하던 120개", old["overall"]["n"], pct(old["overall"]["lsh_only"], 2), pct(old["overall"]["automatic"], 2), old["overall"]["identical"]],
         ]),
         table(["점검 질의의 용도", "고치기 전 LSH만", "고치기 전 보충", "지금 LSH만", "지금 자동"], [[k, pct(r["before_lsh_only"], 0), pct(r["before_automatic"], 0), pct(r["lsh_only"], 0), pct(r["automatic"], 0)] for k, r in old["by_use"].items()]),
-        f"LSH만 쓰면 몇몇 용도에서 고치기 전보다 조금 낮습니다. 같은 용도 안의 후보를 {pct(next(g['candidate_share'] for g in lsh['grid'] if (g['bands'], g['rows']) == (20, 2)), 0)}에서 {pct(lsh['chosen']['candidate_share'], 0)}로 줄인 대가입니다. 화면의 '모두 비교'를 켜면 언제나 정확한 결과를 봅니다.",
+        f"LSH만 쓰면 몇몇 용도에서 고치기 전보다 조금 낮습니다. 같은 용도 안의 후보를 {pct(WIDE['candidate_share'], 0)}에서 {pct(lsh['chosen']['candidate_share'], 0)}로 줄인 대가입니다. 화면의 '모두 비교'를 켜면 언제나 정확한 결과를 봅니다.",
         "## 8. 피해 예측",
         *(f"**{TARGET_NAMES[t]}** (시험 기간 {T[t]['n_test_hits']:,}건, {pct(T[t]['base_rate_test'], 2)})\n\n" + table(["방법", "ROC-AUC", "배운 자료의 AUC", "PR-AUC", "상위 10%", "Brier", "RMSE", "MAE", "보정 오차"], [[r["label"], f"{r['auc']:.4f}", f"{r['train_auc']:.4f}", f"{r['pr_auc']:.4f}", pct(r["top10_rate"]), f"{r['brier']:.5f}", f"{r['rmse']:.4f}", f"{r['mae']:.4f}", f"{100 * r['calibration_error']:.2f}%p"] for r in T[t]["methods"].values()]) for t in TARGETS),
         "확률이 아닌 점수(규칙 하나, 조건 하나, 예전 배점, 공식 기준)는 학습 기간의 피해 비율로 바꾼 뒤 Brier·RMSE·MAE를 쟀습니다. 척도가 다른 값을 100점으로 바꿔 견주지 않았습니다.",

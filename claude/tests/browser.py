@@ -133,8 +133,15 @@ def demo(browser, url, shot, errors):
     page.select_option("#ic-fill select[data-fill=usage]", "공장")
     page.fill("#ic-fill input[data-fill=total_area_m2]", "1500")
     page.click("#btn-fill")
-    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값")
+    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도·연면적")
     assert page.inner_text("#ic-score").isdigit()
+    first = page.inner_text("#ic-year .year-parts") if page.locator("#ic-year .year-parts").count() else ""
+    page.click("#ic-fill summary")  # 나머지를 이어서 넣어도 먼저 넣은 값이 남는다
+    page.fill("#ic-fill input[data-fill=floors]", "2")
+    page.click("#btn-fill")
+    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도·층수·연면적")
+    expect(page.locator("#ic-year .year-parts")).to_contain_text("1000-3000㎡")
+    assert not first, "층수를 모르는데 발생률을 요인으로 나눠 보여 줌"
     page.keyboard.press("Escape")
 
     page.check("#shades")

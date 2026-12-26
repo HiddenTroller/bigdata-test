@@ -99,7 +99,7 @@ class Server(unittest.TestCase):
             self.assertIn(name, weather)
             self.assertIn(f".{name}", page)
         building = view["buildings"]["features"][0]["properties"]
-        for name in set(re.findall(r"\bp\.([a-z_0-9]+)\b", page)) - {"level", "sgg", "short", "label", "box", "demo", "edited", "before"}:
+        for name in set(re.findall(r"\bp\.([a-z_0-9]+)\b", page)) - {"level", "sgg", "short", "label", "box", "demo", "edited", "before", "given"}:
             self.assertIn(name, building)
 
     def test_filled_in_attributes(self):

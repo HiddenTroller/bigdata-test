@@ -42,12 +42,14 @@ def main() -> None:
     alike = {kind: [r for name, r in places.items() if name.endswith(kind)] for kind in "구시군"}
     aging = ", ".join(f"{kind}끼리 {metrics.spearman([r['old_share'] for r in rows], [r['year']['fires'] for r in rows]):.2f}" for kind, rows in alike.items())
     methods = [r["auc"] for r in T["cas"]["methods"].values()]
+    both = ", ".join(f"{TARGET_NAMES[t]} {nation[t]['ranking']['both']['auc']:.3f}" for t in TARGETS)
+    alone = " · ".join(f"{i.split(':', 1)[1].split('(')[0]}만 {pct(v, 1)}" for i, v in zip(steel["items"], steel["alone_prop"]))
 
     issues: list[dict[str, Any]] = [
         {"kind": "공개 자료에 없는 값", "rows": [
             {"problem": "건물 한 동에 불이 날 확률",
              "why": "화재 기록에 번지가 없어 어느 건물의 화재인지 알 수 없음. 공식 건물 수도 용도·층수·면적 표가 따로 있음",
-             "now": f"확률이라고 부르지 않고, 조건이 같은 건물 1만 동의 연간 건수와 전국 순위로 표시. 시험 기간 전국 건물 AUC {', '.join(f'{TARGET_NAMES[t]} {nation[t]['ranking']['both']['auc']:.3f}' for t in TARGETS)}",
+             "now": f"확률이라고 부르지 않고, 조건이 같은 건물 1만 동의 연간 건수와 전국 순위로 표시. 시험 기간 전국 건물 AUC {both}",
              "fix": "건축HUB '대용량 제공'에서 건축물대장 표제부 전체를 받아 조건별 건물 수를 직접 셈. 소방청에 건물관리번호가 든 화재 자료를 요청하면 건물마다 이을 수 있음"},
             {"problem": "구조·지붕에 따라 불이 더 자주 나는지",
              "why": "국토교통 통계누리에 시도별 구조·지붕 표가 없음",
@@ -103,7 +105,7 @@ def main() -> None:
              "fix": "건물 화재에서는 날씨보다 시간대를 봄. 날씨를 중심에 두려면 임야 화재까지 넓혀야 함"},
             {"problem": "규칙은 원인이 아님",
              "why": "일어난 화재를 본 자료라서, 조건을 바꾸면 어떻게 되는지는 알 수 없음",
-             "now": f"같은 해·시도끼리 견준 검정을 통과한 규칙만 쓰고, 조건 하나일 때의 비율을 함께 표시 (철골조 + 심야 {pct(steel['rate_prop'], 1)}, {' · '.join(f'{i.split(":", 1)[1].split("(")[0]}만 {pct(v, 1)}' for i, v in zip(steel['items'], steel['alone_prop']))})",
+             "now": f"같은 해·시도끼리 견준 검정을 통과한 규칙만 쓰고, 조건 하나일 때의 비율을 함께 표시 (철골조 + 심야 {pct(steel['rate_prop'], 1)}, {alone})",
              "fix": "'이 조건 때문에'가 아니라 '이런 화재에서 더 잦았다'로 읽음"},
             {"problem": "AI가 근거 없는 문장을 쓸 수 있음",
              "why": "언어 모형의 성질이라 완전히 없앨 수 없음",

@@ -15,7 +15,7 @@
 
 **Windows**: `지도_켜기.bat`을 두 번 누르면 브라우저가 열립니다. 파이썬 3.10 이상이 필요하고, 따로 설치할 라이브러리는 없습니다.
 
-**파이썬이 없을 때**: GitHub의 [Actions](https://github.com/HiddenTroller/bigdata-test/actions/workflows/claude-exe.yml) 탭에서 가장 최근 실행을 열고 아래쪽 Artifacts의 `FireRiskMap`을 받아 압축을 풀고 `FireRiskMap.exe`를 누릅니다.
+**파이썬이 없을 때**: GitHub에 로그인한 뒤 [Actions](https://github.com/HiddenTroller/bigdata-test/actions/workflows/claude-exe.yml) 탭에서 가장 최근 실행을 열고 아래쪽 Artifacts의 `FireRiskMap`을 받아 압축을 풀고 `FireRiskMap.exe`를 누릅니다.
 
 **명령으로**: `python server_lsh.py`
 
