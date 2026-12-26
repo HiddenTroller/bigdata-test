@@ -20,7 +20,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from scripts import building_codes, fire_data, similar_fire_lsh as lsh  # noqa: E402
-from scripts.benchmark import TOP_K, make_queries, recall  # noqa: E402
+from scripts.benchmark import TOP_K, make_queries, recall, same_id  # noqa: E402
 
 CHECK_NAME = "lsh_check.json"
 PER_USE, SEED = 30, 77_001  # benchmark.py와 다른 시드
@@ -58,7 +58,7 @@ def judge(index: lsh.SimilarFireLSHIndex, queries: list[dict[str, Any]]) -> list
         raw, how_raw = index.search(*args, rescue=False, exact_limit=0)
         auto, how = index.search(*args)
         if best:
-            rows.append({**q, "raw": recall(raw, best), "auto": recall(auto, best), "same": [f for f, _ in auto] == [f for f, _ in best], "method": how["method"], "share": how_raw["compared_sets"] / len(index.by_use[q["use"]])})
+            rows.append({**q, "raw": recall(raw, best), "auto": recall(auto, best), "raw_id": same_id(raw, best), "auto_id": same_id(auto, best), "same": [f for f, _ in auto] == [f for f, _ in best], "method": how["method"], "share": how_raw["compared_sets"] / len(index.by_use[q["use"]])})
     return rows
 
 
@@ -67,6 +67,8 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "n": len(rows),
         "lsh_only": round(statistics.mean(r["raw"] for r in rows), 4),
         "automatic": round(statistics.mean(r["auto"] for r in rows), 4),
+        "lsh_only_same_id": round(statistics.mean(r["raw_id"] for r in rows), 4),
+        "automatic_same_id": round(statistics.mean(r["auto_id"] for r in rows), 4),
         "identical": sum(r["same"] for r in rows),
         "methods": {m: sum(r["method"] == m for r in rows) for m in sorted({r["method"] for r in rows})},
     }

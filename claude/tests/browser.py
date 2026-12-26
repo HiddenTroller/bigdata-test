@@ -236,6 +236,14 @@ def small_screen_and_missing_files(browser, url, shot, errors):
     page.mouse.click(195, 422)
     expect(page.locator("#ic-score")).to_have_text("—")
     expect(page.locator("#ic-summary")).to_contain_text("계산하지 않았습니다")
+    page.unroute("**/regions.json")
+    page.route("**/regions.json", lambda r: r.fulfill(json={}))  # 비어 있는 통계 파일
+    page.reload()
+    page.click("[data-level=sido]")
+    expect(page.locator("#status-text")).to_contain_text("구역 통계를 읽지 못해")
+    expect(page.locator("#btn-csv")).to_be_disabled()
+    page.click("[data-level=building]")
+    expect(page.locator("#status-text")).to_contain_text("가상 건물")
     page.close()
 
 
@@ -257,13 +265,34 @@ def live(browser, url, shot, errors):
     ready(page)
     expect(page.locator("#ic-list")).to_contain_text("대장 연결")
     shot(page, "12_키가 있을 때")
+
+    def drag(dx, dy):
+        page.mouse.move(500, 600)
+        page.mouse.down()
+        page.mouse.move(500 + dx, 600 + dy, steps=5)
+        page.mouse.up()
+        page.wait_for_timeout(700)
+
+    drag(-40, -30)  # 조금 옮겨 그 건물이 화면에 남아 있으면 카드도 그대로다
+    expect(page.locator("#info-card")).to_be_visible()
+    expect(page.locator("#ic-cases .lsh-case-card").first).to_be_visible()
+    expect(page.locator("#btn-csv")).to_be_enabled()
     page.route("**/api/vworld/buildings?*", lambda r: r.fulfill(status=502, json={"error": "브이월드 오류: 시험"}))
-    page.keyboard.press("Escape")
-    page.mouse.move(640, 600)
-    page.mouse.down()
-    page.mouse.move(400, 300, steps=5)
-    page.mouse.up()
+    drag(-160, -200)  # 조회에 실패하면 앞 화면의 카드도 표도 남지 않는다
     expect(page.locator("#status-text")).to_have_text("브이월드 오류: 시험")
+    expect(page.locator("#info-card")).to_be_hidden()
+    expect(page.locator("#btn-csv")).to_be_disabled()
+    page.unroute("**/api/vworld/buildings?*")
+    page.route("**/api/vworld/buildings?*", lambda r: r.fulfill(json={"too_many": True, "message": "건물이 너무 많습니다."}))
+    drag(60, 40)
+    expect(page.locator("#status-text")).to_have_text("건물이 너무 많습니다.")
+    expect(page.locator("#btn-csv")).to_be_disabled()
+    page.unroute("**/api/vworld/buildings?*")
+    page.fill("#search-input", "시험역")
+    page.press("#search-input", "Enter")
+    page.locator(".sr-item", has_text="시험역").click()
+    expect(page.locator("#status-text")).to_contain_text("4동")
+    expect(page.locator("#btn-csv")).to_be_enabled()
     page.close()
 
 

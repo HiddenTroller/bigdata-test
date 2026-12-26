@@ -9,6 +9,7 @@ const topo = JSON.parse(require("node:fs").readFileSync(__dirname + "/../static/
 assert(S.valid(model, rules));
 assert(!S.valid(model, {pairs: []}));
 assert(!S.valid({...model, metadata: {...model.metadata, n_fires: 1}}, rules));  // 다른 자료로 만든 파일을 섞으면 쓰지 않는다
+assert(!S.valid(model, {...rules, metadata: {...rules.metadata, limits: {...rules.metadata.limits, prop: 1}}}));  // 피해 기준이 달라도 마찬가지다
 const ready = S.prepare(model), night = {time: "시간대:심야(00-06)", season: "계절:겨울", humidity: 20, wind: 9}, day = {time: "시간대:주간(06-18)", season: "계절:봄", humidity: 50, wind: 2};
 
 // 경계

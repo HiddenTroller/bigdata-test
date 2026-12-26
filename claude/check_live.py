@@ -5,6 +5,7 @@
 실행: python check_live.py              (요청 약 200번. 하루 한도에 비하면 적다)
       python check_live.py --solar 3    (Solar 체크리스트를 세 번 만들어 답이 검사를 통과하는지, 매번 같은지 본다)
 결과: 화면과 out/live_check.txt   → 이 파일을 보여 주면 어디가 문제인지 알 수 있다
+키가 없거나 건물이 너무 많아 보지 못한 것은 [점검 못 함]으로 적는다. 정상이라는 뜻이 아니다.
 """
 
 from __future__ import annotations
@@ -41,6 +42,10 @@ def say(text: str) -> None:
     lines.append(text)
 
 
+def skip(text: str) -> None:
+    say(f"[점검 못 함] {text}")
+
+
 def step(title: str, work: Callable[[], Any]) -> Any:
     started = time.perf_counter()
     try:
@@ -68,13 +73,17 @@ def check_place(region: str, name: str, expected: str) -> list[dict[str, Any]]:
     view = (lon - 0.003, lat - 0.0025, lon + 0.003, lat + 0.0025)
     data = step("건물 조회", lambda: vworld_service.get_viewport_dataset(*view))
     if not data or data.get("too_many"):
-        say("       건물이 너무 많아 조회하지 못했습니다." if data else "       건너뜁니다.")
+        if data:
+            skip(f"{name}: 건물이 너무 많아 조회하지 못했습니다.")
         return []
     started = time.perf_counter()
     vworld_service.get_viewport_dataset(*view)
     say(f"       같은 화면을 다시 조회 {time.perf_counter() - started:.2f}초 (저장해 둔 결과를 써야 정상)")
     rows = [f["properties"] for f in data["buildings"]["features"]]
     n = len(rows)
+    if not n:
+        skip(f"{name}: 이 위치에서 건물이 하나도 조회되지 않았습니다.")
+        return []
     say(f"       건물 {n}동: " + ", ".join(f"{k} {share(sum(b[v] is not None for b in rows), n)}" for k, v in (("용도", "usage"), ("구조", "structure"), ("지붕", "roof"), ("층수", "floors"), ("연면적", "total_area_m2"), ("사용승인", "built_year"))) + " 확인")
     say(f"       도로명 주소 {share(sum(not b['address'].startswith('위도') for b in rows), n)}, 확인된 속성이 하나도 없는 건물 {sum(not b['static_basket'] for b in rows)}동")
     say(f"       1년 위험까지 계산한 건물 {share(sum(b['annual'] is not None for b in rows), n)}, 주소에서 읽은 시도 {dict(Counter(b['sido'] or '모름' for b in rows))}")
@@ -140,13 +149,21 @@ def main() -> None:
         say(f"       {weather}")
     rows = [b for place in PLACES for b in check_place(*place)] if config.api_key("vworld") else []
     if not config.api_key("vworld"):
-        say("[실패] VWORLD_API_KEY가 없어 건물 조회를 점검하지 못했습니다.")
-    if args.solar:
+        skip("VWORLD_API_KEY가 없어 지도와 건물 조회를 보지 못했습니다.")
+    if not config.api_key("building_hub"):
+        skip("BLDG_HUB_API_KEY가 없어 건축물대장 연결을 보지 못했습니다.")
+    elif rows and not any(b["ledger"] and not b["ledger"].endswith("쓰지 않음") for b in rows):
+        say("[실패] 건축HUB 키가 있는데 대장을 하나도 잇지 못했습니다.")
+    if not args.solar:
+        skip("Solar는 --solar를 붙였을 때만 봅니다.")
+    elif not config.api_key("solar"):
+        skip("UPSTAGE_API_KEY가 없어 Solar 체크리스트를 보지 못했습니다.")
+    else:
         known = [b for b in rows if len(b["static_basket"]) >= 5]
         building = known[0] if known else {"usage": "공장", "structure": "일반철골구조", "roof": "샌드위치패널", "floors": 1, "total_area_m2": 800, "built_year": 2001, "static_basket": ["장소대:산업시설", "장소중:공장시설", "구조(기둥벽):철골조", "구조(지붕):샌드위치패널", "건물규모:저층(1~2)", "연면적:500-1000㎡"]}
         check_solar(args.solar, building)
-    failed = sum(line.startswith("[실패]") for line in lines)
-    say(f"결과: {'모두 정상입니다.' if not failed else f'{failed}곳에서 문제가 있습니다. [실패] 줄을 보세요.'}")
+    failed, skipped = (sum(line.startswith(mark) for line in lines) for mark in ("[실패]", "[점검 못 함]"))
+    say("결과: " + (f"{failed}곳에서 문제가 있습니다. [실패] 줄을 보세요." if failed else "점검한 것은 모두 정상입니다.") + (f" 점검하지 못한 것이 {skipped}가지 있습니다. [점검 못 함] 줄을 보세요." if skipped else ""))
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"저장: {OUT}")

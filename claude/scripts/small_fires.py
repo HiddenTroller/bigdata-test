@@ -1,5 +1,6 @@
-"""소규모 화재와 피해가 큰 화재는 무엇이 다른가. 불이 난 뒤에 아는 값(발화요인·기기·도착 시간)까지 쓰는 설명 분석이며 점수에는 쓰지 않는다.
+"""어떤 불이 잦고, 소규모 화재와 피해가 큰 화재는 무엇이 다른가. 불이 난 뒤에 아는 값(발화요인·기기·도착 시간)까지 쓰는 설명 분석이며 점수에는 쓰지 않는다.
 
+- 잦은 장면: 용도 + 발화요인 + 최초착화물의 세 항목이 1% 이상 함께 나온 조합. A-Priori와 PCY를 세 항목까지 돌리고, 바로 센 값과도 맞춘다.
 - 소규모:    사상자 없음 + 재산피해 100만 원 미만. 건축물 화재 재산피해의 중앙값이 87만 원이라 대략 아래쪽 절반이다.
 - 조기 진압: 소규모 가운데 신고 접수부터 완진까지 10분 이하.
 - 큰 피해:   재산피해 상위 5% (규칙·점수와 같은 기준).
@@ -89,6 +90,36 @@ def patterns(one: list[dict[str, Any]], other: list[dict[str, Any]]) -> list[dic
     return sorted(rows, key=lambda r: (-r["ratio"], -r["share"]))[:TOP]
 
 
+SCENE = ("장소중", "발화요인", "최초착화물")
+
+
+def scenes(fires: list[dict[str, Any]], limit: float) -> dict[str, Any]:
+    """자주 나온 '용도 + 발화요인 + 최초착화물'. 셋 가운데 하나라도 미상·기타면 뺀다."""
+    known_fires = []
+    for f in fires:
+        parts = {i.split(":", 1)[0]: i for i in (*f["basket"], *f["after"]) if i.split(":", 1)[0] in SCENE and not i.split(":", 1)[1].startswith(("미상", "기타", "기록 없음"))}
+        if len(parts) == len(SCENE):
+            known_fires.append((tuple(parts[k] for k in SCENE), f))
+    n = len(known_fires)
+    minimum = math.ceil(n * PATTERN_SUPPORT)
+    vocab, baskets = mining.encode_baskets(t for t, _ in known_fires)
+    one, how_one = mining.apriori(baskets, minimum, 3)
+    two, how_two = mining.pcy(baskets, minimum, 3)
+    direct = Counter(t for t, _ in known_fires)
+    found = {tuple(sorted(vocab[i] for i in ids)): c for ids, c in one.items() if len(ids) == 3}
+    if one != two or found != {tuple(sorted(t)): c for t, c in direct.items() if c >= minimum}:
+        raise ValueError("세 항목 조합: A-Priori, PCY, 바로 센 값이 서로 다릅니다.")
+    pairs, prop, hurt = Counter(t[:2] for t, _ in known_fires), Counter(), Counter()
+    for t, f in known_fires:
+        prop[t] += f["prop"] >= limit
+        hurt[t] += f["hurt"] > 0
+    rows = [
+        {"items": list(t), "n": c, "share": round(c / n, 4), "confidence": round(c / pairs[t[:2]], 4), "prop": round(prop[t] / c, 4), "cas": round(hurt[t] / c, 4)}
+        for t, c in direct.most_common() if c >= minimum
+    ]
+    return {"n": n, "left_out": len(fires) - n, "min_count": minimum, "prop": round(prop.total() / n, 4), "cas": round(hurt.total() / n, 4), "pair_candidates": [how_one["c2_candidates"], how_two["c2_candidates"]], "rows": rows}
+
+
 def main() -> None:
     fires = read()
     limit = fire_data.load_json(RULES_NAME)["metadata"]["limits"]["prop"]
@@ -126,6 +157,11 @@ def main() -> None:
         print(title)
         for r in out["patterns"][key]:
             print(f"   {' + '.join(r['items'])}: {r['share']:.1%} 대 {r['other_share']:.1%} ({r['ratio']}배)")
+
+    out["scenes"] = s = scenes(fires, limit)
+    print(f"잦은 장면 {len(s['rows'])}가지 (셋을 모두 아는 화재 {s['n']:,}건, 평균 재산피해 {s['prop']:.1%}, 인명피해 {s['cas']:.1%}), PCY 후보 쌍 {s['pair_candidates']}")
+    for r in s["rows"][:TOP]:
+        print(f"   {' + '.join(i.split(':', 1)[1] for i in r['items'])}: {r['n']:,}건 ({r['share']:.1%}), 재산피해 {r['prop']:.1%}, 인명피해 {r['cas']:.1%}")
 
     # 도착이 늦을수록 큰 피해가 많았나. 건물·시간·날씨가 달라서 생기는 차이는 점수 모형의 예측값으로 덜어낸다.
     model = scoring.load_models()[0]["prop"]

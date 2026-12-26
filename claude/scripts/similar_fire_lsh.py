@@ -35,7 +35,7 @@ from scripts.scoring import GROUPS, MIN_MATCH  # noqa: E402
 
 PRIME = (1 << 31) - 1
 NUM_BANDS, ROWS = 15, 4
-EXACT_LIMIT = 1_000  # LSH와 전수 비교의 시간이 같아지는 집합 수는 재 보면 800~1,500개쯤이다 (benchmark.py)
+EXACT_LIMIT = 1_000  # LSH와 전수 비교의 시간이 같아지는 집합 수는 재 보면 700~1,500개쯤이다 (benchmark.py)
 HASH_SEED = 20261208
 MAX_TOP_K = 10
 SCOPES = ("major", "all", "small", "quick")

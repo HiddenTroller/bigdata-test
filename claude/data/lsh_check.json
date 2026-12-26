@@ -7,6 +7,8 @@
    "n": 688,
    "lsh_only": 0.9419,
    "automatic": 0.999,
+   "lsh_only_same_id": 0.9176,
+   "automatic_same_id": 0.9913,
    "identical": 673,
    "methods": {
     "LSH": 329,
@@ -21,6 +23,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9889,
+    "automatic_same_id": 0.9889,
     "identical": 29,
     "methods": {
      "LSH": 30
@@ -32,6 +36,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 1.0,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "LSH": 30
@@ -43,6 +49,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 1.0,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "LSH": 30
@@ -54,6 +62,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9778,
+    "automatic_same_id": 0.9778,
     "identical": 28,
     "methods": {
      "LSH": 30
@@ -65,6 +75,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9889,
+    "automatic_same_id": 0.9889,
     "identical": 29,
     "methods": {
      "LSH": 30
@@ -76,6 +88,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9778,
+    "automatic_same_id": 0.9778,
     "identical": 28,
     "methods": {
      "LSH": 30
@@ -87,6 +101,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9556,
+    "automatic_same_id": 0.9556,
     "identical": 28,
     "methods": {
      "LSH": 30
@@ -98,6 +114,8 @@
     "n": 30,
     "lsh_only": 0.9778,
     "automatic": 0.9778,
+    "lsh_only_same_id": 0.9667,
+    "automatic_same_id": 0.9667,
     "identical": 28,
     "methods": {
      "LSH": 30
@@ -109,6 +127,8 @@
     "n": 30,
     "lsh_only": 0.9667,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9556,
+    "automatic_same_id": 0.9889,
     "identical": 29,
     "methods": {
      "LSH": 29,
@@ -121,6 +141,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9778,
+    "automatic_same_id": 0.9778,
     "identical": 28,
     "methods": {
      "LSH": 30
@@ -132,6 +154,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9778,
+    "automatic_same_id": 0.9778,
     "identical": 28,
     "methods": {
      "LSH": 30
@@ -143,6 +167,8 @@
     "n": 30,
     "lsh_only": 0.9556,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -154,6 +180,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9667,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -165,6 +193,8 @@
     "n": 30,
     "lsh_only": 0.9667,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9111,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -176,6 +206,8 @@
     "n": 30,
     "lsh_only": 0.9556,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9333,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -187,6 +219,8 @@
     "n": 30,
     "lsh_only": 0.9556,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9444,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -198,6 +232,8 @@
     "n": 30,
     "lsh_only": 0.9222,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.8889,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -209,6 +245,8 @@
     "n": 30,
     "lsh_only": 0.9889,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9778,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -220,6 +258,8 @@
     "n": 30,
     "lsh_only": 0.8,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.7778,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -231,6 +271,8 @@
     "n": 30,
     "lsh_only": 0.9556,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.9,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -242,6 +284,8 @@
     "n": 30,
     "lsh_only": 0.8333,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.7889,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -253,6 +297,8 @@
     "n": 30,
     "lsh_only": 0.7667,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.7444,
+    "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
      "전수 (기록이 적은 용도)": 30
@@ -264,6 +310,8 @@
     "n": 28,
     "lsh_only": 0.5952,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.5833,
+    "automatic_same_id": 1.0,
     "identical": 28,
     "methods": {
      "전수 (기록이 적은 용도)": 28
@@ -276,6 +324,8 @@
    "n": 120,
    "lsh_only": 0.9139,
    "automatic": 0.9917,
+   "lsh_only_same_id": 0.8722,
+   "automatic_same_id": 0.9778,
    "identical": 114,
    "methods": {
     "LSH": 80,
@@ -289,6 +339,8 @@
     "n": 20,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 1.0,
+    "automatic_same_id": 1.0,
     "identical": 20,
     "methods": {
      "LSH": 20
@@ -300,6 +352,8 @@
     "n": 20,
     "lsh_only": 0.9833,
     "automatic": 0.9833,
+    "lsh_only_same_id": 0.9333,
+    "automatic_same_id": 0.9333,
     "identical": 17,
     "methods": {
      "LSH": 20
@@ -311,6 +365,8 @@
     "n": 20,
     "lsh_only": 0.5333,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.4833,
+    "automatic_same_id": 1.0,
     "identical": 20,
     "methods": {
      "전수 (기록이 적은 용도)": 20
@@ -322,6 +378,8 @@
     "n": 20,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 0.8833,
+    "automatic_same_id": 1.0,
     "identical": 20,
     "methods": {
      "전수 (기록이 적은 용도)": 20
@@ -333,6 +391,8 @@
     "n": 20,
     "lsh_only": 0.9667,
     "automatic": 0.9667,
+    "lsh_only_same_id": 0.9333,
+    "automatic_same_id": 0.9333,
     "identical": 17,
     "methods": {
      "LSH": 20
@@ -344,6 +404,8 @@
     "n": 20,
     "lsh_only": 1.0,
     "automatic": 1.0,
+    "lsh_only_same_id": 1.0,
+    "automatic_same_id": 1.0,
     "identical": 20,
     "methods": {
      "LSH": 20

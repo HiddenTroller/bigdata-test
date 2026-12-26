@@ -1,11 +1,15 @@
 import http.client
 import json
 import re
+import sys
+import tempfile
 import threading
 import unittest
 import urllib.parse
+from pathlib import Path
 from unittest import mock
 
+import check_live
 import server
 from scripts import config, dataset
 from tests import fake_upstream as fake
@@ -117,6 +121,15 @@ class Server(unittest.TestCase):
             self.assertEqual(self.ask("POST", "/api/attributes", {**known, "given": bad})[0].status, 400, bad)
         for change in ({"use_class": 7}, {"use_class": True}, {"sido": 3}, {"static_basket": "x"}, {"floors": -1}):
             self.assertEqual(self.ask("POST", "/api/attributes", {**known, "given": {"roof": choices["roof"][0]}, **change})[0].status, 400, change)
+
+    def test_missing_keys_are_not_called_fine(self):
+        """키가 없어 보지 못한 서비스를 정상이라고 적지 않는다"""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(check_live, "OUT", Path(tmp) / "live_check.txt"), mock.patch.object(config, "api_key", lambda name: ""), \
+                mock.patch.object(check_live.vworld_service, "fetch_live_weather", return_value={"temperature_c": 1.0}), mock.patch.object(check_live, "lines", []), mock.patch.object(sys, "argv", ["check_live.py", "--solar", "3"]), mock.patch("builtins.print"):
+            check_live.main()
+            saved = check_live.OUT.read_text(encoding="utf-8")
+        self.assertEqual(saved.count("[점검 못 함]"), 4)  # 브이월드, 건축HUB, Solar와 마지막 안내
+        self.assertIn("점검하지 못한 것이 3가지", saved)
 
     def test_page_ids_exist(self):
         """화면 코드가 찾는 요소가 HTML에 모두 있다"""

@@ -2,7 +2,8 @@
 
 - 질의는 사람이 고르지 않는다. 실제 화재 하나의 건물 조건과 다른 화재 하나의 시간·날씨를 무작위로 짝짓고,
   1/3은 지붕을, 1/3은 지붕과 연면적을 모르는 것으로 놓는다. 용도마다 같은 수를 뽑아 흔한 용도에 치우치지 않게 한다.
-- 재현율@3 = 돌려준 3건 가운데 전수 비교 3위의 유사도 이상인 것의 비율.
+- 재현율@3 = 돌려준 3건 가운데 전수 비교 3위의 유사도 이상인 것의 비율. 유사도가 똑같은 화재가 많아서 그 가운데 어느 것이든 맞은 것으로 센다.
+  화재번호까지 같은 것만 센 비율(same_id)도 함께 적는다.
 - 고르는 기준: 비교할 후보를 같은 용도 화재의 1/4 이하로 줄이는 조합 가운데 재현율이 가장 높은 것.
   시간은 컴퓨터 상태에 따라 흔들려서 기준으로 쓰지 않고 함께 적기만 한다.
 - 여기서 고른 설정의 최종 성적은 다른 질의로 scripts/check_lsh.py가 잰다.
@@ -55,6 +56,11 @@ def recall(found: list[tuple[int, float]], best: list[tuple[int, float]]) -> flo
     return sum(s >= best[-1][1] - 1e-12 for _, s in found) / len(best) if best else None
 
 
+def same_id(found: list[tuple[int, float]], best: list[tuple[int, float]]) -> float | None:
+    """전수 비교가 고른 바로 그 화재를 찾은 비율."""
+    return len({i for i, _ in found} & {i for i, _ in best}) / len(best) if best else None
+
+
 def timed(work: Any) -> tuple[Any, float]:
     """(결과, 가장 빠른 시간 ms). 다른 프로그램의 방해를 줄이려고 되풀이해서 가장 빠른 값을 쓴다."""
     best, result = float("inf"), None
@@ -84,7 +90,7 @@ def main() -> None:
     rows = []
     for bands, width in GRID:
         index.set_bands(bands, width)
-        recalls, shares, times = [], [], []
+        recalls, ids, shares, times = [], [], [], []
         for q, want in zip(queries, best):
             (found, how), ms = timed(lambda: index.search(q["tokens"], q["use"], q["target"], q["scope"], TOP_K, rescue=False, exact_limit=0))
             times.append(ms)
@@ -92,6 +98,7 @@ def main() -> None:
             r = recall(found, want)
             if r is not None:
                 recalls.append(r)
+                ids.append(same_id(found, want))
         rows.append(
             {
                 "bands": bands,
@@ -99,6 +106,7 @@ def main() -> None:
                 "hashes": bands * width,
                 "threshold": round((1 / bands) ** (1 / width), 3),
                 "recall": round(statistics.mean(recalls), 4),
+                "same_id": round(statistics.mean(ids), 4),
                 "candidate_share": round(statistics.mean(shares), 4),
                 "median_ms": round(statistics.median(times), 3),
                 "mean_ms": round(statistics.mean(times), 3),

@@ -60,7 +60,7 @@
       Object.values(sub.steps).map(s => [s.label, s.pairs, s.passed, `${s.passed_kept}/${s.passed}`, s.passed_significant_again, `${s.rejected_kept}/${s.rejected}`]), {now: [0]});
 
     // 4
-    html("split", `2020–2023년 화재 ${fmt(v.n_train)}건으로 피해 기준, 규칙, 가중치를 모두 정하고 2024–2025년 화재 ${fmt(v.n_test)}건에 매겼다. 규제 세기 같은 설정은 2020–2023년 안에서 한 해씩 빼 가며 골랐고 시험 기간은 보지 않았다.`);
+    html("split", `2020–2023년 화재 ${fmt(v.n_train)}건으로 피해 기준(재산피해 ${won(T.prop.limit)}, 소실면적 ${fmt(T.burn.limit)}㎡), 규칙, 가중치를 모두 정하고 2024–2025년 화재 ${fmt(v.n_test)}건에 매겼다. 규제 세기 같은 설정은 2020–2023년 안에서 한 해씩 빼 가며 골랐고 시험 기간은 보지 않았다.`);
     const top = Math.max(...TARGETS.flatMap(t => T[t].grades.map(x => x.rate)));  // 세 피해를 같은 눈금으로 그린다
     html("grades", TARGETS.map(t => {
       const g = T[t].grades, base = T[t].base_rate_test;
@@ -135,11 +135,15 @@
     // 7
     const ch = lsh.chosen, st = check.previous_queries.by_use["역사·터미널"], nw = check.new_queries.overall, pv = check.previous_queries.overall;
     html("lsh", `화재 ${fmt(lsh.n_fires)}건은 조건이 같은 것끼리 묶으면 ${fmt(lsh.distinct_sets)}개의 집합이 된다. 집합을 MinHash 서명으로 줄이고 밴드로 나눠 한 밴드라도 같으면 후보로 삼는다. 건물에서 확인하지 못한 조건은 유사도를 잴 때 뺀다. 질의 ${fmt(lsh.n_queries)}개로 밴드 구성을 견줘, 후보가 25% 이하이면서 재현율이 가장 높은 ${ch.bands}밴드 × ${ch.rows}행을 골랐다.`);
-    table("lsh-grid", ["밴드 × 행", "해시 수", "재현율", "같은 용도 안 후보 비율", "질의 시간 중앙값"],
-      [...lsh.grid.map(g => [`${g.bands} × ${g.rows}`, g.hashes, pct(g.recall), pct(g.candidate_share), g.median_ms.toFixed(2) + "ms"]), ["전수 비교", "", "100%", "100%", lsh.exact.median_ms.toFixed(2) + "ms"]], {now: [lsh.grid.findIndex(g => g.bands === ch.bands && g.rows === ch.rows)]});
-    html("lsh-check", `고치기 전의 20밴드 × 2행은 같은 용도 화재의 대부분을 후보로 뽑아 전수 비교보다 느렸다. 역사·터미널은 ‘운수시설’ 항목이 없어 LSH만으로 ${pct(st.before_lsh_only)}, 보충을 해도 ${pct(st.before_automatic, 0)}만 찾았다. 항목을 더하고, 기록이 적은 용도는 처음부터 모두 비교하게 해 ${pct(st.automatic, 0)}가 됐다. 밴드를 고를 때 쓰지 않은 새 질의 ${fmt(nw.n)}개에서는 LSH만으로 ${pct(nw.lsh_only)}, 자동 방식으로 ${pct(nw.automatic)}를 찾았다. 1차 수정본을 점검하던 질의 ${pv.n}개에서는 ${pct(pv.automatic)}다.`);
+    table("lsh-grid", ["밴드 × 행", "해시 수", "재현율", "번호까지 일치", "같은 용도 안 후보 비율", "질의 시간 중앙값"],
+      [...lsh.grid.map(g => [`${g.bands} × ${g.rows}`, g.hashes, pct(g.recall), pct(g.same_id), pct(g.candidate_share), g.median_ms.toFixed(2) + "ms"]), ["전수 비교", "", "100%", "100%", "100%", lsh.exact.median_ms.toFixed(2) + "ms"]], {now: [lsh.grid.findIndex(g => g.bands === ch.bands && g.rows === ch.rows)]});
+    html("lsh-check", `재현율은 찾은 상위 3건 가운데 전수 비교의 3위보다 유사도가 낮지 않은 것의 비율이다. 유사도가 똑같은 화재가 많아 그 가운데 어느 것이든 맞은 것으로 셌고, 전수 비교가 고른 바로 그 화재인지로 센 값은 ‘번호까지 일치’에 적었다. 고치기 전의 20밴드 × 2행은 같은 용도 화재의 대부분을 후보로 뽑아 전수 비교보다 느렸다. 역사·터미널은 ‘운수시설’ 항목이 없어 LSH만으로 ${pct(st.before_lsh_only)}, 보충을 해도 ${pct(st.before_automatic, 0)}만 찾았다. 항목을 더하고, 기록이 적은 용도는 처음부터 모두 비교하게 해 ${pct(st.automatic, 0)}가 됐다. 밴드를 고를 때 쓰지 않은 새 질의 ${fmt(nw.n)}개에서는 LSH만으로 ${pct(nw.lsh_only)}, 자동 방식으로 ${pct(nw.automatic)}를 찾았다 (번호까지 일치 ${pct(nw.automatic_same_id)}). 1차 수정본을 점검하던 질의 ${pv.n}개에서는 ${pct(pv.automatic)}다.`);
 
     // 8
+    const S = small.scenes, name = r => esc(r.items.map(i => i.slice(i.indexOf(":") + 1)).join(" + ")), most = k => S.rows.reduce((a, b) => b[k] > a[k] ? b : a), food = S.rows.find(r => r.items[0].endsWith("공동주택") && r.items[2].endsWith("식품"));
+    html("scenes-intro", `여기서는 불이 난 뒤에 아는 발화요인과 처음 불붙은 물건까지 넣어, 어떤 장면의 불이 잦은지 본다. A-Priori와 PCY를 세 항목까지 돌렸고 두 결과와 바로 센 값이 모두 같았다 (후보 쌍 ${S.pair_candidates[0]}개 → ${S.pair_candidates[1]}개). 용도·발화요인·물건을 모두 아는 화재 ${fmt(S.n)}건에서 1% 이상 나온 조합은 ${S.rows.length}가지다.`);
+    table("scenes", ["용도 + 발화요인 + 처음 불붙은 물건", "화재", "지지도", "신뢰도", "재산피해가<br>큰 비율", "사상자가<br>난 비율"], S.rows.slice(0, 10).map(r => [name(r), fmt(r.n), pct(r.share), pct(r.confidence, 0), pct(r.prop), pct(r.cas)]));
+    html("scenes-note", `신뢰도는 그 용도에서 그 요인으로 난 화재 가운데 그 물건에 불이 붙은 비율이다. 셋을 모두 아는 화재의 평균은 재산피해 ${pct(S.prop)}, 사상자 ${pct(S.cas)}다. 잦은 불과 크게 번지는 불은 다르다. ${food ? `공동주택에서 부주의로 음식물에 붙은 불은 ${fmt(food.n)}건이나 되지만 재산피해가 큰 비율은 ${pct(food.prop)}뿐이고, ` : ""}재산피해가 가장 잦은 장면은 ${name(most("prop"))} (${pct(most("prop").prop)}), 사상자가 가장 잦은 장면은 ${name(most("cas"))} (${pct(most("cas").cas)})다. 불이 나기 전에는 알 수 없는 값이라 점수에는 쓰지 않는다.`);
     const g = small.groups, cause = small.causes["발화요인"], first = small.arrival[0], last = small.arrival.at(-1);
     html("small", `사상자가 없고 재산피해가 100만 원 미만인 화재가 ${fmt(g.small.n)}건으로 ${pct(g.small.share, 0)}다. 접수부터 완진까지의 중앙값은 ${g.small.median_total_minutes.toFixed(0)}분이고, 재산피해가 상위 5%인 화재는 ${g.large.median_total_minutes.toFixed(0)}분이다. 주방 화재는 소규모의 ${pct(g.small.kitchen)}, 큰 피해의 ${pct(g.large.kitchen)}다. 전기 화재는 두 쪽이 비슷하다 (${pct(g.small.electric)}, ${pct(g.large.electric)}).`);
     const pair = r => esc(r.items.map(i => (i.startsWith("최초착화물") ? "착화물 " : "") + i.slice(i.indexOf(":") + 1)).join(" + ")), P = small.patterns, left = t => `<span class="left">${t}</span>`;

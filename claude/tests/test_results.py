@@ -77,6 +77,7 @@ class Results(unittest.TestCase):
             self.assertEqual({tuple(p[:2]) for p in spec["pairs"]}, {tuple(sorted(r["items"])) for r in self.pairs if r[f"pass_{t}"]})
             self.assertEqual(set(spec["items"]), set(self.meta["frequent_items"]))
             self.assertEqual(spec["checked_grades"], self.report["targets"][t]["grades"])
+            self.assertEqual((spec["limit"], spec["checked_limit"]), (self.meta["limits"][t], self.report["limits"][t]))  # 범례가 검증 때의 기준을 밝힌다
             m = scoring.Model(spec)
             mean = math.fsum(m.probability(f["basket"]) for f in self.fires) / len(self.fires)
             self.assertAlmostEqual(mean, spec["base_rate"], places=4)  # 배운 자료에서는 평균이 맞아야 한다
@@ -138,6 +139,9 @@ class Results(unittest.TestCase):
         self.assertTrue(all(load_json("submission_check.json")["reproduced"].values()))
         for question, t in (("prop_now", "prop"), ("cas", "cas"), ("burn", "burn")):
             self.assertEqual(load_json("comparison.json")["questions"][question]["rows"]["now"]["auc"], self.report["targets"][t]["methods"]["map"]["auc"])
+        scenes = load_json("small_fires.json")["scenes"]  # 세 항목 조합. 두 알고리즘과 바로 센 값이 다르면 만들 때 멈춘다
+        self.assertEqual(scenes["n"] + scenes["left_out"], len(self.fires))
+        self.assertTrue(all(r["n"] >= scenes["min_count"] and abs(r["share"] - r["n"] / scenes["n"]) < 1e-4 for r in scenes["rows"]))
         issues = load_json("open_issues.json")
         self.assertEqual(issues["n"], sum(len(g["rows"]) for g in issues["issues"]))
         self.assertTrue(all(all(r.values()) for g in issues["issues"] for r in g["rows"]))  # 원인·처리·해결 가운데 빈칸이 없다

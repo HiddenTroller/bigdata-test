@@ -51,6 +51,7 @@ def main() -> None:
             "definition": TARGET_DEFS[t],
             "limit": meta["limits"][t],
             "base_rate": round(sum(y) / len(y), 6),
+            "checked_limit": checked["limit"],  # 등급별 실제 비율을 잴 때 쓴 기준 (2020-2023년의 상위 5%)
             "checked_grades": checked["grades"],
             **model.spec,
         }
