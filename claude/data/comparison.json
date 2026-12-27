@@ -31,16 +31,176 @@
    "limit": 48638.0,
    "rules": 276
   },
+  "before": {
+   "label": "물가·시도를 맞추기 전 (6ad940c)",
+   "limit": 48638.0,
+   "rules": 301,
+   "own_report": {
+    "prop": {
+     "map": 0.8033,
+     "with_region": 0.8243,
+     "mean_predicted": 0.0485,
+     "observed": 0.0579
+    },
+    "cas": {
+     "map": 0.6361,
+     "with_region": 0.6438,
+     "mean_predicted": 0.0541,
+     "observed": 0.0578
+    },
+    "burn": {
+     "map": 0.6875,
+     "with_region": 0.7158,
+     "mean_predicted": 0.0507,
+     "observed": 0.0459
+    }
+   }
+  },
   "now": {
    "label": "지금 판",
-   "limit": 48638.0,
-   "rules": 301
+   "limit": 51834.9,
+   "rules": 322
   }
  },
  "questions": {
   "prop_now": {
    "target": "prop",
-   "label": "재산피해 48,638천원 이상 (건축물 화재의 상위 5%, 지금 기준)",
+   "label": "재산피해 상위 5%, 물가와 시도마다의 기록 방식을 맞춘 금액 (51,835천원 이상, 지금 기준)",
+   "hits": 2586,
+   "base_rate": 0.0529,
+   "rows": {
+    "main": {
+     "auc": 0.7602,
+     "pr_auc": 0.1586,
+     "top10_rate": 0.1879,
+     "top10_vs_base": 3.55,
+     "distinct_scores": 91,
+     "spearman_with_now": 0.555,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0568,
+       "ci95": [
+        0.0491,
+        0.0645
+       ]
+      },
+      "top10_diff": {
+       "value": 0.055,
+       "ci95": [
+        0.0445,
+        0.0655
+       ]
+      }
+     }
+    },
+    "chatgpt": {
+     "auc": 0.7704,
+     "pr_auc": 0.1689,
+     "top10_rate": 0.1995,
+     "top10_vs_base": 3.77,
+     "distinct_scores": 54,
+     "spearman_with_now": 0.598,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0466,
+       "ci95": [
+        0.0402,
+        0.0531
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0434,
+       "ci95": [
+        0.0349,
+        0.0519
+       ]
+      }
+     }
+    },
+    "claude": {
+     "auc": 0.7729,
+     "pr_auc": 0.175,
+     "top10_rate": 0.206,
+     "top10_vs_base": 3.89,
+     "distinct_scores": 49,
+     "spearman_with_now": 0.597,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0441,
+       "ci95": [
+        0.0376,
+        0.0506
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0369,
+       "ci95": [
+        0.0283,
+        0.0455
+       ]
+      }
+     }
+    },
+    "revised": {
+     "auc": 0.8147,
+     "pr_auc": 0.2489,
+     "top10_rate": 0.2466,
+     "top10_vs_base": 4.66,
+     "distinct_scores": 15615,
+     "spearman_with_now": 0.948,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0023,
+       "ci95": [
+        -0.0002,
+        0.0049
+       ]
+      },
+      "top10_diff": {
+       "value": -0.0037,
+       "ci95": [
+        -0.0095,
+        0.002
+       ]
+      }
+     }
+    },
+    "before": {
+     "auc": 0.8162,
+     "pr_auc": 0.251,
+     "top10_rate": 0.2454,
+     "top10_vs_base": 4.64,
+     "distinct_scores": 18871,
+     "spearman_with_now": 0.992,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0008,
+       "ci95": [
+        -0.0001,
+        0.0018
+       ]
+      },
+      "top10_diff": {
+       "value": -0.0024,
+       "ci95": [
+        -0.0061,
+        0.0012
+       ]
+      }
+     }
+    },
+    "now": {
+     "auc": 0.817,
+     "pr_auc": 0.2529,
+     "top10_rate": 0.2429,
+     "top10_vs_base": 4.59,
+     "distinct_scores": 18906
+    }
+   }
+  },
+  "prop_before": {
+   "target": "prop",
+   "label": "재산피해 상위 5%, 기록된 금액 (48,638천원 이상, 직전 판의 기준)",
    "hits": 2828,
    "base_rate": 0.0579,
    "rows": {
@@ -50,19 +210,20 @@
      "top10_rate": 0.1979,
      "top10_vs_base": 3.42,
      "distinct_scores": 91,
+     "spearman_with_now": 0.555,
      "now_minus_this": {
       "auc_diff": {
-       "value": 0.0542,
+       "value": 0.0547,
        "ci95": [
-        0.0464,
-        0.062
+        0.047,
+        0.0624
        ]
       },
       "top10_diff": {
-       "value": 0.0598,
+       "value": 0.0569,
        "ci95": [
-        0.0491,
-        0.0706
+        0.0461,
+        0.0677
        ]
       }
      }
@@ -73,19 +234,20 @@
      "top10_rate": 0.2101,
      "top10_vs_base": 3.63,
      "distinct_scores": 54,
+     "spearman_with_now": 0.598,
      "now_minus_this": {
       "auc_diff": {
-       "value": 0.0441,
+       "value": 0.0446,
        "ci95": [
-        0.0376,
-        0.0507
+        0.0381,
+        0.0511
        ]
       },
       "top10_diff": {
-       "value": 0.0477,
+       "value": 0.0447,
        "ci95": [
-        0.0389,
-        0.0564
+        0.036,
+        0.0534
        ]
       }
      }
@@ -96,19 +258,20 @@
      "top10_rate": 0.2142,
      "top10_vs_base": 3.7,
      "distinct_scores": 49,
+     "spearman_with_now": 0.597,
      "now_minus_this": {
       "auc_diff": {
-       "value": 0.0426,
+       "value": 0.0431,
        "ci95": [
-        0.036,
-        0.0492
+        0.0366,
+        0.0496
        ]
       },
       "top10_diff": {
-       "value": 0.0436,
+       "value": 0.0406,
        "ci95": [
-        0.0348,
-        0.0524
+        0.0317,
+        0.0495
        ]
       }
      }
@@ -119,35 +282,60 @@
      "top10_rate": 0.2577,
      "top10_vs_base": 4.45,
      "distinct_scores": 15615,
+     "spearman_with_now": 0.948,
      "now_minus_this": {
       "auc_diff": {
-       "value": 0.001,
+       "value": 0.0015,
        "ci95": [
-        -0.0012,
-        0.0033
+        -0.0009,
+        0.004
        ]
       },
       "top10_diff": {
-       "value": 0.0,
+       "value": -0.0029,
        "ci95": [
-        -0.0056,
-        0.0057
+        -0.0088,
+        0.003
+       ]
+      }
+     }
+    },
+    "before": {
+     "auc": 0.8033,
+     "pr_auc": 0.2552,
+     "top10_rate": 0.2577,
+     "top10_vs_base": 4.45,
+     "distinct_scores": 18871,
+     "spearman_with_now": 0.992,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0005,
+       "ci95": [
+        -0.0004,
+        0.0014
+       ]
+      },
+      "top10_diff": {
+       "value": -0.003,
+       "ci95": [
+        -0.0067,
+        0.0008
        ]
       }
      }
     },
     "now": {
-     "auc": 0.8033,
-     "pr_auc": 0.2552,
-     "top10_rate": 0.2577,
-     "top10_vs_base": 4.45,
-     "distinct_scores": 18871
+     "auc": 0.8038,
+     "pr_auc": 0.257,
+     "top10_rate": 0.2548,
+     "top10_vs_base": 4.4,
+     "distinct_scores": 18906
     }
    }
   },
   "prop_old": {
    "target": "prop",
-   "label": "재산피해 35,492천원 이상 (전체 화재의 상위 5%, 예전 기준)",
+   "label": "재산피해 전체 화재의 상위 5%, 기록된 금액 (35,492천원 이상, 처음 두 판의 기준)",
    "hits": 3743,
    "base_rate": 0.0766,
    "rows": {
@@ -157,19 +345,20 @@
      "top10_rate": 0.2404,
      "top10_vs_base": 3.14,
      "distinct_scores": 91,
+     "spearman_with_now": 0.555,
      "now_minus_this": {
       "auc_diff": {
-       "value": 0.0429,
+       "value": 0.0438,
        "ci95": [
-        0.0356,
-        0.0501
+        0.0366,
+        0.0509
        ]
       },
       "top10_diff": {
-       "value": 0.0579,
+       "value": 0.0555,
        "ci95": [
-        0.0458,
-        0.07
+        0.0433,
+        0.0676
        ]
       }
      }
@@ -180,19 +369,20 @@
      "top10_rate": 0.2504,
      "top10_vs_base": 3.27,
      "distinct_scores": 54,
+     "spearman_with_now": 0.598,
      "now_minus_this": {
       "auc_diff": {
-       "value": 0.0363,
+       "value": 0.0371,
        "ci95": [
-        0.0301,
-        0.0424
+        0.031,
+        0.0433
        ]
       },
       "top10_diff": {
-       "value": 0.048,
+       "value": 0.0456,
        "ci95": [
-        0.0382,
-        0.0577
+        0.0359,
+        0.0553
        ]
       }
      }
@@ -203,19 +393,20 @@
      "top10_rate": 0.2555,
      "top10_vs_base": 3.34,
      "distinct_scores": 49,
+     "spearman_with_now": 0.597,
      "now_minus_this": {
       "auc_diff": {
-       "value": 0.0359,
+       "value": 0.0368,
        "ci95": [
-        0.0297,
-        0.0421
+        0.0306,
+        0.0429
        ]
       },
       "top10_diff": {
-       "value": 0.0428,
+       "value": 0.0404,
        "ci95": [
-        0.0331,
-        0.0526
+        0.0305,
+        0.0503
        ]
       }
      }
@@ -226,29 +417,54 @@
      "top10_rate": 0.2974,
      "top10_vs_base": 3.88,
      "distinct_scores": 15615,
+     "spearman_with_now": 0.948,
      "now_minus_this": {
       "auc_diff": {
-       "value": 0.0018,
+       "value": 0.0027,
        "ci95": [
-        -0.0004,
-        0.004
+        0.0003,
+        0.0051
        ]
       },
       "top10_diff": {
+       "value": -0.0015,
+       "ci95": [
+        -0.008,
+        0.005
+       ]
+      }
+     }
+    },
+    "before": {
+     "auc": 0.7756,
+     "pr_auc": 0.2755,
+     "top10_rate": 0.2984,
+     "top10_vs_base": 3.9,
+     "distinct_scores": 18871,
+     "spearman_with_now": 0.992,
+     "now_minus_this": {
+      "auc_diff": {
        "value": 0.0009,
        "ci95": [
-        -0.0052,
-        0.0071
+        0.0,
+        0.0018
+       ]
+      },
+      "top10_diff": {
+       "value": -0.0024,
+       "ci95": [
+        -0.0068,
+        0.0019
        ]
       }
      }
     },
     "now": {
-     "auc": 0.7756,
-     "pr_auc": 0.2755,
-     "top10_rate": 0.2984,
-     "top10_vs_base": 3.9,
-     "distinct_scores": 18871
+     "auc": 0.7765,
+     "pr_auc": 0.2772,
+     "top10_rate": 0.2959,
+     "top10_vs_base": 3.86,
+     "distinct_scores": 18906
     }
    }
   },
@@ -264,6 +480,7 @@
      "top10_rate": 0.1142,
      "top10_vs_base": 1.98,
      "distinct_scores": 50,
+     "spearman_with_now": 0.856,
      "now_minus_this": {
       "auc_diff": {
        "value": 0.0099,
@@ -287,6 +504,7 @@
      "top10_rate": 0.1155,
      "top10_vs_base": 2.0,
      "distinct_scores": 51,
+     "spearman_with_now": 0.866,
      "now_minus_this": {
       "auc_diff": {
        "value": 0.0087,
@@ -310,6 +528,7 @@
      "top10_rate": 0.112,
      "top10_vs_base": 1.94,
      "distinct_scores": 45,
+     "spearman_with_now": 0.889,
      "now_minus_this": {
       "auc_diff": {
        "value": 0.0114,
@@ -333,6 +552,7 @@
      "top10_rate": 0.1152,
      "top10_vs_base": 1.99,
      "distinct_scores": 15041,
+     "spearman_with_now": 0.983,
      "now_minus_this": {
       "auc_diff": {
        "value": 0.0008,
@@ -350,6 +570,30 @@
       }
      }
     },
+    "before": {
+     "auc": 0.6361,
+     "pr_auc": 0.0953,
+     "top10_rate": 0.113,
+     "top10_vs_base": 1.95,
+     "distinct_scores": 18181,
+     "spearman_with_now": 1.0,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      },
+      "top10_diff": {
+       "value": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
     "now": {
      "auc": 0.6361,
      "pr_auc": 0.0953,
@@ -361,7 +605,70 @@
   },
   "burn": {
    "target": "burn",
-   "label": "소실면적 73㎡ 이상 (건축물 화재의 상위 5%)",
+   "label": "건물 전체·여러 층·옆 건물까지 번짐 (지금 기준)",
+   "hits": 6457,
+   "base_rate": 0.1323,
+   "rows": {
+    "revised": {
+     "auc": 0.3629,
+     "pr_auc": 0.1149,
+     "top10_rate": 0.1494,
+     "top10_vs_base": 1.13,
+     "distinct_scores": 15469,
+     "spearman_with_now": -0.258,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.4831,
+       "ci95": [
+        0.4722,
+        0.494
+       ]
+      },
+      "top10_diff": {
+       "value": 0.3012,
+       "ci95": [
+        0.2813,
+        0.3211
+       ]
+      }
+     }
+    },
+    "before": {
+     "auc": 0.3708,
+     "pr_auc": 0.1159,
+     "top10_rate": 0.1471,
+     "top10_vs_base": 1.11,
+     "distinct_scores": 18706,
+     "spearman_with_now": -0.256,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": 0.4752,
+       "ci95": [
+        0.4644,
+        0.486
+       ]
+      },
+      "top10_diff": {
+       "value": 0.3035,
+       "ci95": [
+        0.2834,
+        0.3235
+       ]
+      }
+     }
+    },
+    "now": {
+     "auc": 0.846,
+     "pr_auc": 0.4128,
+     "top10_rate": 0.4506,
+     "top10_vs_base": 3.41,
+     "distinct_scores": 18866
+    }
+   }
+  },
+  "burn_before": {
+   "target": "burn",
+   "label": "소실면적 73㎡ 이상 (상위 5%, 직전 판까지의 기준)",
    "hits": 2244,
    "base_rate": 0.0459,
    "rows": {
@@ -371,29 +678,54 @@
      "top10_rate": 0.1105,
      "top10_vs_base": 2.41,
      "distinct_scores": 15489,
+     "spearman_with_now": -0.258,
      "now_minus_this": {
       "auc_diff": {
-       "value": 0.0009,
+       "value": -0.2193,
        "ci95": [
-        -0.0028,
-        0.0046
+        -0.2334,
+        -0.2053
        ]
       },
       "top10_diff": {
-       "value": -0.0015,
+       "value": -0.0874,
        "ci95": [
-        -0.0062,
-        0.0032
+        -0.0968,
+        -0.0779
+       ]
+      }
+     }
+    },
+    "before": {
+     "auc": 0.6875,
+     "pr_auc": 0.0918,
+     "top10_rate": 0.109,
+     "top10_vs_base": 2.37,
+     "distinct_scores": 18725,
+     "spearman_with_now": -0.256,
+     "now_minus_this": {
+      "auc_diff": {
+       "value": -0.2202,
+       "ci95": [
+        -0.2341,
+        -0.2064
+       ]
+      },
+      "top10_diff": {
+       "value": -0.0859,
+       "ci95": [
+        -0.0953,
+        -0.0764
        ]
       }
      }
     },
     "now": {
-     "auc": 0.6875,
-     "pr_auc": 0.0918,
-     "top10_rate": 0.109,
-     "top10_vs_base": 2.37,
-     "distinct_scores": 18725
+     "auc": 0.4672,
+     "pr_auc": 0.0403,
+     "top10_rate": 0.0231,
+     "top10_vs_base": 0.5,
+     "distinct_scores": 18886
     }
    }
   }

@@ -70,6 +70,44 @@ class Basket(unittest.TestCase):
         self.assertEqual(fire_data.top_share_limit(range(100)), 95)
 
 
+def burnt(sido, amount, reach="발화지점만 연소", year=2025):
+    """피해 기준을 시험할 화재 한 건."""
+    return {"sido": sido, "real": fire_data.real_amount(amount, year), "reach": reach, "place": ("주거", "단독주택", ""), "area": 90.0, "cas": 0}
+
+
+class Damage(unittest.TestCase):
+    def test_prices_are_compared_in_one_year(self):
+        """그해의 금액을 공사비지수로 2025년 가격으로 바꾼다"""
+        self.assertAlmostEqual(fire_data.real_amount(1000, 2020), 1314)
+        self.assertEqual(fire_data.real_amount(1000, 2025), 1000)
+        self.assertEqual([y for y in (*fire_data.TRAIN_YEARS, *fire_data.TEST_YEARS) if y not in fire_data.COST_INDEX], [])
+
+    def test_recording_style_is_removed_but_real_difference_stays(self):
+        """같은 화재를 세 배로 적는 시도의 차이는 없애고, 불이 정말 크게 번지는 시도의 차이는 남긴다"""
+        rng = random.Random(9)
+        wide, small = "발화건물 전체 연소", "발화지점만 연소"
+        fires = []
+        for sido, style, share in (("가", 1.0, 0.1), ("나", 3.0, 0.1), ("다", 1.0, 0.3)):  # (적는 방식의 배율, 넓게 번진 비율)
+            for _ in range(8000):
+                reach = wide if rng.random() < share else small
+                fires.append(burnt(sido, style * rng.lognormvariate(9 if reach == wide else 6, 1), reach))
+        limits = fire_data.damage_limits(fires)
+        ratio, large = limits["ratio"], Counter(f["sido"] for f, y in zip(fires, fire_data.labels(fires, "prop", limits)) if y)
+        self.assertAlmostEqual(ratio["나"] / ratio["가"], 3, delta=0.35)
+        self.assertAlmostEqual(ratio["다"] / ratio["가"], 1, delta=0.15)
+        self.assertAlmostEqual(sum(large.values()) / len(fires), 0.05, delta=0.002)
+        self.assertAlmostEqual(large["나"] / large["가"], 1, delta=0.15)
+        self.assertGreater(large["다"] / large["가"], 2.3)  # 시도마다 상위 5%를 잘랐다면 1이 된다
+
+    def test_unknown_reach_is_not_counted_as_small(self):
+        """번진 범위가 적히지 않은 화재를 '번지지 않음'으로 세지 않는다"""
+        fires = [burnt("가", 1, r) for r in ("", "발화층만 연소", "다수층 연소", "인근 건물로 연소")]
+        self.assertEqual(fire_data.labels(fires, "burn", {}), [None, False, True, True])
+        self.assertEqual(len(fire_data.labelled(fires, "burn")), 3)
+        self.assertEqual(len(fire_data.labelled(fires, "prop")), 4)
+        self.assertEqual(fire_data.sido_ratios(fires[:1]), {})  # 번진 범위를 하나도 모르면 배율을 만들지 않는다
+
+
 class Mining(unittest.TestCase):
     def test_pcy_equals_apriori_and_brute_force(self):
         """PCY와 A-Priori가 모두 세어 본 정답과 같다 (버킷 7·53·4,099개, 세 쌍까지)"""

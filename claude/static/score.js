@@ -145,7 +145,8 @@ const Scores = (() => {
 
   function valid(data, rules) {
     return !!data?.metadata && data.combos?.rows?.length > 0 && Array.isArray(rules?.pairs) && rules.pairs.length > 0 && data.metadata.n_fires === rules.metadata?.n_fires &&
-      data.annual?.checked_grades && TARGETS.every(t => data.targets?.[t]?.cuts?.length > 0 && Number.isFinite(data.targets[t].intercept) && data.targets[t].base_rate > 0 && data.targets[t].limit === rules.metadata.limits?.[t]);
+      data.metadata.limits?.prop > 0 && JSON.stringify(data.metadata.limits) === JSON.stringify(rules.metadata.limits) &&  // 피해의 기준이 같아야 규칙과 점수를 나란히 보여 줄 수 있다
+      data.annual?.checked_grades && TARGETS.every(t => data.targets?.[t]?.cuts?.length > 0 && Number.isFinite(data.targets[t].intercept) && data.targets[t].base_rate > 0);
   }
   return {GRADES, TARGETS, GROUPS, BUILDING, dimension, humidity, wind, time, season, envItems, prepare, linear, probability, percentile, gradeOf,
     missing, evaluate, contributions, rulesFor, valid};

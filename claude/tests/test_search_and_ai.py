@@ -37,6 +37,8 @@ class Similar(unittest.TestCase):
         house = ("장소대:주거", "장소중:단독주택")
         for c in self.query(house, target="cas")["similar_cases"]:
             self.assertTrue(c["has_casualty"])
+        for c in self.query(house, target="burn", top_k=10)["similar_cases"]:
+            self.assertIn(c["reach"], fire_data.WIDE)
         for c in self.query(house, scope="quick", top_k=10)["similar_cases"]:
             self.assertFalse(c["has_casualty"])
             self.assertTrue(0 < c["minutes"] <= similar_fire_lsh.QUICK_MINUTES)
@@ -58,11 +60,12 @@ class Similar(unittest.TestCase):
         r, full = self.query(factory, env=()), self.query(factory, env=(), exact=True)
         self.assertEqual(r["stats"]["method"], "LSH")
         self.assertEqual(r["peers"], full["peers"])  # LSH 후보만 세면 건수가 모자란다
-        limit, want = self.index.limits["prop"], Counter()
+        want = Counter()
         other = {fire_data.WIND_ITEM, fire_data.NEIGHBORHOOD_ITEM}  # 이 조건이 더 있으면 똑같이 비슷한 화재가 아니다
-        for row in fire_data.load_building_fires()[1]:
-            if set(factory) <= row["basket"] and other.isdisjoint(row["basket"]) and row["prop"] >= limit:
-                want[row["cause"] or "미상·기타"] += 1
+        same = [f for f in fire_data.load_building_fires()[1] if set(factory) <= f["basket"] and other.isdisjoint(f["basket"])]
+        for f, large in zip(same, fire_data.labels(same, "prop", self.index.limits)):
+            if large:
+                want[f["cause"] or "미상·기타"] += 1
         self.assertEqual(r["peers"]["n"], want.total())
         self.assertGreater(want.total(), 1000)
         for c in r["peers"]["causes"]:

@@ -1,0 +1,378 @@
+{
+ "price": {
+  "base_year": 2025,
+  "years": [
+   {
+    "year": 2020,
+    "index": 100.0,
+    "recorded": 43649.0,
+    "real": 57355
+   },
+   {
+    "year": 2021,
+    "index": 111.5,
+    "recorded": 47477.0,
+    "real": 55950
+   },
+   {
+    "year": 2022,
+    "index": 123.8,
+    "recorded": 53384.0,
+    "real": 56661
+   },
+   {
+    "year": 2023,
+    "index": 127.9,
+    "recorded": 52730.0,
+    "real": 54173
+   },
+   {
+    "year": 2024,
+    "index": 130.1,
+    "recorded": 55509.0,
+    "real": 56064
+   },
+   {
+    "year": 2025,
+    "index": 131.4,
+    "recorded": 59594.0,
+    "real": 59594
+   }
+  ],
+  "largest_over_smallest": {
+   "recorded": 1.365,
+   "real": 1.1
+  }
+ },
+ "chosen_on_years": [
+  2021,
+  2022,
+  2023
+ ],
+ "confirmed_on_years": [
+  2024,
+  2025
+ ],
+ "best": "matched",
+ "methods": {
+  "recorded": {
+   "label": "기록된 금액에 전국 한 기준 (고치기 전)",
+   "chosen_on": {
+    "gap": 1.53,
+    "rank_30": 0.58,
+    "rank_60": 0.58
+   },
+   "confirmed_on": {
+    "gap": 1.623,
+    "rank_30": 0.61,
+    "rank_60": 0.55
+   }
+  },
+  "price": {
+   "label": "물가만 맞추고 전국 한 기준",
+   "chosen_on": {
+    "gap": 1.547,
+    "rank_30": 0.59,
+    "rank_60": 0.6
+   },
+   "confirmed_on": {
+    "gap": 1.662,
+    "rank_30": 0.57,
+    "rank_60": 0.51
+   }
+  },
+  "own": {
+   "label": "시도마다 상위 5%",
+   "chosen_on": {
+    "gap": 1.382,
+    "rank_30": 0.05,
+    "rank_60": 0.1
+   },
+   "confirmed_on": {
+    "gap": 1.322,
+    "rank_30": 0.2,
+    "rank_60": 0.1
+   }
+  },
+  "amount": {
+   "label": "넓게 번진 화재의 금액으로 배율을 구함",
+   "chosen_on": {
+    "gap": 1.317,
+    "rank_30": 0.66,
+    "rank_60": 0.68
+   },
+   "confirmed_on": {
+    "gap": 1.375,
+    "rank_30": 0.75,
+    "rank_60": 0.67
+   }
+  },
+  "matched": {
+   "label": "조건이 같은 화재의 비율로 배율을 구함 (지금)",
+   "chosen_on": {
+    "gap": 1.279,
+    "rank_30": 0.71,
+    "rank_60": 0.74
+   },
+   "confirmed_on": {
+    "gap": 1.325,
+    "rank_30": 0.77,
+    "rank_60": 0.7
+   }
+  }
+ },
+ "burn": {
+  "area": {
+   "label": "소실면적 73㎡ 이상 (상위 5%, 고치기 전)",
+   "rate": 0.046,
+   "chosen_on": {
+    "gap": 1.472,
+    "rank_30": -0.17,
+    "rank_60": -0.12
+   },
+   "confirmed_on": {
+    "gap": 1.519,
+    "rank_30": -0.04,
+    "rank_60": -0.04
+   }
+  },
+  "reach": {
+   "label": "건물 전체·여러 층·옆 건물까지 번짐 (지금)",
+   "rate": 0.1323,
+   "chosen_on": {
+    "gap": 1.383,
+    "rank_30": 0.9,
+    "rank_60": 0.9
+   },
+   "confirmed_on": {
+    "gap": 1.449,
+    "rank_30": 0.86,
+    "rank_60": 0.82
+   }
+  }
+ },
+ "burn_by_area": [
+  {
+   "label": "100㎡미만",
+   "fires": 25286,
+   "area": 0.0076,
+   "reach": 0.3171
+  },
+  {
+   "label": "100-200㎡",
+   "fires": 14952,
+   "area": 0.0354,
+   "reach": 0.1865
+  },
+  {
+   "label": "200-300㎡",
+   "fires": 7895,
+   "area": 0.0434,
+   "reach": 0.1173
+  },
+  {
+   "label": "300-500㎡",
+   "fires": 15214,
+   "area": 0.0578,
+   "reach": 0.0879
+  },
+  {
+   "label": "500-1000㎡",
+   "fires": 16423,
+   "area": 0.0634,
+   "reach": 0.0787
+  },
+  {
+   "label": "1000-3000㎡",
+   "fires": 14328,
+   "area": 0.0744,
+   "reach": 0.0953
+  },
+  {
+   "label": "3000-10000㎡",
+   "fires": 14484,
+   "area": 0.0724,
+   "reach": 0.0501
+  },
+  {
+   "label": "10000㎡이상",
+   "fires": 13288,
+   "area": 0.0637,
+   "reach": 0.0245
+  }
+ ],
+ "limit": 52530.2,
+ "before_limit": 51323.0,
+ "sido": {
+  "제주특별자치도": {
+   "fires": 2131,
+   "ratio": 1.759,
+   "limit": 92401,
+   "before": 0.0634,
+   "after": 0.0413,
+   "zero": 0.0141,
+   "wide": 0.1312,
+   "over_hour": 0.0798
+  },
+  "경기도": {
+   "fires": 33888,
+   "ratio": 1.632,
+   "limit": 85729,
+   "before": 0.0933,
+   "after": 0.0701,
+   "zero": 0.0017,
+   "wide": 0.1542,
+   "over_hour": 0.1069
+  },
+  "세종특별자치시": {
+   "fires": 840,
+   "ratio": 1.443,
+   "limit": 75801,
+   "before": 0.056,
+   "after": 0.0476,
+   "zero": 0.0143,
+   "wide": 0.1261,
+   "over_hour": 0.1119
+  },
+  "강원특별자치도": {
+   "fires": 6564,
+   "ratio": 1.375,
+   "limit": 72229,
+   "before": 0.0657,
+   "after": 0.052,
+   "zero": 0.0169,
+   "wide": 0.2032,
+   "over_hour": 0.1482
+  },
+  "충청북도": {
+   "fires": 5397,
+   "ratio": 1.19,
+   "limit": 62511,
+   "before": 0.0815,
+   "after": 0.0769,
+   "zero": 0.007,
+   "wide": 0.2368,
+   "over_hour": 0.1214
+  },
+  "대전광역시": {
+   "fires": 3508,
+   "ratio": 1.166,
+   "limit": 61250,
+   "before": 0.0268,
+   "after": 0.0254,
+   "zero": 0.0288,
+   "wide": 0.0468,
+   "over_hour": 0.0359
+  },
+  "울산광역시": {
+   "fires": 2770,
+   "ratio": 0.951,
+   "limit": 49956,
+   "before": 0.0307,
+   "after": 0.0343,
+   "zero": 0.0505,
+   "wide": 0.0792,
+   "over_hour": 0.1029
+  },
+  "전라남도": {
+   "fires": 7564,
+   "ratio": 0.934,
+   "limit": 49063,
+   "before": 0.0568,
+   "after": 0.0641,
+   "zero": 0.0099,
+   "wide": 0.2543,
+   "over_hour": 0.2282
+  },
+  "서울특별시": {
+   "fires": 24721,
+   "ratio": 0.932,
+   "limit": 48958,
+   "before": 0.0121,
+   "after": 0.0147,
+   "zero": 0.0126,
+   "wide": 0.0196,
+   "over_hour": 0.0413
+  },
+  "경상북도": {
+   "fires": 10258,
+   "ratio": 0.886,
+   "limit": 46542,
+   "before": 0.051,
+   "after": 0.0628,
+   "zero": 0.0241,
+   "wide": 0.244,
+   "over_hour": 0.2306
+  },
+  "충청남도": {
+   "fires": 8280,
+   "ratio": 0.849,
+   "limit": 44598,
+   "before": 0.0582,
+   "after": 0.0726,
+   "zero": 0.0052,
+   "wide": 0.2511,
+   "over_hour": 0.1551
+  },
+  "대구광역시": {
+   "fires": 5218,
+   "ratio": 0.847,
+   "limit": 44493,
+   "before": 0.0284,
+   "after": 0.036,
+   "zero": 0.0847,
+   "wide": 0.0656,
+   "over_hour": 0.0644
+  },
+  "인천광역시": {
+   "fires": 5678,
+   "ratio": 0.822,
+   "limit": 43180,
+   "before": 0.0379,
+   "after": 0.044,
+   "zero": 0.0002,
+   "wide": 0.0955,
+   "over_hour": 0.1071
+  },
+  "경상남도": {
+   "fires": 11417,
+   "ratio": 0.775,
+   "limit": 40711,
+   "before": 0.044,
+   "after": 0.0596,
+   "zero": 0.0147,
+   "wide": 0.1729,
+   "over_hour": 0.1615
+  },
+  "전북특별자치도": {
+   "fires": 7188,
+   "ratio": 0.741,
+   "limit": 38925,
+   "before": 0.0376,
+   "after": 0.0541,
+   "zero": 0.0043,
+   "wide": 0.1858,
+   "over_hour": 0.1551
+  },
+  "광주광역시": {
+   "fires": 3272,
+   "ratio": 0.649,
+   "limit": 34092,
+   "before": 0.0223,
+   "after": 0.0413,
+   "zero": 0.0031,
+   "wide": 0.0846,
+   "over_hour": 0.0324
+  },
+  "부산광역시": {
+   "fires": 9643,
+   "ratio": 0.422,
+   "limit": 22168,
+   "before": 0.0085,
+   "after": 0.0248,
+   "zero": 0.3005,
+   "wide": 0.0424,
+   "over_hour": 0.0485
+  }
+ }
+}

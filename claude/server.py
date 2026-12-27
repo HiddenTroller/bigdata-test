@@ -34,7 +34,7 @@ from scripts import building_codes, config, demo, fire_data, scoring, similar_fi
 
 START_PAGE = "/index_lsh.html"
 # 화면이 직접 받는 파일만 내보낸다. 그 밖의 파일(.env, 코드, 원자료, 캐시, 폴더 목록)은 404.
-RESULT_FILES = ("score_model.json", "pcy_rules.json", "pair_checks.json", "validation_report.json", "sensitivity.json", "mining.json", "lsh_benchmark.json", "lsh_check.json", "small_fires.json", "comparison.json", "submission_check.json", "audit.json", "regions.json", "occurrence.json", "open_issues.json")
+RESULT_FILES = ("score_model.json", "pcy_rules.json", "pair_checks.json", "validation_report.json", "sensitivity.json", "mining.json", "lsh_benchmark.json", "lsh_check.json", "small_fires.json", "comparison.json", "submission_check.json", "audit.json", "regions.json", "occurrence.json", "open_issues.json", "limits_check.json")
 PUBLIC_FILES = frozenset(
     {
         START_PAGE,

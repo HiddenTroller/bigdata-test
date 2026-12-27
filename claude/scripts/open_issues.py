@@ -29,15 +29,15 @@ def won(thousand: float) -> str:
 
 
 def main() -> None:
-    rules, report, sens, mining, lsh, audit, occ, regions = (load_json(f"{n}.json") for n in ("pcy_rules", "validation_report", "sensitivity", "mining", "lsh_benchmark", "audit", "occurrence", "regions"))
+    rules, report, sens, mining, lsh, occ, regions, limits, small = (load_json(f"{n}.json") for n in ("pcy_rules", "validation_report", "sensitivity", "mining", "lsh_benchmark", "occurrence", "regions", "limits_check", "small_fires"))
     meta, T, nation = rules["metadata"], report["targets"], report["nation"]["targets"]
-    recorded = audit["recording_by_sido"].values()
-    zero, price = [r["zero_burnt_area"] for r in recorded], [r["damage_per_m2_thousand_krw"] for r in recorded]
-    limits = [r["own_limit_prop"] for r in audit["by_year"]]
+    was, now = (limits["methods"][k]["confirmed_on"]["gap"] for k in ("recorded", limits["best"]))
+    blank = next(r["share"] for r in small["first_aid"]["rows"] if r["name"] == "빈칸")
+    equipment = [not v for v in fire_data.read_detail("자동소화설비").values()]
     building, finest = mining["basic"]["building"], max(mining["details"], key=lambda r: r["apriori_bytes"])
     left, cond = occ["metadata"]["left_out"], sens["targets"]["prop"]["conditions"]
     steel = next(r for r in rules["pairs"] if set(r["items"]) == {"구조(기둥벽):철골조", "시간대:심야(00-06)"})
-    region, places = regions["sido"]["rows"], regions["sgg"]["rows"]
+    places = regions["sgg"]["rows"]
     # 비슷한 지역끼리만 견준다: 구는 구끼리, 시는 시끼리, 군은 군끼리
     alike = {kind: [r for name, r in places.items() if name.endswith(kind)] for kind in "구시군"}
     aging = ", ".join(f"{kind}끼리 {metrics.spearman([r['old_share'] for r in rows], [r['year']['fires'] for r in rows]):.2f}" for kind, rows in alike.items())
@@ -50,7 +50,7 @@ def main() -> None:
             {"problem": "건물 한 동에 불이 날 확률",
              "why": "화재 기록에 번지가 없어 어느 건물의 화재인지 알 수 없음. 공식 건물 수도 용도·층수·면적 표가 따로 있음",
              "now": f"확률이라고 부르지 않고, 조건이 같은 건물 1만 동의 연간 건수와 전국 순위로 표시. 시험 기간 전국 건물 AUC {both}",
-             "fix": "건축HUB '대용량 제공'에서 건축물대장 표제부 전체를 받아 조건별 건물 수를 직접 셈. 소방청에 건물관리번호가 든 화재 자료를 요청하면 건물마다 이을 수 있음"},
+             "fix": "건축HUB '대용량 제공'에서 건축물대장 표제부 전체를 받아 조건별 건물 수를 직접 셈. 읍면동·용도·층수·연면적이 모두 같은 건물이 한 동뿐인 화재는 건물까지 이을 수 있음"},
             {"problem": "구조·지붕에 따라 불이 더 자주 나는지",
              "why": "국토교통 통계누리에 시도별 구조·지붕 표가 없음",
              "now": "용도·층수·면적이 같으면 불이 나는 빈도는 같다고 봄. 구조와 지붕은 피해율에만 반영",
@@ -60,27 +60,23 @@ def main() -> None:
              "now": f"불이 났을 때의 AUC는 {T['cas']['methods']['map']['auc']:.3f}이고, 견준 방법 {len(methods)}가지의 최댓값도 {max(methods):.3f}. 1년 기준으로는 {nation['cas']['ranking']['both']['auc']:.3f}",
              "fix": "읍면동 고령 인구 비율과 다중이용업소 명단을 붙이면 나아질 수 있음. 그 전에는 1년 기준으로 봄"},
             {"problem": "노후도·건물 간격·소방시설의 영향",
-             "why": "화재 기록에 사용승인일도, 소방시설의 설치·작동 여부도 없음",
+             "why": f"화재 기록에 사용승인일이 없음. 소방시설 칸은 2021년부터 있지만 자동소화설비의 {pct(sum(equipment) / len(equipment))}가 빈칸이라, 시설이 없는 것인지 적지 않은 것인지 알 수 없음",
              "now": f"점수에 넣지 않고 참고 정보로만 표시. 30년 이상 건축물이 많은 시군구일수록 연면적당 화재가 많은 편이지만(순위 상관 {aging}), 작은 건물이 많은 곳이라는 차이와 구별할 수 없음",
-             "fix": "건물관리번호가 든 화재 자료를 받으면 대장의 사용승인일과 건물마다 이을 수 있음"},
+             "fix": "표제부의 사용승인일로 시군구·용도·면적이 같은 건물끼리 견줌. 소방시설은 소방청의 소방대상물 자료를 붙여야 함"},
             {"problem": "읍면동마다의 화재 통계",
-             "why": "원자료에 시군구까지만 있음",
+             "why": "분석에 쓴 원자료에 시군구까지만 있음",
              "now": "읍면동은 경계만 그리고 색은 시군구 값으로 칠함",
-             "fix": "시도 소방본부에 읍면동이 든 자료를 요청"},
+             "fix": "소방청의 '지역별 화재피해 현황' API에는 읍면동이 있음(2019–2023년). 신고 시각·소방서·피해액·사상자가 모두 같은 화재끼리 이으면 됨"},
             {"problem": "실내에서 시작됐는지, 누가 껐는지",
-             "why": "원자료에 그 칸이 없음",
-             "now": "일찍 꺼진 불을 실내 화재나 자체 진압으로 부르지 않음",
-             "fix": "소방청 화재조사 상세 자료 요청"},
+             "why": f"실내인지 적는 칸이 없음. 소방대가 오기 전의 초기소화활동은 2021년부터 적혀 있지만 {pct(blank)}가 빈칸임",
+             "now": "초기소화의 종류마다 번진 비율을 보여 주되(8절), 일찍 꺼진 불을 실내 화재나 자체 진압으로 부르지 않음",
+             "fix": "소방청에 화재조사 상세 자료를 요청"},
         ]},
         {"kind": "기록이 고르지 않은 값", "rows": [
-            {"problem": "시도끼리의 재산피해 비교",
-             "why": f"소실면적을 0으로 적은 비율이 시도마다 {pct(min(zero))}–{pct(max(zero))}, ㎡당 피해액 중앙값이 {min(price):.0f}–{max(price):.0f}천 원으로 다름",
-             "now": f"피해율은 전국 공통으로 두고 발생률만 시도별로 계산. 부산은 {pct(region['부산광역시']['prop']['rate'], 1)}, 경기는 {pct(region['경기도']['prop']['rate'], 1)}가 재산피해 기준을 넘지만 사상자가 난 비율은 {pct(region['부산광역시']['cas']['rate'], 1)}와 {pct(region['경기도']['cas']['rate'], 1)}로 비슷함",
-             "fix": "소방청에 산정 기준의 차이를 확인하고 보정. 그 전에는 시도끼리 재산피해 비율을 견주지 않음"},
-            {"problem": "재산피해 금액",
-             "why": f"소방서가 추정한 값이고 물가와 함께 오름. 그해 상위 5% 기준이 2020년 {won(limits[0])}, 2025년 {won(limits[-1])}",
-             "now": "금액을 맞히지 않고 상위 5%에 드는지만 봄. 예측이 실제보다 조금 낮다고 적어 둠",
-             "fix": "해마다 다시 배우거나, 건설공사비지수로 물가 상승을 뺀 금액을 씀"},
+            {"problem": "맞추고도 남은 시도 차이",
+             "why": "피해액과 번진 범위를 소방서가 판단해 적음. 같은 화재라도 시도마다 다르게 적힘",
+             "now": f"용도·연면적·번진 범위가 같은 화재끼리 견줘 시도마다의 배율을 구해 맞춤. 배우지 않은 2024–2025년에 시도마다의 차이가 보통 {was:.2f}배에서 {now:.2f}배로 줄었지만 없어지지는 않음",
+             "fix": "소방청에 시도마다의 산정 방식을 확인. 그 전에는 시도끼리의 재산피해 비율을 순위 정도로만 읽음"},
             {"problem": "건축물대장의 빈칸",
              "why": "브이월드에는 지붕이 없고, 대장과 이어지지 않는 건물이 있음",
              "now": "조건이 같은 과거 화재의 비율로 평균하고 점수 범위를 표시. 아는 값을 넣으면 다시 계산",

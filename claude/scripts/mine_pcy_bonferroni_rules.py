@@ -11,6 +11,7 @@
 4. 향상도(Lift) > 1 이면서 검정을 통과한 규칙은 하나도 빼지 않고 모두 쓴다. 피해 종류마다 그 검정을 통과한 규칙만 쓴다.
 
 향상도 = P(피해 | 조건 쌍) / P(피해)
+확산은 번진 범위가 적힌 2021년 이후의 화재로만 센다. 그래서 쌍마다 피해별로 센 화재 수(n_*)를 따로 적는다.
 
 실행: python scripts/mine_pcy_bonferroni_rules.py   →  data/pcy_rules.json (검정한 쌍 전부. pass_*가 통과 여부)
 """
@@ -111,12 +112,13 @@ def _most_common(counter: Counter[str], total: int) -> str:
 
 
 def derive_rules(
-    fires: list[dict[str, Any]], limits: dict[str, float], *, min_support: float = MIN_SUPPORT, alpha: float = ALPHA, targets: tuple[str, ...] = TARGETS
+    fires: list[dict[str, Any]], limits: dict[str, Any], *, min_support: float = MIN_SUPPORT, alpha: float = ALPHA, targets: tuple[str, ...] = TARGETS
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """(검정한 쌍 전부, 통계). 지도용 규칙과 시간 분할 검증이 모두 이 함수를 쓴다."""
     n = len(fires)
     flags = {t: fire_data.labels(fires, t, limits) for t in targets}
-    positives = {t: sum(v) for t, v in flags.items()}
+    seen = {t: {i for i, y in enumerate(v) if y is not None} for t, v in flags.items()}  # 그 피해가 컸는지 알 수 있는 화재
+    positives = {t: sum(1 for y in v if y) for t, v in flags.items()}
 
     vocab, baskets = mining.encode_baskets(f["basket"] for f in fires)
     min_count = math.ceil(n * min_support)
@@ -128,7 +130,8 @@ def derive_rules(
     # 장바구니와 피해가 모두 같은 화재를 묶어서 센다.
     number = {place: i for i, place in enumerate(sorted({(f["year"], f["sido"]) for f in fires}))}
     where = [number[(f["year"], f["sido"])] for f in fires]
-    strata, hurt_in = Counter(where), {t: Counter(s for s, y in zip(where, flags[t]) if y) for t in targets}
+    strata = {t: Counter(where[i] for i in seen[t]) for t in targets}
+    hurt_in = {t: Counter(s for s, y in zip(where, flags[t]) if y) for t in targets}
     hits: dict[str, Counter[mining.Itemset]] = {t: Counter() for t in targets}
     causes: dict[mining.Itemset, Counter[str]] = {p: Counter() for p in pairs}
     for (b, cause, *ys), count in Counter(zip(baskets, (f["cause"] for f in fires), *(flags[t] for t in targets))).items():
@@ -146,14 +149,17 @@ def derive_rules(
 
     tests: list[dict[str, Any]] = []
     for pair in sorted(pairs):
-        total = frequent[pair]
-        places = Counter(map(where.__getitem__, with_item[pair[0]] & with_item[pair[1]]))  # 해·시도마다 이 쌍이 나온 화재 수
-        r: dict[str, Any] = {"items": [vocab[i] for i in pair], "total_fires": total}
+        both = with_item[pair[0]] & with_item[pair[1]]
+        r: dict[str, Any] = {"items": [vocab[i] for i in pair], "total_fires": frequent[pair]}
         for t in targets:
-            k, lift = hits[t][pair], (hits[t][pair] / total) / (positives[t] / n)
-            p = fisher_greater(k, total, positives[t], n)
-            expected, p_same = stratified_greater(k, places, strata, hurt_in[t])
+            mine = both if len(seen[t]) == n else both & seen[t]
+            total, places = len(mine), Counter(map(where.__getitem__, mine))  # 해·시도마다 이 쌍이 나온 화재 수
+            k = hits[t][pair]
+            lift = (k / total) / (positives[t] / len(seen[t]))
+            p = fisher_greater(k, total, positives[t], len(seen[t]))
+            expected, p_same = stratified_greater(k, places, strata[t], hurt_in[t])
             r |= {
+                f"n_{t}": total,
                 f"count_{t}": k,
                 f"rate_{t}": round(k / total, 4),
                 f"lift_{t}": round(lift, 4),
@@ -162,7 +168,7 @@ def derive_rules(
                 f"p_same_{t}": p_same,
                 f"pass_{t}": lift > 1 and p < alpha / n_tests and p_same < alpha / n_tests,
             }
-        r["top_cause"] = _most_common(causes[pair], total)
+        r["top_cause"] = _most_common(causes[pair], frequent[pair])
         tests.append(r)
 
     def tally(t: str) -> dict[str, int]:
@@ -172,9 +178,10 @@ def derive_rules(
 
     return tests, {
         "n_fires": n,
-        "limits": {t: limits[t] for t in targets},
+        "limits": limits,
+        "n_known": {t: len(v) for t, v in seen.items()},
         "positives": positives,
-        "base_rates": {t: round(positives[t] / n, 6) for t in targets},
+        "base_rates": {t: round(positives[t] / len(seen[t]), 6) for t in targets},
         "min_support": min_support,
         "min_count": min_count,
         "pcy": stats,
@@ -193,14 +200,14 @@ def passed_rules(tests: list[dict[str, Any]], target: str) -> list[dict[str, Any
     return sorted((r for r in tests if r[f"pass_{target}"]), key=lambda r: (-r[f"lift_{target}"], r["items"]))
 
 
-def add_alone_rates(tests: list[dict[str, Any]], fires: list[dict[str, Any]], limits: dict[str, float], alpha: float = ALPHA) -> float:
+def add_alone_rates(tests: list[dict[str, Any]], fires: list[dict[str, Any]], limits: dict[str, Any], alpha: float = ALPHA) -> float:
     """규칙마다 조건 하나만 맞는 화재의 피해율(alone_*)과, 두 조건이 함께일 때 각각보다도 잦은지(above_each_*)를 적는다. 유의수준을 돌려준다."""
     level = alpha / max(1, sum(r[f"pass_{t}"] for r in tests for t in TARGETS))
     index = pair_groups.ItemIndex(fires, limits)
     for r in tests:
         groups = index.split(*r["items"])
         for t in TARGETS:
-            n, k = [len(g) for g in groups], [len(g & index.hurt[t]) for g in groups]
+            n, k = [len(g & index.seen[t]) for g in groups], [len(g & index.hurt[t]) for g in groups]
             r[f"alone_{t}"] = index.rates(groups[1:], t)
             r[f"above_each_{t}"] = r[f"pass_{t}"] and all(n[j] and fisher_greater(k[0], n[0], k[0] + k[j], n[0] + n[j]) < level for j in (1, 2))
     return level

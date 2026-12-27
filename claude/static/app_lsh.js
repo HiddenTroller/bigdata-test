@@ -150,13 +150,13 @@
     text("rg-sub", `${only ? p.sgg + "의 통계 · " : ""}2020–2025년 건축물 화재 ${fmt(row.fires)}건`);
     const line = (name, value, usual) => `<dt>${name}</dt><dd>${value} <small>전국 ${usual}</small></dd>`;
     $("rg-year").innerHTML = line("연면적 100만㎡당 화재", count(y.fires) + "건", count(all.fires) + "건") +
-      Scores.TARGETS.map(t => line({prop: "재산피해가 큰 화재", cas: "사상자가 나온 화재", burn: "넓게 탄 화재"}[t], count(y[t]) + "건", count(all[t]) + "건")).join("") +
+      Scores.TARGETS.map(t => line({prop: "재산피해가 큰 화재", cas: "사상자가 나온 화재", burn: "건물 전체로 번진 화재"}[t], count(y[t]) + "건", count(all[t]) + "건")).join("") +
       line("인구 10만 명당 화재", count(row.per_100k) + "건", count(stats.nation.per_100k) + "건") + line("30년 이상 된 건축물", pct(row.old_share, 0), pct(stats.nation.old_share, 0));
     $("rg-table").innerHTML = `<table><thead><tr><th>피해</th><th>비율 (건수)</th><th>전국</th><th>조건으로 예상</th></tr></thead><tbody>` + Scores.TARGETS.map(t => {
       const v = row[t], where = v.expected < v.ci95[0] ? "예상보다 높음" : v.expected > v.ci95[1] ? "예상보다 낮음" : "예상과 비슷함";
       return `<tr><th>${NAMES[t]}</th><td><b>${pct(v.rate)}</b> (${fmt(v.hits)})<br><small>95% 구간 ${pct(v.ci95[0])}–${pct(v.ci95[1])}</small></td><td>${pct(stats.nation[t].rate)}</td><td>${pct(v.expected)}<br><small>${where}</small></td></tr>`;
     }).join("") + "</tbody></table>";
-    text("rg-note", (only ? "소방청 자료에 읍면동이 없어 시군구 값을 보여 줍니다. " : "") + "1년 값은 6년 평균 화재 수를 2025년 말 건축물 연면적과 주민등록 인구로 나눈 것입니다. ‘조건으로 예상’은 이 지역 화재의 건물·시간·날씨만 보고 계산한 비율이며, 실제와의 차이에는 시도마다 피해를 기록하는 방식의 차이가 섞여 있습니다.");
+    text("rg-note", (only ? "소방청 자료에 읍면동이 없어 시군구 값을 보여 줍니다. " : "") + "1년 값은 6년(확산은 5년) 평균 화재 수를 2025년 말 건축물 연면적과 주민등록 인구로 나눈 것입니다. ‘조건으로 예상’은 이 지역 화재의 건물·시간·날씨만 보고 계산한 비율입니다. 재산피해는 시도마다의 기록 방식을 맞춘 값이지만, 맞추고도 남은 차이가 실제와 예상의 차이에 섞여 있을 수 있습니다.");
     show("region-card", true);
     paintRegions();
   }
@@ -250,36 +250,40 @@
   }
 
   // ───────────── 범례 ─────────────
-  // 피해의 기준을 문장에 넣을 모양으로. "불이 났을 때 (재산피해가 5,132만 원 이상일) 가능성"
-  function damage(t, past = false, limit = score?.models[t].limit) {
-    if (t === "cas") return past ? "사상자가 나온" : "사상자가 나올";
-    if (!limit) return `${NAMES[t]}이 상위 5%에 ${past ? "든" : "들"}`;
-    return t === "prop" ? `재산피해가 ${fmt(Math.floor(limit / 10))}만 원 이상${past ? "인" : "일"}` : `${fmt(limit)}㎡ 이상 ${past ? "탄" : "탈"}`;
+  // 피해의 기준을 문장에 넣을 모양으로. "불이 났을 때 (재산피해가 상위 5%에 들) 가능성"
+  const DAMAGE = {prop: ["재산피해가 상위 5%에 들", "재산피해가 상위 5%에 든"], cas: ["사상자가 나올", "사상자가 나온"], burn: ["건물 전체나 옆 건물까지 번질", "건물 전체나 옆 건물까지 번진"]};
+  const damage = (t, past = false) => DAMAGE[t][past ? 1 : 0];
+  /** 그 피해를 어떻게 쟀는지. */
+  function measure(t) {
+    if (t === "cas" || !score) return "";
+    if (t === "burn") return "소방서가 적은 번진 범위(여러 층·건물 전체·옆 건물)로 잽니다. 2021년 화재부터 적혀 있습니다.";
+    const {prop, ratio} = score.metadata.limits, each = Object.values(ratio);
+    return `상위 5%는 2025년 가격으로 ${fmt(Math.floor(prop / 10))}만 원입니다. 피해액을 적는 방식이 시도마다 ${Math.min(...each).toFixed(1)}~${Math.max(...each).toFixed(1)}배로 달라 맞춘 금액입니다.`;
   }
   function legend() {
     const lv = level(), box = $("map-legend"), colors = ramp(mode);
     const row = (color, label, value) => `<div class="lg-row"><i class="lg-swatch" style="background:${color}"></i><span>${label}</span><b>${value}</b></div>`;
     const head = title => `<h2>${ICONS[mode]} ${title}</h2>`, note = t => `<p class="lg-note">${t}</p>`;
-    // 실제 비율은 2020–2023년으로 배운 모형으로 쟀고, 그때의 상위 5% 기준은 지금 지도의 기준과 조금 다르다
-    const limit = score?.models[mode].checked_limit, tested = "2020–2023년으로 배워 2024–2025년에 잰 값" + (mode === "prop" ? ` (그때의 기준 ${fmt(Math.floor(limit / 10))}만 원)` : mode === "burn" ? ` (그때의 기준 ${fmt(limit)}㎡)` : "");
-    const area = mode === "burn" ? note("탄 면적으로 재며, 옆 건물로 번질 가능성이 아닙니다.") : "";
+    // 실제 비율은 2023년까지의 화재로 배운 모형으로 쟀고, 그때의 상위 5% 기준은 지금 지도의 기준과 조금 다르다
+    const tested = `${mode === "burn" ? 2021 : 2020}–2023년으로 배워 2024–2025년에 잰 값` + (mode === "prop" && score ? ` (그때의 기준 ${fmt(Math.floor(score.metadata.checked_limits.prop / 10))}만 원)` : "");
+    const how = measure(mode) && note(measure(mode));
     let out = "";
     if (lv === "building" && score) {
       const spec = score.models[mode], checked = score.annual.checked_grades[mode];
       if (basis === "now") {
         out = head(`${NAMES[mode]} 위험`) + note(`불이 났을 때 ${esc(damage(mode))} 가능성의 순위`) + `<div class="lg-head"><span>점수</span><span>실제 비율</span></div>` +
           spec.checked_grades.map((g, i) => row(colors[g.grade], `${LABELS.now[g.grade]} ${80 - 20 * i}–${100 - 20 * i}`, pct(g.rate))).join("") +
-          row(GRAY, "자료 부족", "") + `<div class="lg-row"><i class="lg-swatch dashed"></i><span>모르는 속성에 따라 등급이 달라짐</span></div>` + note(`실제 비율은 ${tested}`) + area;
+          row(GRAY, "자료 부족", "") + `<div class="lg-row"><i class="lg-swatch dashed"></i><span>모르는 속성에 따라 등급이 달라짐</span></div>` + note(`실제 비율은 ${tested}`) + how;
       } else {
         out = head(`${NAMES[mode]} 1년 위험`) + note(`건물 1만 동에서 해마다 ${esc(damage(mode, true))} 화재가 나는 수의 전국 순위`) + `<div class="lg-head"><span>전국 건물 중</span><span>1만 동당 실제</span></div>` +
           checked.map(g => row(colors[g.grade], LABELS.year[g.grade], count(g.observed) + "건")).join("") + row(GRAY, "자료 부족", "") +
-          note(`실제 건수는 ${tested}. 상위 5% 건물에서 이런 화재의 ${pct(checked[0].hit_share + checked[1].hit_share, 0)}가 났습니다.`) + area;
+          note(`실제 건수는 ${tested}. 상위 5% 건물에서 이런 화재의 ${pct(checked[0].hit_share + checked[1].hit_share, 0)}가 났습니다.`) + how;
       }
     } else if (lv !== "building" && stats) {
       const cuts = regionCuts(lv);
       out = head(basis === "now" ? `${NAMES[mode]} 비율` : `${NAMES[mode]} 1년 발생`) +
         note(basis === "now" ? `건축물 화재 가운데 ${esc(damage(mode, true))} 비율` : `건축물 연면적 100만㎡당 해마다 ${esc(damage(mode, true))} 화재`) +
-        Scores.GRADES.map((g, i) => row(colors[g], i === 4 ? `${regionText(cuts[0])} 미만` : `${regionText(cuts[3 - i])} 이상`, "")).join("") + note(`2020–2025년. 전국 ${regionText(regionValue(stats.nation))}`);
+        Scores.GRADES.map((g, i) => row(colors[g], i === 4 ? `${regionText(cuts[0])} 미만` : `${regionText(cuts[3 - i])} 이상`, "")).join("") + note(`${mode === "burn" ? 2021 : 2020}–2025년. 전국 ${regionText(regionValue(stats.nation))}`) + how;
     }
     box.innerHTML = out + (mode === "prop" ? `<label class="lg-note"><input type="checkbox" id="shades"${shades ? " checked" : ""}> 색 대신 진하기로 구분</label>` : "");
     if ($("shades")) $("shades").onchange = e => {shades = e.target.checked; repaint();};
@@ -436,7 +440,7 @@
     const alone = rule => rule["alone_" + mode].map((v, k) => v == null ? "" : `${esc(short(rule.items[k]))}만 맞으면 ${pct(v)}`).filter(Boolean).join(", ");
     const card = (rule, i) => `<div class="pcy-rule-card" id="rule-R${i + 1}">
       <div class="pcy-rule-top"><div class="pcy-tags"><b>R${i + 1}</b>${rule.items.map(x => `<span class="pcy-tag">${esc(x)}</span>`).join("")}</div><span class="pcy-lift-badge">평균의 ${rule["lift_" + mode].toFixed(1)}배</span></div>
-      <div class="pcy-stats-line">소방청 ${fmt(rule.total_fires)}건 중 ${fmt(rule["count_" + mode])}건 (<b>${pct(rule["rate_" + mode])}</b>) · ${alone(rule)}<br>${rule["above_each_" + mode] ? "두 조건이 함께일 때 더 잦습니다." : "조건 하나일 때와의 차이는 뚜렷하지 않습니다."} 발화: <b>${esc(rule.top_cause)}</b></div></div>`;
+      <div class="pcy-stats-line">소방청 ${fmt(rule["n_" + mode])}건 중 ${fmt(rule["count_" + mode])}건 (<b>${pct(rule["rate_" + mode])}</b>) · ${alone(rule)}<br>${rule["above_each_" + mode] ? "두 조건이 함께일 때 더 잦습니다." : "조건 하나일 때와의 차이는 뚜렷하지 않습니다."} 발화: <b>${esc(rule.top_cause)}</b></div></div>`;
     $("ic-rules").innerHTML = found.slice(0, 3).map(card).join("") + (found.length > 3 ? `<details><summary>나머지 ${found.length - 3}개</summary>${found.slice(3).map((x, i) => card(x, i + 3)).join("")}</details>` : "") ||
       `<p class="muted-note">지금 조건에서 본페로니 검정을 통과한 ${NAMES[mode]} 규칙이 발동하지 않았습니다. 안전하다는 뜻은 아닙니다.</p>`;
   }
@@ -479,7 +483,7 @@
       const card = (c, i) => `<div class="lsh-case-card" id="case-C${i + 1}">
         <div class="lsh-case-top"><span class="lsh-sim-badge">C${i + 1} · 유사도 ${Math.round(100 * c.jaccard)}%</span><span class="lsh-dmg-badge">${esc(c.property_display)}</span></div>
         <div class="lsh-case-title">${esc(c.date)} · ${esc(c.region)}${c.center ? ` (${esc(c.center)})` : ""}</div>
-        <div class="lsh-case-meta">${esc(c.place)} · ${esc(c.structure)}<br>원인: <b>${esc(c.cause)}</b> · 확산: ${esc(c.spread)} · <b class="${c.has_casualty ? "cas-count" : ""}">${esc(c.casualties)}</b><br>조건 ${c.conditions_total}개 중 ${c.conditions_matched}개 일치 · 소실 ${fmt(c.burnt_area)}㎡${c.minutes == null ? "" : ` · 접수에서 완진까지 ${fmt(c.minutes)}분`}</div></div>`;
+        <div class="lsh-case-meta">${esc(c.place)} · ${esc(c.structure)}<br>원인: <b>${esc(c.cause)}</b> · 확산: ${esc(c.spread)}${c.reach ? `, ${esc(c.reach)}` : ""} · <b class="${c.has_casualty ? "cas-count" : ""}">${esc(c.casualties)}</b><br>조건 ${c.conditions_total}개 중 ${c.conditions_matched}개 일치 · 소실 ${fmt(c.burnt_area)}㎡${c.minutes == null ? "" : ` · 접수에서 완진까지 ${fmt(c.minutes)}분`}</div></div>`;
       const counts = Scores.TARGETS.map(t => `${NAMES[t]} ${fmt(here.counts[t])}건`).join(", ");
       const banner = !here.region_label ? "" : here.total_fires
         ? `📍 <b>${esc(here.region_label)}</b> 내 같은 용도(${use}) 6개년 화재 <b>${fmt(here.total_fires)}건</b>. 이 가운데 피해가 컸던 화재: ${counts}.${here.top_cause ? ` 가장 많은 발화요인: <b>${esc(here.top_cause)}</b>` : ""}`
@@ -508,7 +512,7 @@
     if (!r) return;
     $("btn-ai").disabled = true;
     $("ic-ai").innerHTML = `<div class="ai-loading">체크리스트를 만드는 중입니다.</div>`;
-    const found = Scores.rulesFor(rules.pairs, mode, r.items).slice(0, 3).map(x => ({items: x.items, total_fires: x.total_fires, count: x["count_" + mode], rate: x["rate_" + mode], lift: x["lift_" + mode], top_cause: x.top_cause}));
+    const found = Scores.rulesFor(rules.pairs, mode, r.items).slice(0, 3).map(x => ({items: x.items, total_fires: x["n_" + mode], count: x["count_" + mode], rate: x["rate_" + mode], lift: x["lift_" + mode], top_cause: x.top_cause}));
     const known = Object.fromEntries(["usage", "usage_detail", "structure", "roof", "floors", "total_area_m2", "built_year", "static_basket"].map(k => [k, p[k]]));
     const css = {"긴급": "urgent", "중요": "important", "권장": "normal"};
     request("ai", "/api/ai/checklist", {target: mode, building: known, result: {score: r.score, grade: r.grade}, environment: Scores.envItems(env), rules: found, cases: cases.slice(0, 4), peers}, d => {

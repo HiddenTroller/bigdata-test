@@ -36,98 +36,104 @@
   "DTH_CNT": "사망",
   "INJPSN_CNT": "부상"
  },
+ "second_source": {
+  "rows": 123299,
+  "matched": 123283,
+  "missing_since_2021": 126,
+  "different_deaths": 1
+ },
  "by_year": [
   {
    "year": 2020,
    "fires": 24929,
-   "own_limit_prop": 43649.0,
-   "own_limit_burn": 72.0,
-   "prop": 0.0421,
+   "recorded_top5": 43649.0,
+   "real_top5": 57355,
+   "prop": 0.0491,
    "cas": 0.0507,
-   "burn": 0.0525
+   "burn": null
   },
   {
    "year": 2021,
    "fires": 23997,
-   "own_limit_prop": 47477.0,
-   "own_limit_burn": 80.0,
-   "prop": 0.0468,
+   "recorded_top5": 47477.0,
+   "real_top5": 55950,
+   "prop": 0.0494,
    "cas": 0.0533,
-   "burn": 0.0554
+   "burn": 0.1415
   },
   {
    "year": 2022,
    "fires": 25439,
-   "own_limit_prop": 53384.0,
-   "own_limit_burn": 73.0,
-   "prop": 0.0511,
+   "recorded_top5": 53384.0,
+   "real_top5": 56661,
+   "prop": 0.0505,
    "cas": 0.0578,
-   "burn": 0.0528
+   "burn": 0.1496
   },
   {
    "year": 2023,
    "fires": 25108,
-   "own_limit_prop": 52730.0,
-   "own_limit_burn": 70.0,
-   "prop": 0.0507,
+   "recorded_top5": 52730.0,
+   "real_top5": 54173,
+   "prop": 0.048,
    "cas": 0.0546,
-   "burn": 0.0505
+   "burn": 0.133
   },
   {
    "year": 2024,
    "fires": 24411,
-   "own_limit_prop": 55509.0,
-   "own_limit_burn": 66.0,
-   "prop": 0.0531,
+   "recorded_top5": 55509.0,
+   "real_top5": 56064,
+   "prop": 0.0495,
    "cas": 0.0572,
-   "burn": 0.0489
+   "burn": 0.1277
   },
   {
    "year": 2025,
    "fires": 24454,
-   "own_limit_prop": 59594.0,
-   "own_limit_burn": 65.0,
-   "prop": 0.0563,
+   "recorded_top5": 59594.0,
+   "real_top5": 59594,
+   "prop": 0.0536,
    "cas": 0.0584,
-   "burn": 0.0481
+   "burn": 0.1369
   }
  ],
  "missing": {
   "용도": {
    "share": 0.0711,
-   "prop": 0.0159,
+   "prop": 0.0171,
    "cas": 0.0273,
-   "burn": 0.0165
+   "burn": 0.33
   },
   "구조": {
    "share": 0.082,
-   "prop": 0.046,
+   "prop": 0.0447,
    "cas": 0.0373,
-   "burn": 0.0314
+   "burn": 0.3073
   },
   "지붕": {
    "share": 0.136,
-   "prop": 0.0692,
+   "prop": 0.0664,
    "cas": 0.0468,
-   "burn": 0.0495
+   "burn": 0.2341
   },
   "층수": {
    "share": 0.0036,
-   "prop": 0.0304,
+   "prop": 0.0266,
    "cas": 0.0266,
-   "burn": 0.0436
+   "burn": 0.0839
   },
   "연면적": {
    "share": 0.0111,
-   "prop": 0.025,
+   "prop": 0.0256,
    "cas": 0.036,
-   "burn": 0.0225
+   "burn": 0.1493
   },
   "습도": {
    "share": 0.0451,
-   "prop": 0.0277,
+   "prop": 0.0324,
    "cas": 0.0471,
-   "burn": 0.0399
+   "burn": 0.0961
   }
  },
  "weather": {

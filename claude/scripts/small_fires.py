@@ -1,13 +1,15 @@
 """어떤 불이 잦고, 소규모 화재와 피해가 큰 화재는 무엇이 다른가. 불이 난 뒤에 아는 값(발화요인·기기·도착 시간)까지 쓰는 설명 분석이며 점수에는 쓰지 않는다.
 
 - 잦은 장면: 용도 + 발화요인 + 최초착화물의 세 항목이 1% 이상 함께 나온 조합. A-Priori와 PCY를 세 항목까지 돌리고, 바로 센 값과도 맞춘다.
-- 소규모:    사상자 없음 + 재산피해 100만 원 미만. 건축물 화재 재산피해의 중앙값이 87만 원이라 대략 아래쪽 절반이다.
+- 소규모:    사상자 없음 + 기록된 재산피해 100만 원 미만. 건축물 화재 재산피해의 중앙값이 87만 원이라 대략 아래쪽 절반이다.
 - 조기 진압: 소규모 가운데 신고 접수부터 완진까지 10분 이하.
 - 큰 피해:   재산피해 상위 5% (규칙·점수와 같은 기준).
+- 초기소화:  소방대가 오기 전에 무엇으로 끄려 했나 (두 번째 원자료의 초기소화활동, 2021년부터).
 
 원자료의 한계
 - 불이 난 곳이 실내인지 실외인지 적은 칸이 없다. 발화층은 모든 건물 화재에 적혀 있어 실내의 근거가 되지 못한다.
-- 누가 껐는지(자체 진압 여부) 적은 칸이 없다. 소방대가 도착한 시각과 완진 시각이 같은 화재는 '도착했을 때 이미 꺼졌거나 곧 꺼진' 화재라고만 말할 수 있다.
+- 초기소화활동은 60%가 빈칸이다. 하지 않은 것인지 적지 않은 것인지 구별할 수 없어, 빈칸을 '하지 않음'으로 부르지 않는다.
+- 누가 불을 껐는지(자체 진압 여부) 적은 칸은 없다. 소방대가 도착한 시각과 완진 시각이 같은 화재는 '도착했을 때 이미 꺼졌거나 곧 꺼진' 화재라고만 말할 수 있다.
 
 실행: python scripts/small_fires.py   →  data/small_fires.json
 """
@@ -26,14 +28,16 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from scripts import fire_data, metrics, mining, scoring  # noqa: E402
-from scripts.fire_data import cell, known, parse_dt, to_float  # noqa: E402
+from scripts.fire_data import WIDE, cell, known, parse_dt  # noqa: E402
 from scripts.mine_pcy_bonferroni_rules import ALPHA, RULES_NAME, fisher_greater  # noqa: E402
 from scripts.similar_fire_lsh import QUICK_MINUTES, SMALL_DAMAGE  # noqa: E402
 
 SMALL_NAME = "small_fires.json"
 # 기록에서 원인을 밝히지 못한 것도 큰 피해 화재의 특징이라 이 분석에서는 '미상'을 버리지 않는다.
 CAUSES = (("발화요인", "IGTN_DMNT_LCLSF_NM"), ("발화요인(상세)", "IGTN_DMNT_SCLSF_NM"), ("발화기기", "IGTN_ISTR_LCLSF_NM"), ("최초착화물", "FRST_IGOBJ_LCLSF_NM"))
-COLUMNS = (*fire_data.BASKET_COLUMNS, *(c for _, c in CAUSES), "PRPT_DAM_AMT", "DTH_CNT", "INJPSN_CNT", "GRNDS_ARVL_DT", "PRFECT_POTFR_DT")
+COLUMNS = ("FIRE_TYPE_NM", "WRINV_NO", "RCPT_DT", *(c for _, c in CAUSES), "GRNDS_ARVL_DT", "PRFECT_POTFR_DT")
+# 초기소화활동에 적힌 값 → 화면에 쓸 이름. '피난방송 및 대피유도'는 불을 끄려 한 것이 아니라 뺀다.
+FIRST_AID = {"소화기사용": "소화기", "옥내,옥외소화전사용": "소화전", "양동이, 모래사용": "양동이·모래", "기타(초기소화활동)": "그 밖의 방법"}
 PATTERN_SUPPORT, TOP = 0.01, 8
 
 
@@ -43,17 +47,19 @@ def minutes(row: dict[str, str], start: str, end: str) -> float | None:
 
 
 def read() -> list[dict[str, Any]]:
+    """건축물 화재에 불이 난 뒤의 값들을 붙인다. large는 재산피해가 규칙·점수와 같은 기준을 넘었는지다."""
+    building = fire_data.load_building_fires()[1]
+    large = fire_data.labels(building, "prop", fire_data.load_json(RULES_NAME)["metadata"]["limits"])
+    first = fire_data.read_detail("초기소화활동")
     fires = []
-    for row in fire_data.iter_rows(COLUMNS):
-        if not fire_data.is_building_fire(row):
-            continue
-        hurt = (to_float(row["DTH_CNT"]) or 0) + (to_float(row["INJPSN_CNT"]) or 0)
+    for f, big, row in zip(building, large, filter(fire_data.is_building_fire, fire_data.iter_rows(COLUMNS)), strict=True):
+        assert f["id"] == cell(row, "WRINV_NO")
         fires.append(
             {
-                "basket": fire_data.build_basket(row),
+                **f,
+                "large": big,
+                "first": first.get(f["id"]),
                 "after": {f"{name}:{cell(row, column) or '기록 없음'}" for name, column in CAUSES},
-                "prop": to_float(row["PRPT_DAM_AMT"]) or 0.0,
-                "hurt": hurt,
                 "kitchen": cell(row, "IGTN_ISTR_LCLSF_NM") == "주방기기" or cell(row, "IGTN_DMNT_SCLSF_NM") == "음식물 조리중",
                 "electric": known(row, "IGTN_DMNT_LCLSF_NM") == "전기적 요인",
                 "arrive": minutes(row, "RCPT_DT", "GRNDS_ARVL_DT"),
@@ -93,7 +99,7 @@ def patterns(one: list[dict[str, Any]], other: list[dict[str, Any]]) -> list[dic
 SCENE = ("장소중", "발화요인", "최초착화물")
 
 
-def scenes(fires: list[dict[str, Any]], limit: float) -> dict[str, Any]:
+def scenes(fires: list[dict[str, Any]]) -> dict[str, Any]:
     """자주 나온 '용도 + 발화요인 + 최초착화물'. 셋 가운데 하나라도 미상·기타면 뺀다."""
     known_fires = []
     for f in fires:
@@ -111,8 +117,8 @@ def scenes(fires: list[dict[str, Any]], limit: float) -> dict[str, Any]:
         raise ValueError("세 항목 조합: A-Priori, PCY, 바로 센 값이 서로 다릅니다.")
     pairs, prop, hurt = Counter(t[:2] for t, _ in known_fires), Counter(), Counter()
     for t, f in known_fires:
-        prop[t] += f["prop"] >= limit
-        hurt[t] += f["hurt"] > 0
+        prop[t] += f["large"]
+        hurt[t] += f["cas"] > 0
     rows = [
         {"items": list(t), "n": c, "share": round(c / n, 4), "confidence": round(c / pairs[t[:2]], 4), "prop": round(prop[t] / c, 4), "cas": round(hurt[t] / c, 4)}
         for t, c in direct.most_common() if c >= minimum
@@ -120,16 +126,46 @@ def scenes(fires: list[dict[str, Any]], limit: float) -> dict[str, Any]:
     return {"n": n, "left_out": len(fires) - n, "min_count": minimum, "prop": round(prop.total() / n, 4), "cas": round(hurt.total() / n, 4), "pair_candidates": [how_one["c2_candidates"], how_two["c2_candidates"]], "rows": rows}
 
 
+def first_aid(fires: list[dict[str, Any]]) -> dict[str, Any]:
+    """초기소화의 종류마다: 도착했을 때 이미 꺼져 있던 비율과 넓게 번진 비율. 용도·연면적이 같은 빈칸 화재와도 견준다.
+
+    불이 작아서 소화기로 끌 수 있었던 것일 수도 있으므로 효과라고 부르지 않는다.
+    """
+    recorded = [f for f in fires if f["first"] is not None and f["reach"] and f["fight"] is not None]
+    blank: dict[Any, list[int]] = {}
+    for f in recorded:
+        if not f["first"]:
+            n = blank.setdefault((f["place"][1], fire_data.area_item(f["area"])), [0, 0, 0])
+            n[0] += 1
+            n[1] += f["reach"] in WIDE
+            n[2] += f["fight"] == 0
+    rows = []
+    for value, name in (*FIRST_AID.items(), ("", "빈칸")):
+        mine = [f for f in recorded if f["first"] == value]
+        alike = [blank[c] for f in mine if (c := (f["place"][1], fire_data.area_item(f["area"]))) in blank]
+        rows.append(
+            {
+                "name": name,
+                "n": len(mine),
+                "share": round(len(mine) / len(recorded), 4),
+                "wide": round(sum(f["reach"] in WIDE for f in mine) / len(mine), 4),
+                "wide_alike": round(math.fsum(b[1] / b[0] for b in alike) / len(alike), 4),
+                "out_on_arrival": round(sum(f["fight"] == 0 for f in mine) / len(mine), 4),
+                "out_alike": round(math.fsum(b[2] / b[0] for b in alike) / len(alike), 4),
+            }
+        )
+    return {"n": len(recorded), "years": [min(f["year"] for f in recorded), max(f["year"] for f in recorded)], "rows": rows}
+
+
 def main() -> None:
     fires = read()
-    limit = fire_data.load_json(RULES_NAME)["metadata"]["limits"]["prop"]
-    small = [f for f in fires if f["hurt"] == 0 and f["prop"] < SMALL_DAMAGE]
+    small = [f for f in fires if f["cas"] == 0 and f["prop"] < SMALL_DAMAGE]
     quick = [f for f in small if f["total"] is not None and 0 < f["total"] <= QUICK_MINUTES]
-    large = [f for f in fires if f["prop"] >= limit]
+    large = [f for f in fires if f["large"]]
     groups = {"small": ("소규모", small), "quick": ("조기 진압", quick), "large": ("큰 피해", large), "all": ("건축물 화재 전체", fires)}
     out: dict[str, Any] = {
         "median_damage_thousand_krw": statistics.median(f["prop"] for f in fires),
-        "definitions": {"small": "사상자 없음, 재산피해 100만 원 미만", "quick": f"소규모 가운데 접수부터 완진까지 {QUICK_MINUTES}분 이하", "large": f"재산피해 {limit:,.0f}천원 이상 (상위 5%)"},
+        "definitions": {"small": "사상자 없음, 재산피해 100만 원 미만", "quick": f"소규모 가운데 접수부터 완진까지 {QUICK_MINUTES}분 이하", "large": "재산피해 상위 5% (물가와 시도마다의 기록 방식을 맞춘 금액)"},
         "groups": {},
         "causes": {},
     }
@@ -158,7 +194,10 @@ def main() -> None:
         for r in out["patterns"][key]:
             print(f"   {' + '.join(r['items'])}: {r['share']:.1%} 대 {r['other_share']:.1%} ({r['ratio']}배)")
 
-    out["scenes"] = s = scenes(fires, limit)
+    out["first_aid"] = a = first_aid(fires)
+    print(f"초기소화활동 ({a['n']:,}건): " + ", ".join(f"{r['name']} {r['share']:.1%} (넓게 번짐 {r['wide']:.1%}, 조건이 같은 빈칸 화재 {r['wide_alike']:.1%}; 도착 때 꺼짐 {r['out_on_arrival']:.1%}, {r['out_alike']:.1%})" for r in a["rows"]))
+
+    out["scenes"] = s = scenes(fires)
     print(f"잦은 장면 {len(s['rows'])}가지 (셋을 모두 아는 화재 {s['n']:,}건, 평균 재산피해 {s['prop']:.1%}, 인명피해 {s['cas']:.1%}), PCY 후보 쌍 {s['pair_candidates']}")
     for r in s["rows"][:TOP]:
         print(f"   {' + '.join(i.split(':', 1)[1] for i in r['items'])}: {r['n']:,}건 ({r['share']:.1%}), 재산피해 {r['prop']:.1%}, 인명피해 {r['cas']:.1%}")
@@ -171,7 +210,7 @@ def main() -> None:
     for k in range(5):
         lo, hi = (edges[k - 1] if k else 0), (edges[k] if k < 4 else math.inf)
         part = [f for f in timed if lo <= f["arrive"] < hi]
-        actual, expected = sum(f["prop"] >= limit for f in part), math.fsum(model.probability(f["basket"]) for f in part)
+        actual, expected = sum(f["large"] for f in part), math.fsum(model.probability(f["basket"]) for f in part)
         low, high = metrics.wilson(actual, len(part))
         out["arrival"].append({"from": round(lo, 1), "to": None if hi == math.inf else round(hi, 1), "n": len(part), "rate": round(actual / len(part), 4), "expected": round(expected / len(part), 4), "ratio": round(actual / expected, 3), "ratio_ci95": [round(low * len(part) / expected, 3), round(high * len(part) / expected, 3)]})
         r = out["arrival"][-1]

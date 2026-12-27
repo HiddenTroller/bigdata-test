@@ -10,9 +10,9 @@
 - 시간대·계절은 신고 접수 시각(RCPT_DT) 기준이다. 원자료에 발화 시각 칸이 없다.
 
 피해 세 가지
-- prop 재산피해: 건축물 화재 재산피해액 상위 5%
+- prop 재산피해: 재산피해액 상위 5%. 물가와 시도마다의 기록 방식을 맞춘 금액으로 잰다 (damage_limits)
 - cas  인명피해: 사상자 1명 이상
-- burn 확산:     건축물 화재 소실면적 상위 5%
+- burn 확산:     건물 전체·여러 층·옆 건물까지 번짐. 원자료의 '연소확대범위'이며 2021년 화재부터 적혀 있다
 소방청의 '대형화재'(사망 5명·사상 10명·재산피해 50억 원 이상)와는 다른 기준이다. is_official_major() 참고.
 """
 
@@ -20,14 +20,17 @@ from __future__ import annotations
 
 import csv
 import gzip
+import math
 import sys
+from bisect import bisect_left
+from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from scripts import regions
-from scripts.dataset import dataset
+from scripts.dataset import DETAIL, dataset
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
@@ -147,7 +150,14 @@ AREA_ITEMS = ("연면적:100㎡미만", "연면적:100-200㎡", "연면적:200-3
 TRAIN_YEARS, TEST_YEARS = (2020, 2021, 2022, 2023), (2024, 2025)
 TARGETS = ("prop", "cas", "burn")
 TARGET_NAMES = {"prop": "재산피해", "cas": "인명피해", "burn": "확산"}
-TARGET_DEFS = {"prop": "재산피해액 상위 5%", "cas": "사상자 1명 이상", "burn": "소실면적 상위 5%"}
+TARGET_DEFS = {"prop": "재산피해액 상위 5%", "cas": "사상자 1명 이상", "burn": "건물 전체·여러 층·옆 건물까지 번짐"}
+LARGE_SHARE = 0.05
+WIDE = frozenset({"발화건물 전체 연소", "다수층 연소", "인근 건물로 연소"})  # 나머지 둘은 '발화지점만 연소'와 '발화층만 연소'
+
+# 건설공사비지수 (2020년 = 100, 한국건설기술연구원). 출처는 data/stock/README.md. 2025년은 열두 달의 평균이다.
+# 화재 피해액은 건물을 새로 짓는 값에서 출발해 매기므로, 소비자물가가 아니라 공사비로 물가를 맞춘다.
+COST_INDEX = {2020: 100.0, 2021: 111.5, 2022: 123.8, 2023: 127.9, 2024: 130.1, 2025: 131.4}
+PRICE_YEAR = 2025
 
 VOCABULARY: tuple[str, ...] = tuple(
     sorted(
@@ -294,6 +304,15 @@ def iter_rows(columns: Iterable[str] | None = None) -> Iterator[dict[str, str]]:
             yield {n: line[i] for n, i in zip(names, where)}
 
 
+def read_detail(column: str) -> dict[str, str]:
+    """조사서번호 → 두 번째 원자료(2021년 이후 건축물 화재)의 한 칸."""
+    with gzip.open(dataset(DETAIL), "rt", encoding="cp949", newline="") as f:
+        reader = csv.reader(f)
+        header = next(reader)
+        key, value = header.index("조사서번호"), header.index(column)
+        return {line[key].strip(): sys.intern(line[value].strip()) for line in reader}
+
+
 def is_building_fire(row: dict[str, str]) -> bool:
     return cell(row, "FIRE_TYPE_NM") == BUILDING_FIRE_TYPE
 
@@ -303,7 +322,7 @@ BASKET_COLUMNS = (
     "GRND_NOFL", "BLDG_GFA", "RCPT_DT", "HR_UNIT_HUM", "HR_UNIT_WSPD_INFO",
 )
 FIRE_COLUMNS = (
-    *BASKET_COLUMNS, "FCLT_PLC_SCLSF_NM", "PRPT_DAM_AMT", "DTH_CNT", "INJPSN_CNT", "SO_AREA", "IGTN_DMNT_LCLSF_NM", "CMBS_EXPOBJ_LCLSF_NM", "CTPV_NM", "SGG_NM",
+    "WRINV_NO", *BASKET_COLUMNS, "FCLT_PLC_SCLSF_NM", "PRPT_DAM_AMT", "DTH_CNT", "INJPSN_CNT", "SO_AREA", "IGTN_DMNT_LCLSF_NM", "CMBS_EXPOBJ_LCLSF_NM", "CTPV_NM", "SGG_NM",
 )
 
 
@@ -340,6 +359,7 @@ def load_building_fires() -> tuple[int, list[dict[str, Any]]]:
     total = 0
     fires: list[dict[str, Any]] = []
     shared: dict[Any, Any] = {}  # 같은 장바구니·장소는 한 벌만 둔다
+    reach = read_detail("연소확대범위")
     for row in iter_rows(FIRE_COLUMNS):
         total += 1
         if not is_building_fire(row):
@@ -349,16 +369,20 @@ def load_building_fires() -> tuple[int, list[dict[str, Any]]]:
         sido = regions.SIDO.get(cell(row, "CTPV_NM"), "")  # 강원도 → 강원특별자치도처럼 지금 이름으로
         dead, hurt = int(to_float(row["DTH_CNT"]) or 0), int(to_float(row["INJPSN_CNT"]) or 0)
         place = (cell(row, "FCLT_PLC_LCLSF_NM"), cell(row, "FCLT_PLC_MCLSF_NM"), cell(row, "FCLT_PLC_SCLSF_NM"))
+        amount, year = to_float(row["PRPT_DAM_AMT"]) or 0.0, received.year if received else None
         fires.append(
             {
+                "id": cell(row, "WRINV_NO"),
                 "basket": shared.setdefault(basket, basket),
-                "prop": to_float(row["PRPT_DAM_AMT"]) or 0.0,  # 천원
+                "prop": amount,  # 기록된 금액, 천원
+                "real": real_amount(amount, year),  # 2025년 가격, 천원
                 "cas": dead + hurt,
                 "dead": dead,
-                "burn": to_float(row["SO_AREA"]) or 0.0,  # ㎡
+                "burn": to_float(row["SO_AREA"]) or 0.0,  # 소실면적 ㎡
+                "reach": reach.get(cell(row, "WRINV_NO"), ""),  # 연소확대범위. 2020년 화재에는 없다
                 "floors": to_float(row["GRND_NOFL"]),
                 "area": to_float(row["BLDG_GFA"]) or None,  # 연면적 ㎡
-                "year": received.year if received else None,
+                "year": year,
                 "hour": received.hour if received else None,
                 "month": received.month if received else None,
                 "place": shared.setdefault(place, place),
@@ -372,20 +396,78 @@ def load_building_fires() -> tuple[int, list[dict[str, Any]]]:
 
 
 # ───────────── 피해 기준 ─────────────
-def top_share_limit(values: Iterable[float], share: float = 0.05) -> float:
+def real_amount(amount: float, year: int | None) -> float:
+    """그해의 금액을 2025년 가격으로 바꾼다."""
+    return amount * COST_INDEX[PRICE_YEAR] / COST_INDEX.get(year or PRICE_YEAR, COST_INDEX[PRICE_YEAR])
+
+
+def top_share_limit(values: Iterable[float], share: float = LARGE_SHARE) -> float:
     """이 값 이상이면 상위 share에 드는 경계."""
     ordered = sorted(values)
     return ordered[int(len(ordered) * (1 - share))]
 
 
-def damage_limits(fires: list[dict[str, Any]], share: float = 0.05) -> dict[str, float]:
-    """피해 종류별 기준값. 이 값 이상이면 '피해가 큰 화재'다. 반드시 학습에 쓰는 화재로만 계산한다."""
-    return {"prop": top_share_limit((f["prop"] for f in fires), share), "cas": 1, "burn": top_share_limit((f["burn"] for f in fires), share)}
+def sido_ratios(fires: Iterable[dict[str, Any]]) -> dict[str, float]:
+    """시도마다 같은 화재의 재산피해를 전국 평균의 몇 배로 적는가.
+
+    용도·연면적·번진 범위가 같은 화재라면 어느 시도에서나 같은 비율로 '큰 피해'가 되어야 한다고 본다.
+    그렇게 될 때까지 시도마다의 기준 금액을 고치고(간접 표준화), 그 금액이 전국 평균의 몇 배인지를 돌려준다.
+    시도마다 상위 5%를 잘라 내는 방법은 쓰지 않는다. 불이 실제로 더 크게 번지는 시도의 차이까지 지워 버린다 (scripts/check_limits.py).
+    """
+    cells: dict[Any, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    amounts: dict[str, list[float]] = defaultdict(list)
+    for f in fires:
+        if f["reach"] and f["sido"]:
+            cells[(f["place"][1], area_item(f["area"]), f["reach"])][f["sido"]].append(f["real"])
+            amounts[f["sido"]].append(f["real"])
+    if not amounts:
+        return {}
+    for values in (*amounts.values(), *(v for c in cells.values() for v in c.values())):
+        values.sort()
+    n = sum(map(len, amounts.values()))
+    limit = dict.fromkeys(sorted(amounts), top_share_limit(v for values in amounts.values() for v in values))
+    for _ in range(300):
+        expected = dict.fromkeys(limit, 0.0)  # 조건이 같은 전국 화재만큼 기준을 넘는다면 시도마다 몇 건인가
+        for part in cells.values():
+            rate = sum(len(v) - bisect_left(v, limit[s]) for s, v in part.items()) / sum(map(len, part.values()))
+            for s, v in part.items():
+                expected[s] += rate * len(v)
+        whole = LARGE_SHARE * n / sum(expected.values())
+        moved = {s: math.sqrt(old * max(1.0, amounts[s][min(len(amounts[s]) - 1, max(0, round(len(amounts[s]) - whole * expected[s])))])) for s, old in limit.items()}
+        change = max(abs(math.log(moved[s] / old)) for s, old in limit.items())
+        limit = moved
+        if change < 0.002:
+            break
+    usual = math.fsum(len(amounts[s]) * math.log(v) for s, v in limit.items()) / n
+    return {s: round(math.exp(math.log(v) - usual), 3) for s, v in limit.items()}
 
 
-def labels(fires: list[dict[str, Any]], target: str, limits: dict[str, float]) -> list[bool]:
-    limit = limits[target]
-    return [f[target] >= limit for f in fires]
+def usual_amount(f: dict[str, Any], limits: dict[str, Any]) -> float:
+    """물가와 기록 방식을 맞춘 재산피해: 2025년 가격으로, 전국 평균의 방식으로 적었을 때의 금액 (천원)."""
+    return f["real"] / limits["ratio"].get(f["sido"], 1.0)
+
+
+def damage_limits(fires: list[dict[str, Any]], share: float = LARGE_SHARE) -> dict[str, Any]:
+    """피해 기준. 반드시 학습에 쓰는 화재로만 계산한다.
+
+    prop은 맞춘 재산피해의 기준 금액(천원), ratio는 시도마다의 배율이다. 어느 시도의 기록된 금액으로는 prop × ratio가 기준이 된다.
+    """
+    limits = {"cas": 1, "ratio": sido_ratios(fires)}
+    return {"prop": round(top_share_limit((usual_amount(f, limits) for f in fires), share), 1), **limits}
+
+
+def labels(fires: list[dict[str, Any]], target: str, limits: dict[str, Any]) -> list[Any]:
+    """화재마다 피해가 컸는지. 확산은 번진 범위가 적히지 않은 화재에서 None이다. 그런 화재를 빼려면 labelled를 먼저 쓴다."""
+    if target == "prop":
+        return [usual_amount(f, limits) >= limits["prop"] for f in fires]
+    if target == "cas":
+        return [f["cas"] >= limits["cas"] for f in fires]
+    return [f["reach"] in WIDE if f["reach"] else None for f in fires]
+
+
+def labelled(fires: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
+    """그 피해가 컸는지 알 수 있는 화재."""
+    return [f for f in fires if f["reach"]] if target == "burn" else fires
 
 
 def is_official_major(f: dict[str, Any]) -> bool:

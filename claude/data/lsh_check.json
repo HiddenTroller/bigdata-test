@@ -5,11 +5,11 @@
  "new_queries": {
   "overall": {
    "n": 688,
-   "lsh_only": 0.9419,
+   "lsh_only": 0.9385,
    "automatic": 0.999,
-   "lsh_only_same_id": 0.9176,
-   "automatic_same_id": 0.9913,
-   "identical": 673,
+   "lsh_only_same_id": 0.9138,
+   "automatic_same_id": 0.9922,
+   "identical": 674,
    "methods": {
     "LSH": 329,
     "전수 (LSH 후보가 모자람)": 1,
@@ -23,9 +23,9 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9889,
-    "automatic_same_id": 0.9889,
-    "identical": 29,
+    "lsh_only_same_id": 0.9778,
+    "automatic_same_id": 0.9778,
+    "identical": 28,
     "methods": {
      "LSH": 30
     }
@@ -101,8 +101,8 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9556,
-    "automatic_same_id": 0.9556,
+    "lsh_only_same_id": 0.9667,
+    "automatic_same_id": 0.9667,
     "identical": 28,
     "methods": {
      "LSH": 30
@@ -114,9 +114,9 @@
     "n": 30,
     "lsh_only": 0.9778,
     "automatic": 0.9778,
-    "lsh_only_same_id": 0.9667,
-    "automatic_same_id": 0.9667,
-    "identical": 28,
+    "lsh_only_same_id": 0.9778,
+    "automatic_same_id": 0.9778,
+    "identical": 29,
     "methods": {
      "LSH": 30
     }
@@ -141,9 +141,9 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9778,
-    "automatic_same_id": 0.9778,
-    "identical": 28,
+    "lsh_only_same_id": 0.9889,
+    "automatic_same_id": 0.9889,
+    "identical": 29,
     "methods": {
      "LSH": 30
     }
@@ -165,7 +165,7 @@
     "sets": 807,
     "fires": 1074,
     "n": 30,
-    "lsh_only": 0.9556,
+    "lsh_only": 0.9667,
     "automatic": 1.0,
     "lsh_only_same_id": 0.9,
     "automatic_same_id": 1.0,
@@ -180,7 +180,7 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9667,
+    "lsh_only_same_id": 0.9556,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -191,9 +191,9 @@
     "sets": 672,
     "fires": 950,
     "n": 30,
-    "lsh_only": 0.9667,
+    "lsh_only": 0.9778,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9111,
+    "lsh_only_same_id": 0.9444,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -204,9 +204,9 @@
     "sets": 481,
     "fires": 628,
     "n": 30,
-    "lsh_only": 0.9556,
+    "lsh_only": 0.9333,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9333,
+    "lsh_only_same_id": 0.8889,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -230,7 +230,7 @@
     "sets": 428,
     "fires": 715,
     "n": 30,
-    "lsh_only": 0.9222,
+    "lsh_only": 0.9333,
     "automatic": 1.0,
     "lsh_only_same_id": 0.8889,
     "automatic_same_id": 1.0,
@@ -243,9 +243,9 @@
     "sets": 415,
     "fires": 686,
     "n": 30,
-    "lsh_only": 0.9889,
+    "lsh_only": 0.9556,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9778,
+    "lsh_only_same_id": 0.9222,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -258,7 +258,7 @@
     "n": 30,
     "lsh_only": 0.8,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.7778,
+    "lsh_only_same_id": 0.7667,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -269,7 +269,7 @@
     "sets": 190,
     "fires": 220,
     "n": 30,
-    "lsh_only": 0.9556,
+    "lsh_only": 0.9222,
     "automatic": 1.0,
     "lsh_only_same_id": 0.9,
     "automatic_same_id": 1.0,
@@ -284,7 +284,7 @@
     "n": 30,
     "lsh_only": 0.8333,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.7889,
+    "lsh_only_same_id": 0.7778,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -297,7 +297,7 @@
     "n": 30,
     "lsh_only": 0.7667,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.7444,
+    "lsh_only_same_id": 0.7556,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -308,9 +308,9 @@
     "sets": 29,
     "fires": 29,
     "n": 28,
-    "lsh_only": 0.5952,
+    "lsh_only": 0.5714,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.5833,
+    "lsh_only_same_id": 0.5595,
     "automatic_same_id": 1.0,
     "identical": 28,
     "methods": {
@@ -322,9 +322,9 @@
  "previous_queries": {
   "overall": {
    "n": 120,
-   "lsh_only": 0.9139,
+   "lsh_only": 0.9056,
    "automatic": 0.9917,
-   "lsh_only_same_id": 0.8722,
+   "lsh_only_same_id": 0.8639,
    "automatic_same_id": 0.9778,
    "identical": 114,
    "methods": {
@@ -363,9 +363,9 @@
     "before_lsh_only": 0.26667,
     "before_automatic": 0.8,
     "n": 20,
-    "lsh_only": 0.5333,
+    "lsh_only": 0.4833,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.4833,
+    "lsh_only_same_id": 0.4333,
     "automatic_same_id": 1.0,
     "identical": 20,
     "methods": {

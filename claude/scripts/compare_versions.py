@@ -2,12 +2,14 @@
 
 판마다 검증 문서에 적힌 숫자를 그냥 나란히 놓으면 안 된다. 큰 피해의 기준과 건물 화재의 정의가 달라 문제의 난이도 자체가 다르다.
 여기서는 각 판의 코드로 2020-2023년 화재를 배우고 2024-2025년 건축물 화재 48,865건에 점수를 매기게 한 뒤, 같은 정답으로 채점한다.
-정답은 두 가지로 둔다: 지금 기준(건축물 화재의 상위 5%)과 예전 판들의 기준(전체 화재의 상위 5%). 한쪽에만 유리하지 않게 하려는 것이다.
+정답을 지금 기준 하나로만 두면 지금 판에 유리하다. 그래서 예전 판들의 기준으로도 똑같이 채점한다.
+- 재산피해: 물가와 기록 방식을 맞춘 기준(지금), 기록된 금액의 건축물 화재 상위 5%(직전 판), 기록된 금액의 전체 화재 상위 5%(처음 두 판)
+- 확산: 번진 범위(지금), 소실면적 상위 5%(직전 판까지)
 
 - 앞선 판의 코드는 이 저장소의 git 기록에서 꺼내 임시 폴더에서 그대로 돌린다. 고치지 않는다.
 - 예전 판의 물리 배점 30점(노후도·밀집도·업소)은 화재 기록에 값이 없어 계산할 수 없다.
 
-실행: python scripts/compare_versions.py [--main <minkipper 저장소의 final 폴더>]   →  data/comparison.json   (약 2분)
+실행: python scripts/compare_versions.py [--main <minkipper 저장소의 final 폴더>]   →  data/comparison.json   (약 3분)
 --main을 주지 않으면 팀 원본과의 비교는 저장된 결과를 그대로 둔다.
 """
 
@@ -87,6 +89,7 @@ VERSIONS = {
     "chatgpt": ("ChatGPT 수정본 (58af05e)", ("58af05e", "chat-gpt"), OLD_FORMULA.format(main=False)),
     "claude": ("claude 폴더 첫 판 (79b015a)", ("79b015a", "claude"), CLAUDE_FOLDER),
     "revised": ("chat-gpt 폴더 재수정판 (79b015a)", ("79b015a", "chat-gpt"), REVISED_FOLDER),
+    "before": ("물가·시도를 맞추기 전 (6ad940c)", ("6ad940c", "claude"), REVISED_FOLDER),
 }
 
 
@@ -106,14 +109,21 @@ def from_git(commit: str, folder: str, where: Path) -> Path:
     return where / folder
 
 
-def current(fires: list[dict[str, Any]]) -> tuple[dict[str, float], dict[str, list[float]], int]:
+def own_report(folder: Path) -> dict[str, Any]:
+    """직전 판이 자기 기준으로 적어 둔 검증 결과에서, 기준을 고치면 달라져야 할 것만 옮긴다: 시도를 넣었을 때의 AUC와 예측 평균."""
+    targets = json.loads((folder / "data" / "validation_report.json").read_text(encoding="utf-8"))["targets"]
+    return {t: {**{k: r["methods"][k]["auc"] for k in ("map", "with_region")}, **{k: r["methods"]["map"][k] for k in ("mean_predicted", "observed")}} for t, r in targets.items()}
+
+
+def current(fires: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, list[float]], int]:
     train, test = fire_data.by_years(fires, TRAIN_YEARS), fire_data.by_years(fires, TEST_YEARS)
     limits = fire_data.damage_limits(train)
     tests, info = derive_rules(train, limits)
     chosen = fire_data.load_json("validation_report.json")["selection"]["c"]
     scores = {}
     for t in TARGETS:
-        model, _ = scoring.fit_model(train, fire_data.labels(train, t, limits), info["frequent_items"], passed_rules(tests, t), chosen[t]["chosen"])
+        known = fire_data.labelled(train, t)
+        model, _ = scoring.fit_model(known, fire_data.labels(known, t, limits), info["frequent_items"], passed_rules(tests, t), chosen[t]["chosen"])
         scores[t] = [model.linear(f["basket"]) for f in test]
     return limits, scores, info["rules_adopted"]
 
@@ -125,7 +135,6 @@ def main() -> None:
     fires = fire_data.load_building_fires()[1]
     test = fire_data.by_years(fires, TEST_YEARS)
     limits, now, n_rules = current(fires)
-    old_limit = None
     versions: dict[str, Any] = {}
     kept: dict[str, Any] = {}
     if not args.main and (fire_data.DATA_DIR / COMPARE_NAME).is_file():
@@ -136,33 +145,40 @@ def main() -> None:
             continue
         print(f"{label}: 그 판의 코드로 배우고 채점하는 중")
         with tempfile.TemporaryDirectory() as tmp:
-            result = run_old(args.main if source is None else from_git(*source, Path(tmp)), code)
+            folder = args.main if source is None else from_git(*source, Path(tmp))
+            result = run_old(folder, code)
+            own = own_report(folder) if key == "before" else None
         if len(result["scores"]) != len(test):
             sys.exit(f"{label}: 시험 화재 수가 다릅니다.")
         scores[key] = dict(zip(TARGETS, zip(*result["scores"])))  # 확산은 재수정판부터 있다
-        versions[key] = {"label": label, "limit": result["limit"], "rules": result["rules"]}
-        if key == "chatgpt":
-            old_limit = result["limit"]
+        versions[key] = {"label": label, "limit": result["limit"], "rules": result["rules"], **({"own_report": own} if own else {})}
     versions["now"] = {"label": "지금 판", "limit": limits["prop"], "rules": n_rules}
     scores["now"] = now
 
+    before, oldest = versions["before"]["limit"], versions["chatgpt"]["limit"]
+    area = fire_data.top_share_limit(f["burn"] for f in fire_data.by_years(fires, TRAIN_YEARS))
     questions = {
-        "prop_now": ("prop", f"재산피해 {limits['prop']:,.0f}천원 이상 (건축물 화재의 상위 5%, 지금 기준)", limits["prop"]),
-        "prop_old": ("prop", f"재산피해 {old_limit:,.0f}천원 이상 (전체 화재의 상위 5%, 예전 기준)", old_limit),
-        "cas": ("cas", "사상자 1명 이상", 1),
-        "burn": ("burn", f"소실면적 {limits['burn']:,.0f}㎡ 이상 (건축물 화재의 상위 5%)", limits["burn"]),
+        "prop_now": ("prop", f"재산피해 상위 5%, 물가와 시도마다의 기록 방식을 맞춘 금액 ({limits['prop']:,.0f}천원 이상, 지금 기준)", fire_data.labels(test, "prop", limits)),
+        "prop_before": ("prop", f"재산피해 상위 5%, 기록된 금액 ({before:,.0f}천원 이상, 직전 판의 기준)", [f["prop"] >= before for f in test]),
+        "prop_old": ("prop", f"재산피해 전체 화재의 상위 5%, 기록된 금액 ({oldest:,.0f}천원 이상, 처음 두 판의 기준)", [f["prop"] >= oldest for f in test]),
+        "cas": ("cas", "사상자 1명 이상", fire_data.labels(test, "cas", limits)),
+        "burn": ("burn", "건물 전체·여러 층·옆 건물까지 번짐 (지금 기준)", fire_data.labels(test, "burn", limits)),
+        "burn_before": ("burn", f"소실면적 {area:,.0f}㎡ 이상 (상위 5%, 직전 판까지의 기준)", [f["burn"] >= area for f in test]),
     }
     out: dict[str, Any] = {"train_years": list(TRAIN_YEARS), "test_years": list(TEST_YEARS), "n_test": len(test), "versions": {**kept.get("versions", {}), **versions}, "questions": {}}
-    for q, (target, text, limit) in questions.items():
-        y = [f[target] >= limit for f in test]
-        rows = dict(kept.get("questions", {}).get(q, {}).get("rows", {}))
+    for q, (target, text, flags) in questions.items():
+        known = [i for i, flag in enumerate(flags) if flag is not None]
+        y = [flags[i] for i in known]
+        saved = kept.get("questions", {}).get(q, {})
+        rows = dict(saved["rows"]) if saved.get("label") == text else {}  # 정답이 달라졌으면 저장해 둔 결과는 쓸 수 없다
         for key in scores:
             if target not in scores[key]:
                 continue
-            values = scores[key][target]
+            values = [scores[key][target][i] for i in known]
             rows[key] = metrics.rank_summary(values, y)
             if key != "now":
-                rows[key]["now_minus_this"] = {k: v for k, v in metrics.compare(now[target], values, y).items() if k != "auc"}
+                rows[key]["spearman_with_now"] = round(metrics.spearman([now[target][i] for i in known], values), 3)
+                rows[key]["now_minus_this"] = {k: v for k, v in metrics.compare([now[target][i] for i in known], values, y).items() if k != "auc"}
         out["questions"][q] = {"target": target, "label": text, "hits": sum(y), "base_rate": round(sum(y) / len(y), 4), "rows": {k: rows[k] for k in (*VERSIONS, "now") if k in rows}}
         print(f"[{TARGET_NAMES[target]}] {text}: {sum(y):,}건 ({sum(y) / len(y):.2%})")
         for key, r in out["questions"][q]["rows"].items():

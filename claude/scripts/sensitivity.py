@@ -1,7 +1,7 @@
 """설정값을 바꾸면 결과가 얼마나 달라지나 (민감도 분석).
 
 2020-2023년에서 한 해씩 빼고 만든 뒤 뺀 해를 채점한 값의 평균이다. 시험 기간(2024-2025년)은 쓰지 않는다.
-따라서 여기 나온 가장 좋은 값을 골라 시험 성능을 올리는 일은 없다.
+따라서 여기 나온 가장 좋은 값을 골라 시험 성능을 올리는 일은 없다. 확산은 번진 범위가 적힌 2021-2023년만 채점한다.
 
 1. 연구팀의 예전 배점: PCY와 구조의 비중, 로그 계수 23, 겹침 가산 3점, 상한 60점
 2. 지금 방식:         최소 지지도, 유의수준, 보정 여부
@@ -73,13 +73,17 @@ def one_year(held_out: int) -> dict[str, Any]:
     variant_rules = {how: derive_rules(a, limits) for how, (a, _) in variants.items() if how != "시도를 더함"}
     tests, info = by_support[MIN_SUPPORT]
     out: dict[str, Any] = {}
+    everyone, every_valid = train, valid
     for t in TARGETS:
+        train, valid = fire_data.labelled(everyone, t), fire_data.labelled(every_valid, t)
+        if not valid:
+            continue
         y_train, y = fire_data.labels(train, t, limits), fire_data.labels(valid, t, limits)
         c = chosen[t]["chosen"]
 
-        def fitted(rules: list[dict[str, Any]], frequent: list[str], flags: list[bool] = y_train) -> scoring.Model:
+        def fitted(rules: list[dict[str, Any]], frequent: list[str], flags: list[bool] = y_train, train: list[dict[str, Any]] = train) -> scoring.Model:
             model, _ = scoring.fit_model(train, flags, frequent, rules, c)
-            scoring.attach_cuts(model, train)
+            scoring.attach_cuts(model, everyone)
             return model
 
         base = fitted(passed_rules(tests, t), info["frequent_items"])
@@ -114,7 +118,7 @@ def one_year(held_out: int) -> dict[str, Any]:
             r["alpha"][name], r["alpha_rules"][name] = auc([model.linear(f["basket"]) for f in valid], y), len(rules)
 
         # 3. 피해 기준
-        if t != "cas":
+        if t == "prop":
             r["share"] = {}
             for share in SHARES:
                 cut = fire_data.damage_limits(train, share)
@@ -136,6 +140,7 @@ def one_year(held_out: int) -> dict[str, Any]:
         # 5. 조건을 넣고 뺐을 때. 시도는 쌍 없이 하나씩만 더하고, 나머지는 규칙부터 다시 만든다
         r["conditions"], r["conditions_within_sido"] = {"지금": r["now"]}, {"지금": metrics.within_auc(linear, y, [f["sido"] for f in valid])}
         for how, (a, b) in variants.items():
+            a, b = fire_data.labelled(a, t), fire_data.labelled(b, t)
             if how in variant_rules:
                 frequent, rules = variant_rules[how][1]["frequent_items"], passed_rules(variant_rules[how][0], t)
             else:
@@ -163,7 +168,7 @@ def average(folds: list[Any]) -> Any:
 def main() -> None:
     with ProcessPoolExecutor(max_workers=min(len(TRAIN_YEARS), os.cpu_count() or 1)) as pool:
         folds = list(pool.map(one_year, TRAIN_YEARS))
-    out = {"method": "2020-2023년에서 한 해씩 빼고 잰 값의 평균", "targets": {t: average([f[t] for f in folds]) for t in TARGETS}}
+    out = {"method": "2020-2023년에서 한 해씩 빼고 잰 값의 평균", "targets": {t: average([f[t] for f in folds if t in f]) for t in TARGETS}}
     for t in TARGETS:
         r = out["targets"][t]
         print(f"[{TARGET_NAMES[t]}] 지금 방식 AUC {r['now']:.4f}")

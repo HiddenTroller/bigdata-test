@@ -1,4 +1,4 @@
-"""원자료와 실험 설계를 점검한다: 중복, 학습·시험 겹침, 사후 정보, 결측, 해마다의 변화, 지역별 기록 방식.
+"""원자료와 실험 설계를 점검한다: 중복, 학습·시험 겹침, 사후 정보, 결측, 해마다의 변화, 지역별 기록 방식, 두 원자료의 일치.
 
 실행: python scripts/audit_data.py   →  data/audit.json
 """
@@ -31,6 +31,12 @@ BURNT_ENOUGH = 10  # ㎡. 면적당 피해액은 이보다 많이 탄 화재로�
 
 def main() -> None:
     limits = fire_data.load_json(RULES_NAME)["metadata"]["limits"]
+
+    def rates(part: list[dict[str, Any]]) -> dict[str, float | None]:
+        """피해마다의 비율. 2020년처럼 번진 범위가 하나도 없으면 확산은 None."""
+        known = {t: fire_data.labelled(part, t) for t in TARGETS}
+        return {t: round(sum(fire_data.labels(k, t, limits)) / len(k), 4) if k else None for t, k in known.items()}
+
     rows = list(fire_data.iter_rows())
     building = [r for r in rows if fire_data.is_building_fire(r)]
     fires = fire_data.load_building_fires()[1]
@@ -44,6 +50,9 @@ def main() -> None:
     train_ids = {r["WRINV_NO"] for r, y in zip(building, year) if y in TRAIN_YEARS}
     test_ids = {r["WRINV_NO"] for r, y in zip(building, year) if y in TEST_YEARS}
     used = set(fire_data.BASKET_COLUMNS)
+    first = min(year)
+    recent = [r for r, y in zip(building, year) if y > first]
+    reach, dead = fire_data.read_detail("연소확대범위"), fire_data.read_detail("사망")
     out: dict[str, Any] = {
         "rows": len(rows),
         "building_fires": len(building),
@@ -54,18 +63,24 @@ def main() -> None:
         "columns_used": sorted(used),
         "after_fire_columns_used": sorted(used & set(AFTER_FIRE)),
         "after_fire_columns": AFTER_FIRE,
+        # 두 번째 원자료(번진 범위)와 조사서번호로 이은 결과. 사망자 수까지 같은지로 제대로 이었는지 본다
+        "second_source": {
+            "rows": len(reach),
+            "matched": sum(r["WRINV_NO"].strip() in reach for r in building),
+            "missing_since_2021": sum(r["WRINV_NO"].strip() not in reach for r in recent),
+            "different_deaths": sum(to_float(dead[k]) != to_float(r["DTH_CNT"]) for r in building if (k := r["WRINV_NO"].strip()) in dead),
+        },
     }
 
     out["by_year"] = []
     for y in sorted(set(year)):
         part = fire_data.by_years(fires, [y])
-        own = fire_data.damage_limits(part)
-        out["by_year"].append({"year": y, "fires": len(part), "own_limit_prop": own["prop"], "own_limit_burn": own["burn"], **{t: round(sum(fire_data.labels(part, t, limits)) / len(part), 4) for t in TARGETS}})
+        out["by_year"].append({"year": y, "fires": len(part), "recorded_top5": fire_data.top_share_limit(f["prop"] for f in part), "real_top5": round(fire_data.top_share_limit(f["real"] for f in part)), **rates(part)})
 
     out["missing"] = {}
     for name in (*scoring.BUILDING_GROUPS, "습도"):
         none = [f for f in fires if not any(fire_data.dimension(i) in scoring.GROUPS[name] for i in f["basket"])]
-        out["missing"][name] = {"share": round(len(none) / len(fires), 4), **{t: round(sum(fire_data.labels(none, t, limits)) / len(none), 4) for t in TARGETS}}
+        out["missing"][name] = {"share": round(len(none) / len(fires), 4), **rates(none)}
 
     humidity = [to_float(r["HR_UNIT_HUM"]) for r in building]
     out["weather"] = {
@@ -92,7 +107,8 @@ def main() -> None:
     price = [r["damage_per_m2_thousand_krw"] for r in out["recording_by_sido"].values()]
     print(f"전체 {len(rows):,}건, 화재번호 중복 {out['repeated_ids']}건. 번호만 다르고 내용이 같은 건축물 화재 {out['same_content_different_id']}건 (학습·시험에 걸친 것 {out['same_content_across_split']}건)")
     print(f"학습·시험에 함께 든 화재 {out['ids_in_train_and_test']}건, 항목에 쓰인 사후 정보 칸 {len(out['after_fire_columns_used'])}개")
-    print("해마다 (건수, 그해만의 상위 5% 기준):", ", ".join(f"{r['year']} {r['fires']:,}건 {r['own_limit_prop']:,.0f}천원" for r in out["by_year"]))
+    print(f"두 원자료: 조사서번호로 이은 건축물 화재 {out['second_source']['matched']:,}건, 2021년 이후에 없는 것 {out['second_source']['missing_since_2021']}건, 사망자 수가 다른 것 {out['second_source']['different_deaths']}건")
+    print("해마다 (건수, 그해만의 상위 5%, 2025년 가격으로는):", ", ".join(f"{r['year']} {r['fires']:,}건 {r['recorded_top5']:,.0f} → {r['real_top5']:,}천원" for r in out["by_year"]))
     print("기록이 없는 비율과 그때의 재산피해 비율:", ", ".join(f"{k} {v['share']:.1%}→{v['prop']:.1%}" for k, v in out["missing"].items()))
     print(f"시도별 기록 방식: 소실면적을 0으로 적은 비율 {min(zero):.0%}~{max(zero):.0%}, ㎡당 피해액 중앙값 {min(price):.0f}~{max(price):.0f}천원")
     print(f"저장: data/{AUDIT_NAME}")

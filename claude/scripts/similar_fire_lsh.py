@@ -10,7 +10,7 @@
 - 유사도는 건물에서 확인된 조건으로만 잰다. 지붕을 모르면 상대 화재의 지붕도 보지 않는다.
   그러지 않으면 지붕이 '기타·미상'으로 적힌 화재가 더 비슷한 것처럼 나온다.
 - 같은 용도 = 점수에 쓰는 용도 항목이 같은 화재. 건물 이름으로 용도를 짐작하지 않는다.
-- 피해가 큰 화재 = 규칙과 점수에 쓰는 정의와 같다 (재산피해·소실면적 상위 5%, 사상자 1명 이상).
+- 피해가 큰 화재 = 규칙과 점수에 쓰는 정의와 같다 (fire_data.labels). 화면의 재산피해는 기록된 금액 그대로다.
 - 밴드 구성과 EXACT_LIMIT은 scripts/benchmark.py가 고르고, 다른 질의로 scripts/check_lsh.py가 다시 확인한다.
 """
 
@@ -39,14 +39,15 @@ EXACT_LIMIT = 1_000  # LSH와 전수 비교의 시간이 같아지는 집합 수
 HASH_SEED = 20261208
 MAX_TOP_K = 10
 SCOPES = ("major", "all", "small", "quick")
+REACH_ORDER = {"발화지점만 연소": 1, "발화층만 연소": 2, "다수층 연소": 3, "발화건물 전체 연소": 4, "인근 건물로 연소": 5}
 SMALL_DAMAGE, QUICK_MINUTES = 1_000, 10  # 소규모: 사상자 없음 + 재산피해 100만 원 미만. 조기 진압: 그중 접수부터 완진까지 10분 이하
 
 COLUMNS = (
     *fire_data.BASKET_COLUMNS, "FCLT_PLC_SCLSF_NM", "PRPT_DAM_AMT", "DTH_CNT", "INJPSN_CNT", "SO_AREA", "IGTN_DMNT_LCLSF_NM", "IGTN_DMNT_SCLSF_NM",
-    "CMBS_EXPOBJ_LCLSF_NM", "CTPV_NM", "SGG_NM", "FRSTN_NM", "CNTR_NM", "PRFECT_POTFR_DT",
+    "CMBS_EXPOBJ_LCLSF_NM", "CTPV_NM", "SGG_NM", "FRSTN_NM", "CNTR_NM", "PRFECT_POTFR_DT", "WRINV_NO",
 )
-# 화재 한 건을 담는 튜플의 칸 번호
-PID, WHEN, REGION, CENTER, PLACE, STRUCTURE, CAUSE, CAUSE_TEXT, SPREAD, PROP, DEAD, HURT, BURN, MINUTES = range(14)
+# 화재 한 건을 담는 튜플의 칸 번호. LARGE는 피해가 컸던 종류들("prop", "cas", "burn")
+PID, WHEN, REGION, CENTER, PLACE, STRUCTURE, CAUSE, CAUSE_TEXT, SPREAD, PROP, DEAD, HURT, BURN, MINUTES, REACH, LARGE = range(16)
 
 
 def format_damage(thousand_krw: int) -> str:
@@ -68,7 +69,7 @@ def purpose_item(items: Iterable[str]) -> str | None:
 class SimilarFireLSHIndex:
     def __init__(self, bands: int = NUM_BANDS, rows: int = ROWS, max_hashes: int = 0) -> None:
         t0 = time.perf_counter()
-        self.limits: dict[str, float] = fire_data.load_json(RULES_NAME)["metadata"]["limits"]
+        self.limits: dict[str, Any] = fire_data.load_json(RULES_NAME)["metadata"]["limits"]
         self.tokens = list(fire_data.VOCABULARY)
         self.token_id = {t: i for i, t in enumerate(self.tokens)}
         self.groups = {name: frozenset(i for t, i in self.token_id.items() if fire_data.dimension(t) in dims) for name, dims in GROUPS.items()}
@@ -90,6 +91,7 @@ class SimilarFireLSHIndex:
         use_ids = {i for t, i in self.token_id.items() if fire_data.dimension(t) in fire_data.USE_DIMENSIONS}
         seen: dict[frozenset[str], int] = {}
         texts: dict[Any, Any] = {}  # 같은 글자·지역은 한 벌만 둔다
+        reach = fire_data.read_detail("연소확대범위")
         for row in fire_data.iter_rows(COLUMNS):
             if not fire_data.is_building_fire(row):
                 continue
@@ -104,7 +106,7 @@ class SimilarFireLSHIndex:
                 for use in tokens & use_ids:
                     self.by_use[use].add(pid)
             fid = len(self.fires)
-            fire = self._compact(pid, row)
+            fire = self._compact(pid, row, reach.get(row["WRINV_NO"].strip(), ""))
             self.fires.append(tuple(texts.setdefault(v, v) if isinstance(v, (str, tuple)) else v for v in fire))
             self.members[pid].append(fid)
             if fire[REGION]:
@@ -150,8 +152,7 @@ class SimilarFireLSHIndex:
         return out
 
     # ───────────── 화재 기록 ─────────────
-    @staticmethod
-    def _compact(pid: int, row: dict[str, str]) -> tuple[Any, ...]:
+    def _compact(self, pid: int, row: dict[str, str], reach: str) -> tuple[Any, ...]:
         known, number = fire_data.known, fire_data.to_float
         when, done = fire_data.parse_dt(row["RCPT_DT"]), fire_data.parse_dt(row["PRFECT_POTFR_DT"])
         structure = " / ".join(x for x in (known(row, "BLDG_STRCTR_NM"), known(row, "BLDG_SRTRF_NM")) if x)
@@ -159,6 +160,8 @@ class SimilarFireLSHIndex:
         if floors and floors >= 1:
             structure = f"{structure or '구조 미상'} · 지상 {int(floors)}층"
         cause, detail = known(row, "IGTN_DMNT_LCLSF_NM"), known(row, "IGTN_DMNT_SCLSF_NM")
+        amount, dead, hurt = (number(row[k]) or 0 for k in ("PRPT_DAM_AMT", "DTH_CNT", "INJPSN_CNT"))
+        damage = {"real": fire_data.real_amount(amount, when.year if when else None), "sido": regions.SIDO.get(row["CTPV_NM"].strip(), ""), "cas": dead + hurt, "reach": reach}
         return (
             pid,
             when.strftime("%Y-%m-%d %H:%M") if when else "",
@@ -169,11 +172,13 @@ class SimilarFireLSHIndex:
             cause,
             f"{cause}({detail})" if cause and detail and detail != cause else cause or "원인 미상",
             known(row, "CMBS_EXPOBJ_LCLSF_NM") or "연소 확대물 기록 없음",
-            int(number(row["PRPT_DAM_AMT"]) or 0),
-            int(number(row["DTH_CNT"]) or 0),
-            int(number(row["INJPSN_CNT"]) or 0),
+            int(amount),
+            int(dead),
+            int(hurt),
             number(row["SO_AREA"]) or 0.0,
             round((done - when).total_seconds() / 60) if when and done and done >= when else None,
+            reach,
+            tuple(t for t in fire_data.TARGETS if fire_data.labels([damage], t, self.limits)[0]),
         )
 
     def in_scope(self, fid: int, target: str, scope: str) -> bool:
@@ -181,14 +186,13 @@ class SimilarFireLSHIndex:
         if scope == "all":
             return True
         if scope == "major":
-            value = f[PROP] if target == "prop" else f[DEAD] + f[HURT] if target == "cas" else f[BURN]
-            return value >= self.limits[target]
+            return target in f[LARGE]
         small = f[DEAD] + f[HURT] == 0 and f[PROP] < SMALL_DAMAGE
         return small if scope == "small" else small and f[MINUTES] is not None and 0 < f[MINUTES] <= QUICK_MINUTES
 
     def _severity(self, fid: int, target: str) -> tuple[float, ...]:
         f = self.fires[fid]
-        return (f[DEAD], f[DEAD] + f[HURT], f[PROP]) if target == "cas" else (f[BURN], f[PROP]) if target == "burn" else (f[PROP],)
+        return (f[DEAD], f[DEAD] + f[HURT], f[PROP]) if target == "cas" else (REACH_ORDER.get(f[REACH], 0), f[BURN], f[PROP]) if target == "burn" else (f[PROP],)
 
     def _describe(self, fid: int, similarity: float, tokens: frozenset[int], same_region: bool) -> dict[str, Any]:
         f = self.fires[fid]
@@ -203,6 +207,7 @@ class SimilarFireLSHIndex:
             "spread": f[SPREAD],
             "property_display": format_damage(f[PROP]),
             "burnt_area": round(f[BURN], 1),
+            "reach": f[REACH],
             "casualties": f"사망 {f[DEAD]}명 · 부상 {f[HURT]}명" if f[DEAD] or f[HURT] else "인명피해 없음",
             "has_casualty": f[DEAD] + f[HURT] > 0,
             "minutes": f[MINUTES],

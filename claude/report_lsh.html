@@ -80,6 +80,14 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
   <p id="data"></p>
   <div class="scroll" id="targets"></div>
   <p class="soft" id="official"></p>
+  <h3>같은 화재라도 해마다, 시도마다 금액이 다르다</h3>
+  <p id="price"></p>
+  <p id="record"></p>
+  <div class="scroll" id="limit-methods"></div>
+  <p class="soft" id="limit-note"></p>
+  <div class="scroll" id="limit-sido"></div>
+  <p id="burn-note"></p>
+  <h3>무엇을 조건으로 썼나</h3>
   <p>장바구니에는 불이 나기 전에 정해져 있는 조건만 넣었다. 용도, 구조, 지붕, 층수, 연면적, 시간대, 계절, 습도, 풍속이다. 도착 시각이나 발화요인처럼 불이 난 뒤에 아는 값은 넣지 않았다.</p>
 </section>
 <section>
@@ -122,7 +130,7 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
   <p class="soft">전해까지의 화재로 기준, 규칙, 가중치를 새로 만들고 다음 해 화재를 맞혔다. ‘규칙 유지’는 배운 기간에 통과한 규칙 가운데 다음 해에도 피해 비율이 평균보다 높은 규칙 수다.</p>
   <h3>고치기 전과 견주면</h3>
   <div class="scroll" id="versions"></div>
-  <p class="soft">판마다 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재와 같은 정답으로 다시 채점했다.</p>
+  <p class="soft">칸은 모두 AUC다. 판마다 피해의 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재를 같은 정답으로 다시 채점했다. 지금의 정답 하나로만 재면 지금 판에 유리하므로 예전 판의 정답으로도 쟀다.</p>
 </section>
 <section class="page">
   <h2>5. 불이 나는 빈도까지: 1년 동안의 위험</h2>
@@ -172,7 +180,9 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
   <p id="small"></p>
   <div class="scroll" id="small-causes"></div>
   <p id="arrival"></p>
-  <p class="soft">원자료에는 불이 난 곳이 실내인지, 소방대가 오기 전에 누가 껐는지 적는 칸이 없다. 그래서 일찍 꺼진 불을 실내 화재나 자체 진압으로 부르지 않았다.</p>
+  <h3>소방대가 오기 전에</h3>
+  <div class="scroll" id="first-aid"></div>
+  <p id="first-aid-note"></p>
 </section>
 <section>
   <h2>9. 고쳐도 남는 오류와 없애는 방법</h2>

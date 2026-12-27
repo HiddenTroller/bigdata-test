@@ -3,6 +3,7 @@
 - 규제 세기 C는 data/validation_report.json에 적힌, 2020-2023년 교차검증으로 고른 값을 쓴다 (validate_scores.py를 먼저 돌린다).
 - 성능은 여기서 재지 않는다. 배우는 데 쓴 화재로 재면 실제보다 좋게 나온다. 성능은 validate_scores.py의 시간 분할 결과다.
 - 등급별 실제 피해율은 시간 분할 검증(2024-2025년)에서 가져와 범례에 쓴다.
+- 확산은 번진 범위가 적힌 2021년 이후의 화재로만 배운다.
 - '1년 동안' 점수의 경계는 전국 건물을 위험 순서로 놓아 구한다. 발생률은 data/occurrence.json을 쓴다 (occurrence.py를 먼저 돌린다).
 
 실행: python scripts/build_model.py   →  data/score_model.json
@@ -41,17 +42,16 @@ def main() -> None:
         sys.exit("규칙 파일이 지금 원자료와 다릅니다. mine_pcy_bonferroni_rules.py를 다시 돌리세요.")
     targets, models = {}, {}
     for t in TARGETS:
-        y = fire_data.labels(fires, t, meta["limits"])
+        known = fire_data.labelled(fires, t)
+        y = fire_data.labels(known, t, meta["limits"])
         checked = validation["targets"][t]
-        model, _ = scoring.fit_model(fires, y, meta["frequent_items"], passed_rules(rules["pairs"], t), checked["c"])
+        model, _ = scoring.fit_model(known, y, meta["frequent_items"], passed_rules(rules["pairs"], t), checked["c"])
         scoring.attach_cuts(model, fires)
         models[t] = model
         targets[t] = {
             "name": TARGET_NAMES[t],
             "definition": TARGET_DEFS[t],
-            "limit": meta["limits"][t],
             "base_rate": round(sum(y) / len(y), 6),
-            "checked_limit": checked["limit"],  # 등급별 실제 비율을 잴 때 쓴 기준 (2020-2023년의 상위 5%)
             "checked_grades": checked["grades"],
             **model.spec,
         }
@@ -61,8 +61,12 @@ def main() -> None:
     annual = scoring.Annual(models, filled, rates, mix)
     annual.set_cuts(fires)
     used = [f for f in fires if occurrence.cell_of_fire(f)]
-    years = sum(1 / rates.exact(f["sido"], occurrence.cell_of_fire(f)) for f in used)  # type: ignore[arg-type]
-    mean = {"fires": round(1e4 * len(used) / years, 2), **{t: round(1e4 * sum(fire_data.labels(used, t, meta["limits"])) / years, 2) for t in TARGETS}}
+
+    def per_year(part: list[dict], hits: int) -> float:
+        """건물 1만 동에서 한 해에 난 건수. 화재 한 건은 발생률의 역수만큼의 건물·년을 대표한다."""
+        return round(1e4 * hits / sum(1 / rates.exact(f["sido"], occurrence.cell_of_fire(f)) for f in part), 2)  # type: ignore[arg-type]
+
+    mean = {"fires": per_year(used, len(used)), **{t: per_year(part, sum(fire_data.labels(part, t, meta["limits"]))) for t in TARGETS for part in (fire_data.labelled(used, t),)}}
     print("1년 동안: 건물 1만 동 평균 " + ", ".join(f"{TARGET_NAMES.get(k, '화재')} {v}건" for k, v in mean.items()))
     fire_data.save_json(
         scoring.MODEL_NAME,
@@ -74,6 +78,8 @@ def main() -> None:
                 "score": "과거 건축물 화재 가운데 예측 피해율이 이보다 낮은 화재의 비율(%)",
                 "grade": "점수를 20점씩 5등분",
                 "checked_on": validation["test_years"],
+                "limits": meta["limits"],
+                "checked_limits": validation["limits"],  # 등급별 실제 비율을 잴 때 쓴 기준 (2020-2023년 화재로 정한 것)
             },
             "area_edges": list(fire_data.AREA_EDGES),
             "area_items": list(AREA_ITEMS),

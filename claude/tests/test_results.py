@@ -20,12 +20,29 @@ class Results(unittest.TestCase):
         self.assertEqual((self.meta["n_all_fires"], self.meta["n_fires"]), (self.total, len(self.fires)))
         self.assertEqual(self.meta["limits"], fire_data.damage_limits(self.fires))
         for t in TARGETS:
-            self.assertEqual(self.meta["positives"][t], sum(fire_data.labels(self.fires, t, self.meta["limits"])))
+            known = fire_data.labelled(self.fires, t)
+            self.assertEqual((self.meta["n_known"][t], self.meta["positives"][t]), (len(known), sum(fire_data.labels(known, t, self.meta["limits"]))))
         for r in self.pairs[::40]:
             hit = [f for f in self.fires if set(r["items"]) <= f["basket"]]
             self.assertEqual(len(hit), r["total_fires"])
             for t in TARGETS:
-                self.assertEqual(sum(fire_data.labels(hit, t, self.meta["limits"])), r[f"count_{t}"])
+                known = fire_data.labelled(hit, t)
+                self.assertEqual((len(known), sum(fire_data.labels(known, t, self.meta["limits"]))), (r[f"n_{t}"], r[f"count_{t}"]))
+                self.assertAlmostEqual(r[f"rate_{t}"], r[f"count_{t}"] / r[f"n_{t}"], places=4)
+
+    def test_damage_means_the_same_everywhere(self):
+        """재산피해의 기준을 정하는 방법을 시험 기간을 보지 않고 골랐고, 맞춘 뒤 해와 시도의 차이가 줄었다"""
+        c = load_json("limits_check.json")
+        self.assertEqual(c["best"], "matched")  # 지금 쓰는 방법
+        self.assertFalse(set(c["chosen_on_years"]) & set(TEST_YEARS))
+        self.assertEqual(min(c["methods"], key=lambda m: c["methods"][m]["chosen_on"]["gap"]), c["best"])
+        for when in ("chosen_on", "confirmed_on"):
+            now, before = c["methods"]["matched"][when], c["methods"]["recorded"][when]
+            self.assertLess(now["gap"] - 1, 0.75 * (before["gap"] - 1))
+            self.assertGreater(now["rank_60"], max(before["rank_60"], c["methods"]["own"][when]["rank_60"]))
+        self.assertLess(c["price"]["largest_over_smallest"]["real"], 1.15)
+        self.assertEqual({s: r["ratio"] for s, r in c["sido"].items()}, {s: self.meta["limits"]["ratio"][s] for s in c["sido"]})
+        self.assertAlmostEqual(sum(r["fires"] * r["after"] for r in c["sido"].values()) / len(self.fires), self.meta["base_rates"]["prop"], places=3)
 
     def test_every_pair_is_judged_by_the_same_rule(self):
         """모든 쌍을 같은 기준(향상도 1 초과, 피셔와 층화 검정의 본페로니)으로 판정했다"""
@@ -71,15 +88,15 @@ class Results(unittest.TestCase):
         """지도 모형이 검증한 방법 그대로이고, 예측 평균이 실제 비율과 맞는다"""
         model = load_json(scoring.MODEL_NAME)
         self.assertEqual(model["metadata"]["n_fires"], len(self.fires))
+        self.assertEqual((model["metadata"]["limits"], model["metadata"]["checked_limits"]), (self.meta["limits"], self.report["limits"]))  # 범례가 검증 때의 기준을 밝힌다
         for t in TARGETS:
             spec = model["targets"][t]
             self.assertEqual(spec["c"], self.report["selection"]["c"][t]["chosen"])
             self.assertEqual({tuple(p[:2]) for p in spec["pairs"]}, {tuple(sorted(r["items"])) for r in self.pairs if r[f"pass_{t}"]})
             self.assertEqual(set(spec["items"]), set(self.meta["frequent_items"]))
             self.assertEqual(spec["checked_grades"], self.report["targets"][t]["grades"])
-            self.assertEqual((spec["limit"], spec["checked_limit"]), (self.meta["limits"][t], self.report["limits"][t]))  # 범례가 검증 때의 기준을 밝힌다
-            m = scoring.Model(spec)
-            mean = math.fsum(m.probability(f["basket"]) for f in self.fires) / len(self.fires)
+            m, known = scoring.Model(spec), fire_data.labelled(self.fires, t)
+            mean = math.fsum(m.probability(f["basket"]) for f in known) / len(known)
             self.assertAlmostEqual(mean, spec["base_rate"], places=4)  # 배운 자료에서는 평균이 맞아야 한다
 
     def test_the_year_model_is_the_validated_method(self):
@@ -88,8 +105,8 @@ class Results(unittest.TestCase):
         annual = scoring.load_annual()
         used = [f for f in self.fires if occurrence.cell_of_fire(f)]
         self.assertEqual(load_json("occurrence.json")["metadata"]["n_used"], len(used))
-        some = used[::25]
         for t in TARGETS:
+            some = fire_data.labelled(used, t)[::25]
             self.assertEqual(model["annual"]["checked_grades"][t], nation["targets"][t]["grades"])
             observed = sum(fire_data.labels(some, t, self.meta["limits"])) / len(some)
             predicted = math.fsum(annual.damage_rate(t, scoring.building_items(f["basket"]), False) for f in some) / len(some)
@@ -136,6 +153,8 @@ class Results(unittest.TestCase):
         self.assertAlmostEqual(sum(stock[s]["인구"] for s in regions["sido"]["rows"]), stock[""]["인구"])
         audit = load_json("audit.json")
         self.assertEqual((audit["repeated_ids"], audit["ids_in_train_and_test"], audit["after_fire_columns_used"]), (0, 0, []))
+        self.assertEqual(audit["second_source"]["matched"], sum(bool(f["reach"]) for f in self.fires))
+        self.assertLess(audit["second_source"]["missing_since_2021"] + audit["second_source"]["different_deaths"], 200)  # 두 원자료가 제대로 이어졌다
         self.assertTrue(all(load_json("submission_check.json")["reproduced"].values()))
         for question, t in (("prop_now", "prop"), ("cas", "cas"), ("burn", "burn")):
             self.assertEqual(load_json("comparison.json")["questions"][question]["rows"]["now"]["auc"], self.report["targets"][t]["methods"]["map"]["auc"])

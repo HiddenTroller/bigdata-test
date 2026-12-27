@@ -1,6 +1,6 @@
 """지도 점수가 '본 적 없는 미래 화재'에서도 맞는지 시간 분할로 검증한다.
 
-절차 (시험 기간 2024-2025년의 정보는 어떤 결정에도 쓰지 않는다)
+절차 (시험 기간 2024-2025년의 정보는 어떤 결정에도 쓰지 않는다. 물가는 화재 기록이 아니라 공식 지수로 맞춘다)
 1. 고르기: 로지스틱 회귀의 규제 세기 C, 비교용 트리의 깊이, 모르는 속성을 다루는 방법을 2020-2023년 안에서 고른다.
    한 해를 빼고 나머지 세 해로 기준·규칙·모형을 만들어 뺀 해를 채점하기를 네 번 되풀이한다.
 2. 본 검증: 2020-2023년 화재로 피해 기준·규칙·모형·점수표를 만들고 2024-2025년 화재에 그대로 적용한다.
@@ -9,6 +9,7 @@
 4. 전국 건물: 불이 난 건물끼리가 아니라 전국 건물 전체에 놓고, 2024-2025년에 피해가 컸던 건물이 얼마나 위쪽에 있는지 본다.
    불이 났을 때의 피해율만 쓴 순위와, 공식 건물 수로 구한 발생률까지 곱한 순위(지도의 '1년 동안')를 견준다.
 5. 해마다: 2020년부터 전해까지 배워 다음 해를 맞히는 일을 2022~2025년에 되풀이한다. 기준·규칙·모형을 해마다 새로 만들고 C만 1에서 고른 값을 쓴다.
+확산은 번진 범위가 적힌 2021년 이후의 화재로만 배우고 채점한다 (fire_data.labelled).
 
 결과: data/validation_report.json   (문서는 scripts/build_docs.py가 만든다)
 실행: python scripts/validate_scores.py   (표준 라이브러리만 사용, 약 6분)
@@ -20,6 +21,7 @@ import os
 import sys
 import time
 from collections import Counter
+from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -48,7 +50,7 @@ def _load() -> list[dict[str, Any]]:
 
 # ───────────── 1. 고르기 ─────────────
 def cross_validate(held_out: int) -> dict[str, Any]:
-    """한 해를 빼고 만든 모형으로 그 해를 채점한다. 피해마다 C별·깊이별 AUC."""
+    """한 해를 빼고 만든 모형으로 그 해를 채점한다. 피해마다 C별·깊이별 AUC. 2020년에는 번진 범위가 없어 확산을 채점하지 못한다."""
     fires = _load()
     train = fire_data.by_years(fires, [y for y in TRAIN_YEARS if y != held_out])
     valid = fire_data.by_years(fires, [held_out])
@@ -56,14 +58,17 @@ def cross_validate(held_out: int) -> dict[str, Any]:
     tests, info = derive_rules(train, limits)
     out: dict[str, Any] = {}
     for t in TARGETS:
-        y_train, y_valid = fire_data.labels(train, t, limits), fire_data.labels(valid, t, limits)
+        learn, check = fire_data.labelled(train, t), fire_data.labelled(valid, t)
+        if not check:
+            continue
+        y_train, y_valid = fire_data.labels(learn, t, limits), fire_data.labels(check, t, limits)
         rules, start = passed_rules(tests, t), None
         by_c = {}
         for c in C_GRID:
-            model, start = scoring.fit_model(train, y_train, info["frequent_items"], rules, c, start)
-            by_c[c] = metrics.roc_auc(metrics.groups([model.linear(f["basket"]) for f in valid], y_valid))
-        tree = decision_tree.train([f["basket"] for f in train], y_train, max(DEPTHS))
-        paths = [decision_tree.rates_by_depth(tree, f["basket"]) for f in valid]
+            model, start = scoring.fit_model(learn, y_train, info["frequent_items"], rules, c, start)
+            by_c[c] = metrics.roc_auc(metrics.groups([model.linear(f["basket"]) for f in check], y_valid))
+        tree = decision_tree.train([f["basket"] for f in learn], y_train, max(DEPTHS))
+        paths = [decision_tree.rates_by_depth(tree, f["basket"]) for f in check]
         by_depth = {d: metrics.roc_auc(metrics.groups([p[min(d, len(p) - 1)] for p in paths], y_valid)) for d in DEPTHS}
         out[t] = {"c": by_c, "depth": by_depth}
     return out
@@ -78,9 +83,10 @@ def without(basket: frozenset[str], groups: tuple[str, ...]) -> frozenset[str]:
     return frozenset(i for i in basket if fire_data.dimension(i) not in dimensions)
 
 
-def hide_and_score(models: dict[str, scoring.Model], train: list[dict[str, Any]], valid: list[dict[str, Any]], limits: dict[str, float]) -> dict[str, Any]:
+def hide_and_score(models: dict[str, scoring.Model], train: list[dict[str, Any]], valid: list[dict[str, Any]], limits: dict[str, Any]) -> dict[str, Any]:
     """empty: 가린 속성을 '없음'으로 둔다. average: 조건이 같은 과거 화재의 비율대로 평균한다 (지도가 쓰는 방법)."""
-    out: dict[str, Any] = {t: {} for t in models}
+    known = {t: part for t in models if (part := fire_data.labelled(valid, t))}
+    out: dict[str, Any] = {t: {} for t in known}
     distinct = {f["basket"] for f in (*train, *valid)}
     for groups in HIDDEN:
         # 원래 기록에 없던 칸은 모르는 것이 아니라 '기타·미상'이라는 값이다. 가린 칸만 채우도록 표시해 둔다.
@@ -90,12 +96,12 @@ def hide_and_score(models: dict[str, scoring.Model], train: list[dict[str, Any]]
             marked[b] = b | frozenset(blank)
         combos = scoring.Combos(Counter(scoring.split_groups(marked[f["basket"]]) for f in train))
         seen = {f["basket"]: without(marked[f["basket"]], groups) for f in valid}
-        for t, model in models.items():
-            y = fire_data.labels(valid, t, limits)
+        for t, part in known.items():
+            model, y = models[t], fire_data.labels(part, t, limits)
             rows = {}
             for name in ("empty", "average"):
                 memo = {b: model.probability(b) if name == "empty" else model.expected(b, combos) for b in set(seen.values())}
-                probs = [memo[seen[f["basket"]]] for f in valid]
+                probs = [memo[seen[f["basket"]]] for f in part]
                 summary = metrics.probability_summary(probs, y)
                 rows[name] = {"auc": round(metrics.roc_auc(metrics.groups(probs, y)), 4), **{m: summary[m] for m in ("brier", "calibration_error", "mean_predicted", "observed")}}
             out[t]["·".join(groups)] = rows
@@ -109,7 +115,7 @@ def hide_one_year(job: tuple[int, dict[str, float]]) -> dict[str, Any]:
     valid = fire_data.by_years(fires, [held_out])
     limits = fire_data.damage_limits(train)
     tests, info = derive_rules(train, limits)
-    models = {t: scoring.fit_model(train, fire_data.labels(train, t, limits), info["frequent_items"], passed_rules(tests, t), c[t])[0] for t in TARGETS}
+    models = {t: scoring.fit_model(part, fire_data.labels(part, t, limits), info["frequent_items"], passed_rules(tests, t), c[t])[0] for t in TARGETS for part in (fire_data.labelled(train, t),)}
     return hide_and_score(models, train, valid, limits)
 
 
@@ -120,16 +126,18 @@ def choose() -> dict[str, Any]:
         for kind, grid in (("c", C_GRID), ("depth", tuple(DEPTHS))):
             chosen[kind] = {}
             for t in TARGETS:
-                curve = {g: round(sum(f[t][kind][g] for f in folds) / len(folds), 4) for g in grid}
+                mine = [f[t] for f in folds if t in f]
+                curve = {g: round(sum(f[kind][g] for f in mine) / len(mine), 4) for g in grid}
                 chosen[kind][t] = {"curve": {str(g): v for g, v in curve.items()}, "chosen": max(grid, key=lambda g: (curve[g], -g))}
                 print(f"      {TARGET_NAMES[t]} {kind}: " + " ".join(f"{g}={v:.4f}" for g, v in curve.items()) + f" → {chosen[kind][t]['chosen']}")
         c = {t: chosen["c"][t]["chosen"] for t in TARGETS}
         hidden = list(pool.map(hide_one_year, [(y, c) for y in TRAIN_YEARS]))
     chosen["unknown"] = {}
     for t in TARGETS:
+        mine = [f[t] for f in hidden if t in f]
         rows = {
-            key: {m: {k: round(sum(f[t][key][m][k] for f in hidden) / len(hidden), 5) for k in ("auc", "brier", "calibration_error")} for m in ("empty", "average")}
-            for key in hidden[0][t]
+            key: {m: {k: round(sum(f[key][m][k] for f in mine) / len(mine), 5) for k in ("auc", "brier", "calibration_error")} for m in ("empty", "average")}
+            for key in mine[0]
         }
         better = sum(r["average"]["brier"] < r["empty"]["brier"] for r in rows.values())
         chosen["unknown"][t] = {"rows": rows, "average_better": better, "of": len(rows)}
@@ -138,7 +146,8 @@ def choose() -> dict[str, Any]:
 
 
 # ───────────── 3. 규칙이 미래에도 유지되나 ─────────────
-def retention(tests: list[dict[str, Any]], fires: list[dict[str, Any]], target: str, limits: dict[str, float], years: tuple[int, ...] = TEST_YEARS) -> dict[str, Any]:
+def retention(tests: list[dict[str, Any]], fires: list[dict[str, Any]], target: str, limits: dict[str, Any], years: tuple[int, ...] = TEST_YEARS) -> dict[str, Any]:
+    fires = fire_data.labelled(fires, target)
     y = fire_data.labels(fires, target, limits)
     n, base = len(fires), sum(y) / len(fires)
     groups = {
@@ -218,7 +227,7 @@ def by_group(fires: list[dict[str, Any]], scores: list[float], y: list[bool]) ->
 RANKINGS = {"rate": "발생률만 (불이 얼마나 자주 나나)", "damage": "피해율만 (불이 났을 때 피해가 클 비율)", "both": "발생률 × 피해율 (지도의 '1년 동안')"}
 
 
-def nation_wide(train: list[dict[str, Any]], test: list[dict[str, Any]], years: tuple[tuple[int, ...], tuple[int, ...]], models: dict[str, scoring.Model], limits: dict[str, float]) -> dict[str, Any]:
+def nation_wide(train: list[dict[str, Any]], test: list[dict[str, Any]], years: tuple[tuple[int, ...], tuple[int, ...]], models: dict[str, scoring.Model], limits: dict[str, Any]) -> dict[str, Any]:
     """전국 건물 속에서 시험 기간에 피해가 컸던 건물의 순위.
 
     발생률과 피해율은 모두 학습 기간으로 만든 것이다. 시험 기간의 건물 분포는 시험 기간의 공식 건물 수에 맞춰 되돌린다.
@@ -240,7 +249,7 @@ def nation_wide(train: list[dict[str, Any]], test: list[dict[str, Any]], years: 
         "targets": {},
     }
     for t in models:
-        hit = fire_data.labels([f for f, _ in rows], t, limits)
+        hit = [bool(y) for y in fire_data.labels([f for f, _ in rows], t, limits)]  # 2021년 이후에도 번진 범위가 빠진 화재가 0.1% 있다
         damage = [annual.damage_rate(t, scoring.building_items(f["basket"]), False) for f, _ in rows]
         both = [a * b for a, b in zip(rate, damage)]
         ranked = {}
@@ -266,22 +275,25 @@ def nation_wide(train: list[dict[str, Any]], test: list[dict[str, Any]], years: 
     return out
 
 
-def official_tables_only(train: list[dict[str, Any]], test: list[dict[str, Any]], years: tuple[tuple[int, ...], tuple[int, ...]], limits: dict[str, float]) -> dict[str, Any]:
+def official_tables_only(train: list[dict[str, Any]], test: list[dict[str, Any]], years: tuple[tuple[int, ...], tuple[int, ...]], limits: dict[str, Any]) -> dict[str, Any]:
     """시도 × 면적 구간 하나만으로 같은 일을 한다. 화재 수를 공식 표의 건물 수로 바로 나누므로 조정이나 가정이 없다."""
     stock = occurrence_model.read_stock("area")
     sidos = sorted({s for _, s in stock if s != "합계"})
-    homes = [{(s, k): v for s in sidos for k, v in enumerate(occurrence_model.building_years(stock, s, ys))} for ys in years]
+
+    def homes(ys: Iterable[int]) -> dict[tuple[str, int], float]:
+        return {(s, k): v for s in sidos for k, v in enumerate(occurrence_model.building_years(stock, s, ys))}
 
     def place(f: dict[str, Any]) -> tuple[str, int] | None:
         k = occurrence_model.area_class(f["area"])
         return (f["sido"], k) if f["sido"] and k is not None else None
 
-    out = {}
+    out, now = {}, homes(years[1])
     for t in TARGETS:
-        past = Counter(p for f, h in zip(train, fire_data.labels(train, t, limits)) if h and (p := place(f)))
-        score = {p: past[p] / n for p, n in homes[0].items()}
+        known = fire_data.labelled(train, t)
+        past = Counter(p for f, h in zip(known, fire_data.labels(known, t, limits)) if h and (p := place(f)))
+        score = {p: past[p] / n for p, n in homes(sorted({f["year"] for f in known})).items()}
         cases = [(score[p], (f["sido"], f["sgg"])) for f, h in zip(test, fire_data.labels(test, t, limits)) if h and (p := place(f))]
-        out[t] = metrics.population_rank([s for s, _ in cases], [(score[p], n) for p, n in homes[1].items()], [r for _, r in cases])
+        out[t] = metrics.population_rank([s for s, _ in cases], [(score[p], n) for p, n in now.items()], [r for _, r in cases])
     return out
 
 
@@ -296,14 +308,15 @@ def next_year(job: tuple[int, dict[str, float]]) -> dict[str, Any]:
     out: dict[str, Any] = {"train_years": [TRAIN_YEARS[0], year - 1], "test_year": year, "n_train": len(train), "n_test": len(test), "limits": limits, "targets": {}}
     models: dict[str, scoring.Model] = {}
     for t in TARGETS:
-        y_train, y = fire_data.labels(train, t, limits), fire_data.labels(test, t, limits)
+        learn, check = fire_data.labelled(train, t), fire_data.labelled(test, t)
+        y_train, y = fire_data.labels(learn, t, limits), fire_data.labels(check, t, limits)
         rules = passed_rules(tests, t)
-        models[t] = model = scoring.fit_model(train, y_train, info["frequent_items"], rules, c[t])[0]
-        lifts, table = baselines.single_lifts(train, y_train), baselines.RuleTable(rules, t)
+        models[t] = model = scoring.fit_model(learn, y_train, info["frequent_items"], rules, c[t])[0]
+        lifts, table = baselines.single_lifts(learn, y_train), baselines.RuleTable(rules, t)
         scores = {
-            "map": [model.linear(f["basket"]) for f in test],
-            "single": [baselines.best_single(f["basket"], lifts) for f in test],
-            "team": [table.old_points(f["basket"]) + baselines.old_structure_points(f["basket"]) for f in test],
+            "map": [model.linear(f["basket"]) for f in check],
+            "single": [baselines.best_single(f["basket"], lifts) for f in check],
+            "team": [table.old_points(f["basket"]) + baselines.old_structure_points(f["basket"]) for f in check],
         }
         kept = retention(tests, test, t, limits, (year,))["passed"]
         out["targets"][t] = {
@@ -322,16 +335,18 @@ def evaluate(train: list[dict[str, Any]], test: list[dict[str, Any]], chosen: di
     limits = fire_data.damage_limits(train)
     tests, info = derive_rules(train, limits)
     report: dict[str, Any] = {"limits": limits, "rules": {k: info[k] for k in ("n_pairs", "n_tests", "alpha_adjusted", "min_count", "tally")}, "targets": {}}
-    official = {"train": [official_criteria.count_met(f["basket"], f["floors"], f["area"]) for f in train], "test": [official_criteria.count_met(f["basket"], f["floors"], f["area"]) for f in test]}
-    regions = [(f["sido"], f["sgg"]) for f in test]
-    majors = [i for i, f in enumerate(test) if fire_data.is_official_major(f)]
     models: dict[str, scoring.Model] = {}
+    everyone, every_test = train, test
     for t in TARGETS:
         started = time.perf_counter()
+        train, test = fire_data.labelled(everyone, t), fire_data.labelled(every_test, t)
         y_train, y = fire_data.labels(train, t, limits), fire_data.labels(test, t, limits)
+        official = {name: [official_criteria.count_met(f["basket"], f["floors"], f["area"]) for f in part] for name, part in (("train", train), ("test", test))}
+        regions = [(f["sido"], f["sgg"]) for f in test]
+        majors = [i for i, f in enumerate(test) if fire_data.is_official_major(f)]
         rules, c = passed_rules(tests, t), chosen["c"][t]["chosen"]
         model, _ = scoring.fit_model(train, y_train, info["frequent_items"], rules, c)
-        scoring.attach_cuts(model, train)
+        scoring.attach_cuts(model, everyone)
         models[t] = model
         plain, _ = scoring.fit_model(train, y_train, info["frequent_items"], [], c)
         with_region = [{**f, "basket": f["basket"] | {"시도:" + f["sido"]}} for f in train], [f["basket"] | {"시도:" + f["sido"]} for f in test]
@@ -369,7 +384,8 @@ def evaluate(train: list[dict[str, Any]], test: list[dict[str, Any]], chosen: di
         report["targets"][t] = {
             "name": TARGET_NAMES[t],
             "definition": TARGET_DEFS[t],
-            "limit": limits[t],
+            "n_train": len(train),
+            "n_test": len(test),
             "n_test_hits": sum(y),
             "base_rate_test": round(sum(y) / len(y), 4),
             "base_rate_train": round(sum(y_train) / len(y_train), 4),
@@ -391,10 +407,10 @@ def evaluate(train: list[dict[str, Any]], test: list[dict[str, Any]], chosen: di
         for r in rows.values():
             print(f"        {r['label']:<36} AUC {r['auc']:.4f} (학습 {r['train_auc']:.4f}, 같은 시도 안 {r['auc_within_sido']:.4f})  PR {r['pr_auc']:.4f}  상위10% {r['top10_rate']:.1%}  Brier {r['brier']:.5f}")
         print("        등급별 실제 비율: " + "  ".join(f"{g['grade']} {g['rate']:.1%}" for g in report["targets"][t]["grades"]))
-    for t, rows in hide_and_score(models, train, test, limits).items():
+    for t, rows in hide_and_score(models, everyone, every_test, limits).items():
         report["targets"][t]["hidden"] = rows
         print(f"      [{TARGET_NAMES[t]}] 속성을 가렸을 때 AUC (없음으로 두기 → 비율 평균): " + "  ".join(f"{k} {r['empty']['auc']:.3f}→{r['average']['auc']:.3f}" for k, r in rows.items()))
-    report["nation"] = nation = nation_wide(train, test, (TRAIN_YEARS, TEST_YEARS), models, limits)
+    report["nation"] = nation = nation_wide(everyone, every_test, (TRAIN_YEARS, TEST_YEARS), models, limits)
     for t, row in nation["targets"].items():
         print(f"      [{TARGET_NAMES[t]}] 전국 건물 AUC / 상위 10% 건물이 담은 피해: " + "  ".join(f"{RANKINGS[k].split(' (')[0]} {r['auc']:.4f} / {r['capture']['10%']:.1%}" for k, r in row["ranking"].items()) + f"  (면적 표만 {nation['official_only'][t]['auc']:.4f})")
         print("        1만 동당 연간 예상 → 실제: " + "  ".join(f"{g['grade']} {g['expected']} → {g['observed']} (피해의 {g['hit_share']:.0%})" for g in row["grades"]))

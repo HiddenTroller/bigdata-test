@@ -78,9 +78,8 @@ def match_rules(index: ItemIndex, rules: Sequence[dict[str, Any]]) -> tuple[list
         own = {GROUP_OF[dimension(a)], GROUP_OF[dimension(b)]}
         code = strata[("연면적" in own, "용도" in own)].__getitem__
         groups = index.split(a, b)
-        sizes = [Counter(map(code, g)) for g in groups]
         for t in passed:
-            tables = [(size, Counter(map(code, g & index.hurt[t]))) for size, g in zip(sizes, groups)]
+            tables = [(Counter(map(code, g & index.seen[t])), Counter(map(code, g & index.hurt[t]))) for g in groups]
             matched = [mantel_haenszel(tables[0], tables[j]) for j in (1, 2)]
             rows.append(
                 {
@@ -114,8 +113,9 @@ def smallest_passing(start: float, top: int, passes: Callable[[int], bool]) -> i
 
 
 def shuffle_test(index: ItemIndex, meta: dict[str, Any], pairs: Sequence[dict[str, Any]], repeats: int = REPEATS, seed: int = SEED) -> dict[str, Any]:
-    """피해를 같은 해·같은 시도 안에서 섞고 규칙 검정을 되풀이한다. 한 화재의 세 피해는 함께 움직인다."""
-    fires, n, level = index.fires, len(index.fires), meta["alpha_adjusted"]
+    """피해를 같은 해·같은 시도 안에서 섞고 규칙 검정을 되풀이한다. 한 화재의 세 피해는 함께 움직인다.
+    번진 범위가 적힌 화재와 적히지 않은 화재(2020년)는 따로 섞는다."""
+    fires, level = index.fires, meta["alpha_adjusted"]
     order = {tuple(r["items"]): k for k, r in enumerate(pairs)}
     of_basket: dict[frozenset[str], tuple[int, ...]] = {}
     for f in fires:
@@ -126,14 +126,13 @@ def shuffle_test(index: ItemIndex, meta: dict[str, Any], pairs: Sequence[dict[st
 
     number = {place: i for i, place in enumerate(sorted({(f["year"], f["sido"]) for f in fires}))}
     where = [number[(f["year"], f["sido"])] for f in fires]
-    strata = Counter(where)
     z = NormalDist().inv_cdf(1 - level)
     need: dict[str, dict[str, list[int]]] = {"fisher": {}, "both": {}}
     for t in TARGETS:
-        positives, hurt_in = meta["positives"][t], Counter(where[i] for i in index.hurt[t])
+        n, positives, hurt_in, strata = meta["n_known"][t], meta["positives"][t], Counter(where[i] for i in index.hurt[t]), Counter(where[i] for i in index.seen[t])
         need["fisher"][t], need["both"][t] = [], []
         for r in pairs:
-            total, places = r["total_fires"], Counter(map(where.__getitem__, index.split(*r["items"])[0]))
+            total, places = r[f"n_{t}"], Counter(map(where.__getitem__, index.split(*r["items"])[0] & index.seen[t]))
             mean, top = total * positives / n, min(total, positives)
             by_mean = smallest_passing(mean + z * math.sqrt(mean), top, lambda k: k > mean and fisher_greater(k, total, positives, n) < level)
             expected = stratified_greater(0, places, strata, hurt_in)[0]
@@ -149,9 +148,9 @@ def shuffle_test(index: ItemIndex, meta: dict[str, Any], pairs: Sequence[dict[st
     if observed["both"] != {t: sum(r[f"pass_{t}"] for r in pairs) for t in TARGETS}:
         raise RuntimeError("섞지 않은 자료의 통과 수가 규칙 파일과 다릅니다.")
 
-    blocks: dict[int, tuple[list[int], list[int]]] = {}
+    blocks: dict[tuple[int, bool], tuple[list[int], list[int]]] = {}
     for i, place in enumerate(where):
-        members, marks = blocks.setdefault(place, ([], []))
+        members, marks = blocks.setdefault((place, i in index.seen["burn"]), ([], []))
         members.append(i)
         mark = sum(1 << bit for bit, t in enumerate(TARGETS) if i in index.hurt[t])
         if mark:
@@ -171,7 +170,7 @@ def shuffle_test(index: ItemIndex, meta: dict[str, Any], pairs: Sequence[dict[st
     return {
         "repeats": repeats,
         "seed": seed,
-        "strata": len(blocks),
+        "strata": len(number),
         **{
             kind: {
                 "targets": {t: {"observed": observed[kind][t], **describe(counts[kind][t])} for t in TARGETS},

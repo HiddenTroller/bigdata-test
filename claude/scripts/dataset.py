@@ -1,25 +1,30 @@
-"""Load the public 2020–2025 snapshot and verify its identity before analysis."""
+"""원자료 두 개. 읽을 때마다 해시를 확인하고, 받은 그대로가 아니면 멈춘다.
+
+- NAME:   소방청 화재현황 2020-2025년. 모든 분석의 바탕이다.
+- DETAIL: 소방청_화재_20260831 (공공데이터포털). 2021년부터의 건축물 화재에 번진 범위·초기소화활동 같은 칸이 더 있다. 조사서번호로 잇는다.
+"""
+
 import hashlib
-from pathlib import Path
 import sys
+from pathlib import Path
 
 DATA = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "data"
-NAME = "소방청_화재현황_2020_2025.csv.gz"
-DIGEST = "f17bc5dd9e1930ccd3c5507360ea3803770030a5ae27702b766b7250d11ffa56"
+NAME, DETAIL = "소방청_화재현황_2020_2025.csv.gz", "소방청_화재_20260831.csv.gz"
+DIGESTS = {
+    NAME: "f17bc5dd9e1930ccd3c5507360ea3803770030a5ae27702b766b7250d11ffa56",
+    DETAIL: "959d6fcac077a1b238e7824cd4f562bfe6f53309dceae014a283218c9cd3fa60",
+}
 
 
-def dataset(root=DATA):
-    target = root / NAME
+def dataset(name: str = NAME, root: Path = DATA) -> Path:
+    target = root / name
     if not target.is_file():
-        raise FileNotFoundError(f"원본 누락. data 폴더를 확인하세요. {NAME}")
-    digest = hashlib.sha256()
-    with target.open("rb") as source:
-        for block in iter(lambda: source.read(1024*1024), b""):
-            digest.update(block)
-    if digest.hexdigest() != DIGEST:
-        raise ValueError("원본 SHA-256 불일치. 기존 파일을 덮어쓰지 않습니다.")
+        raise FileNotFoundError(f"원자료가 없습니다. data 폴더를 확인하세요: {name}")
+    if hashlib.sha256(target.read_bytes()).hexdigest() != DIGESTS[name]:
+        raise ValueError(f"원자료가 받은 그대로가 아닙니다 (SHA-256 불일치): {name}")
     return target
 
 
 if __name__ == "__main__":
-    print(dataset())
+    for name in DIGESTS:
+        print(dataset(name))

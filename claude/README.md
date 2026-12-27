@@ -7,7 +7,7 @@
 
 > **건물 화재 위험도 = 1년 동안의 발생률 × 불이 났을 때 피해가 큰 비율**
 
-조건이 같은 건물들의 순위입니다. 건물 한 동에 불이 날 확률이나 공식 안전등급이 아닙니다.
+조건이 같은 건물들의 순위입니다. 건물 한 동에 불이 날 확률이나 공식 안전등급이 아닙니다. 재산피해는 물가와 시도마다 다른 기록 방식을 맞춘 금액으로 잽니다.
 
 ![지도 화면](docs/지도.png)
 
@@ -49,7 +49,7 @@ python reproduce.py --test          # 끝나고 테스트까지
 python fire_pipeline.py --no-llm    # 전체 화재의 A-Priori·PCY 비교 (강의에서 쓰던 명령)
 ```
 
-원자료는 `data/소방청_화재현황_2020_2025.csv.gz`이고 읽을 때마다 해시를 확인합니다. 문서와 보고서의 숫자는 모두 `data/`의 결과 파일에서 읽습니다.
+원자료는 `data/소방청_화재현황_2020_2025.csv.gz`와, 번진 범위가 더 적혀 있는 `data/소방청_화재_20260831.csv.gz`(2021년 이후)입니다. 읽을 때마다 해시를 확인합니다. 문서와 보고서의 숫자는 모두 `data/`의 결과 파일에서 읽습니다.
 
 ## 테스트
 
@@ -72,7 +72,8 @@ python build_app.py                 # dist/FireRiskMap.exe를 만들고 바로 �
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `scripts/fire_data.py` | 원자료 읽기, 건축물 화재의 정의, 조건 만들기. 모든 단계가 함께 씁니다 |
+| `scripts/fire_data.py`, `dataset.py` | 원자료 읽기, 건축물 화재의 정의, 조건 만들기, 피해의 기준(물가와 시도 맞추기). 모든 단계가 함께 씁니다 |
+| `scripts/check_limits.py` | 재산피해와 확산의 기준이 어느 해, 어느 시도에서나 같은 뜻인지 확인 |
 | `scripts/mining.py` | A-Priori, PCY |
 | `scripts/mine_pcy_bonferroni_rules.py`, `pair_groups.py` | PCY → 피셔·층화 검정과 본페로니 → `data/pcy_rules.json` |
 | `scripts/occurrence.py`, `data/stock/` | 공식 건물 수와 발생률 ([자료 설명](data/stock/README.md)) |
@@ -89,6 +90,6 @@ python build_app.py                 # dist/FireRiskMap.exe를 만들고 바로 �
 
 ## 자료와 출처
 
-소방청 화재현황 2020–2025년 · 국토교통부 건축물통계 2019–2025년 · 브이월드와 건축HUB(국토교통부) · Open-Meteo · 행정구역 경계 통계청 2018년([설명](static/geo/README.md)) · Leaflet 1.9.4([고지](static/leaflet/LICENSE.txt))
+소방청 화재현황 2020–2025년 · 소방청_화재 2026-08-31([공공데이터포털](https://www.data.go.kr)) · 국토교통부 건축물통계 2019–2025년과 건설공사비지수([설명](data/stock/README.md)) · 브이월드와 건축HUB(국토교통부) · Open-Meteo · 행정구역 경계 통계청 2018년([설명](static/geo/README.md)) · Leaflet 1.9.4([고지](static/leaflet/LICENSE.txt))
 
 팀 원본은 [minkipper/apriori-solar-fire-mining의 final](https://github.com/minkipper/apriori-solar-fire-mining/tree/339dd8506e3b79610dbc18d044ca71686f0e3599/final)입니다. 연속지적도로 대장을 잇는 방법, 해마다 다시 배우는 검증, 무작위 대조는 팀원 저장소 [seenos/fire-damage-analysis](https://github.com/seenos/fire-damage-analysis)에서 배웠고, `tests/jochiwon_codes.json`은 그 저장소의 조회 기록입니다.

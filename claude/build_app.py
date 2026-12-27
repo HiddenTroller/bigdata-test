@@ -33,7 +33,7 @@ EXE = ROOT / "dist" / ("FireRiskMap.exe" if WINDOWS else "FireRiskMap")
 
 
 def build() -> None:
-    files = sorted({f.lstrip("/") for f in PUBLIC_FILES} | {f"data/{dataset.NAME}"})
+    files = sorted({f.lstrip("/") for f in PUBLIC_FILES} | {f"data/{name}" for name in dataset.DIGESTS})
     missing = [f for f in files if not (ROOT / f).is_file()]
     if missing:
         sys.exit(f"파일이 없습니다: {missing}\npython reproduce.py로 결과를 먼저 만드세요.")

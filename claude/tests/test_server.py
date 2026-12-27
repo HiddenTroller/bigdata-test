@@ -56,7 +56,7 @@ class Server(unittest.TestCase):
 
     def test_private_files_are_hidden(self):
         """.env, 소스, 원자료, 캐시는 열리지 않는다"""
-        for path in ("/.env", "/.env.example", "/server.py", "/scripts/config.py", "/data/", f"/data/{dataset.NAME}", "/static/../server.py", "/%2e%2e/server.py", "/static/", "/data/bldg_hub_cache/x.json"):
+        for path in ("/.env", "/.env.example", "/server.py", "/scripts/config.py", "/data/", f"/data/{dataset.NAME}", f"/data/{dataset.DETAIL}", "/static/../server.py", "/%2e%2e/server.py", "/static/", "/data/bldg_hub_cache/x.json"):
             self.assertEqual(self.ask("GET", urllib.parse.quote(path, safe="/%."))[0].status, 404, path)
 
     def test_other_sites_cannot_use_it(self):
