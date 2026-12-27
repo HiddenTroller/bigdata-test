@@ -498,7 +498,7 @@ def validation_doc() -> str:
         f"층수·연면적·건축면적이 같은 건물이 여럿이면 기록된 장소·구조와 맞는 건물에 무게를 더 두었습니다. '대장에 이렇게 적힌 건물의 불이 화재 기록에는 어떤 장소와 구조로 적히나'를 확실한 짝에서 세어 정했고, 어떤 건물에서 불이 자주 나는지는 쓰지 않았습니다. 읍면동까지 알아서 어느 건물인지 아는 화재 {LINKS['several']['n']:,}건을 시군구 안에서 다시 찾아 확인하면, 진짜 건물과 용도가 같은 건물에 놓인 무게는 {pct(LINKS['several']['use_even'], 0)}에서 {pct(LINKS['several']['use'], 0)}로, 구조가 같은 건물에 놓인 무게는 {pct(LINKS['several']['wall_even'], 0)}에서 {pct(LINKS['several']['wall'], 0)}로 늘었습니다.",
         table(["값이 같은 건물이 여럿인 화재", *register.USES], [[name, *(f"{r[key]:,}" for r in LINKS["several"]["by_use"])] for key, name in (("actual", "진짜 건물의 용도"), ("even", "똑같이 나눌 때"), ("weighted", "**무게를 둘 때** (쓰는 방법)"))]),
         "### 건물 수로 나눈 발생률",
-        f"건물 수는 2026년 11월 건축물대장의 {LINKS['register']['total']:,}동을 시도·용도·층수·연면적·사용승인 연도로 직접 셌습니다. 그사이 헐린 건물만큼은 국토교통부 연말 통계의 시도 × 용도 합계에 맞춰 늘렸습니다.",
+        f"건물 수는 2026년 11월 건축물대장의 {LINKS['register']['total']:,}동을 시도·용도·층수·연면적·사용승인 연도로 직접 셌습니다. 지역을 알 수 없는 {LINKS['register']['no_place']:,}동은 뺐습니다. 그사이 헐린 건물만큼은 국토교통부 연말 통계의 시도 × 용도 합계에 맞춰 늘렸습니다.",
         table(["구간", "기록된 화재", "대장 건물의 화재", "건물 (연평균)", "1만 동당 연간", "95% 구간", *(str(y) for y in OCC["by_year"]["years"])],
               [[r["label"], f"{r['recorded']:,}", f"{r['fires']:,}", f"{r['buildings']:,}", f"**{r['rate']}**", f"{r['ci95'][0]}–{r['ci95'][1]}", *(f"{year[k]}" for year in OCC["by_year"][name])] for name in ("use", "floors", "area") for k, r in enumerate(OCC["direct"][name])]),
         "용도 줄에서 기록된 화재는 화재 기록의 장소로, 대장 건물의 화재는 이어 본 건물의 용도로 센 것입니다. 해마다 따로 구해도 순서가 거의 같습니다. 큰 건물의 값이 높은 것은 한 동 안에 세대와 시설이 많기 때문입니다.",
