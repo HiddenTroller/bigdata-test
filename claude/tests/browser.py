@@ -252,6 +252,25 @@ def small_screen_and_missing_files(browser, url, shot, errors):
     page.close()
 
 
+def early_clicks(browser, url, shot, errors):
+    """자료를 불러오는 동안 누른 단추도 준비가 끝나면 차례로 먹는다."""
+    page = browser.new_page(viewport={"width": 1280, "height": 850})
+    page.on("pageerror", lambda e: errors.append(f"불러오는 중: {e}"))
+    waiting = []
+    page.route("**/api/demo", lambda route: waiting.append(route))
+    with page.expect_request("**/api/demo"):
+        page.goto(url)
+    expect(page.locator("#status-text")).to_have_text("불러오는 중입니다.")
+    page.click("[data-mode=cas]")
+    page.click("[data-level=sido]")
+    while not waiting:
+        page.wait_for_timeout(50)
+    waiting[0].continue_()
+    expect(page.locator("#status-text")).to_contain_text("시도를 누르면")
+    expect(page.locator("[data-mode=cas]")).to_have_attribute("aria-pressed", "true")
+    page.close()
+
+
 def live(browser, url, shot, errors):
     """키가 있을 때의 화면. 브이월드 응답은 tests/fake_upstream.py가 흉내 낸다."""
     page = browser.new_page(viewport={"width": 1280, "height": 850})
@@ -319,7 +338,7 @@ def main():
     with sync_playwright() as pw:
         browser = launch(pw)
         with mock.patch.object(config, "api_key", lambda name: ""):
-            for part in (demo, report, small_screen_and_missing_files):
+            for part in (demo, report, early_clicks, small_screen_and_missing_files):
                 part(browser, url, shot, errors)
                 print(f"  {part.__name__} 통과")
         with fake.installed():

@@ -707,11 +707,29 @@
     });
   }
 
+  // 자료를 불러오는 동안 누른 단추는 모아 뒀다가 준비가 끝나면 차례로 누른다. 그대로 두면 첫 화면을 그리면서 사라진다.
+  const early = [];
+  function hold(e) {
+    const button = e.type === "click" ? e.target.closest("button") : e.key === "Enter" && !e.isComposing && e.target.id === "search-input" ? $("btn-search") : null;
+    if (!button) return;
+    e.stopPropagation();
+    early.push(button);
+  }
+  const holding = on => ["click", "keydown"].forEach(type => document[on ? "addEventListener" : "removeEventListener"](type, hold, true));
+  function release() {
+    holding(false);
+    early.splice(0).forEach(b => b.click());
+  }
+
   async function start() {
+    holding(true);
     const load = async url => {try {const r = await fetch(url); return r.ok ? await r.json() : null;} catch {return null;}};
     const [state, model, found, regionStats, topo, occurrence] = await Promise.all([load("/api/status"), load("/data/score_model.json"), load("/data/pcy_rules.json"), load("/data/regions.json"), load("/static/geo/regions.topo.json"), load("/data/occurrence.json")]);
     bind();
-    if (!state) return text("status-text", "서버에 연결하지 못했습니다. python server_lsh.py로 다시 여세요.");
+    if (!state) {
+      holding(false);
+      return text("status-text", "서버에 연결하지 못했습니다. python server_lsh.py로 다시 여세요.");
+    }
     keys = state.keys;
     choices = state.choices;
     rates = occurrence;
@@ -735,6 +753,7 @@
     if (demo) map.setView(demo.center, matchMedia("(max-width: 900px)").matches ? 17 : 18, {animate: false}); else map.setView([37.5665, 126.978], 16, {animate: false});
     refreshMap();
     loadWeather();
+    release();
   }
   start();
 })();
