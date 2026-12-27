@@ -50,6 +50,7 @@ jobs:
           taskkill /PID $app.Id /T /F | Out-Null
           Get-Content bat.txt -Encoding utf8
           if (-not $ok) { throw "bat으로 지도가 열리지 않음" }
+          exit 0  # taskkill은 자식 프로세스가 먼저 끝나 있으면 1을 남긴다. 위의 검사를 지났으면 성공이다
       - name: 실행파일 만들기와 시험 (파이썬 없는 환경, 한글·공백 폴더, 쓰이는 포트, .env, 종료 뒤 정리)
         run: |
           python -m pip install --quiet pyinstaller==6.16.0
@@ -68,6 +69,7 @@ jobs:
           if ($page.StatusCode -ne 200) { throw "화면이 열리지 않음" }
           if (-not $opened) { throw "브라우저가 열리지 않음" }
           Write-Output "실행하면 브라우저가 열림"
+          exit 0  # taskkill은 자식 프로세스가 먼저 끝나 있으면 1을 남긴다. 위의 검사를 지났으면 성공이다
       - name: 실제 브라우저로 화면 눌러 보기
         run: |
           python -m pip install --quiet playwright
