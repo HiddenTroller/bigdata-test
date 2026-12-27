@@ -2,6 +2,7 @@
 
 import io
 import json
+import random
 import re
 import unittest
 import urllib.error
@@ -125,6 +126,29 @@ class Hub(unittest.TestCase):
         (named, _), (unnamed, why) = self.linked(rows, {"day": "19990101", "area": 9000.0, "dong": "102동"}, {"day": "19990101", "area": 9000.0})
         self.assertEqual((named["roof_detail"], unnamed["roof_detail"], unnamed["floors"]), ("102", None, 15))
         self.assertIn("2건에서 같은 값만", why)
+
+    def test_buildings_without_a_ledger_rarely_get_one(self):
+        """진짜 짝을 아는 대지 1,000곳을 지어내 이어 보면, 하나로 이은 대장의 97% 넘게 맞고 대장이 없는 창고에는 거의 붙지 않는다"""
+        rng = random.Random(11)
+        rows, homes, uses = [], [], ("단독주택", "공장", "창고시설", "제2종근린생활시설")
+        for k in range(1, 1001):
+            place, day = {"sigunguCd": "99999", "bjdongCd": "12300", "bun": f"{k}", "ji": "0"}, f"{rng.randrange(1970, 2024)}0315"
+            for j in range(rng.choice((1, 1, 2, 3))):
+                size, use = rng.uniform(80, 900) if j == 0 else rng.uniform(20, 300), rng.choice(uses)
+                rows.append({**place, "mainPurpsCdNm": use, "useAprDay": day, "totArea": round(size, 1), "archArea": round(size, 1), "etcRoof": f"{k}-{j}"})
+                known = rng.random() < 0.5  # 절반은 브이월드에 아무 값도 없다
+                homes.append(({"use": building_codes.use_items(use) if known else (), "day": day if known else "", "area": round(size, 1) if known else None, "footprint": size * rng.uniform(0.8, 1.35)}, f"{k}-{j}", k))
+            homes += [({"footprint": rng.uniform(8, 60)}, None, k) for _ in range(rng.choice((0, 0, 1, 2)))]
+        rng.shuffle(homes)
+        dongs = {("99999", "12300"): bldg_hub_service.index_dong([bldg_hub_service.simplify(r) for r in rows], True)}
+        blank = {"road": "", "name": "", "dong": "", "use": (), "day": "", "area": None}
+        found = bldg_hub_service.link_ledgers([{**blank, "numbers": [f"9999912300{1}{k:04d}0000"], **b} for b, _, k in homes], dongs)
+        one = [(r["roof_detail"], truth) for (r, _), (_, truth, _) in zip(found, homes) if r and r["roof_detail"]]
+        sheds = [bool(r) for (r, _), (_, truth, _) in zip(found, homes) if truth is None]
+        self.assertGreater(len(one), 0.75 * len(rows))
+        self.assertGreater(sum(got == truth for got, truth in one) / len(one), 0.97)
+        self.assertLess(sum(sheds) / len(sheds), 0.05)
+        self.assertEqual(len({got for got, _ in one}), len(one))  # 한 대장이 두 건물에 붙지 않는다
 
     def test_a_contradicting_use_is_another_building(self):
         """브이월드에 창고라고 적힌 건물에 같은 대지의 공장 대장을 붙이지 않는다. 사용승인일과 연면적이 모두 같으면 용도만 바뀐 것이다"""
