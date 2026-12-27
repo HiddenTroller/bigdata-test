@@ -84,7 +84,7 @@
     if (!results.has(key)) results.set(key, Scores.evaluate(score, target, p.static_basket, env));
     return results.get(key);
   }
-  /** 1년 동안의 결과. 건물 수 통계와 맞출 수 없는 건물이면 null. */
+  /** 1년 동안의 결과. 주소의 시도를 모르거나 확인된 속성이 없으면 null. */
   const yearOf = (p, target = mode) => p.annual ? {...p.annual[target], fires: p.annual.fires} : null;
   const resultOf = (p, target = mode) => basis === "now" ? nowOf(p, target) : yearOf(p, target);
   const colorOf = (r, target = mode) => r ? ramp(target)[r.grade] : GRAY;
@@ -99,24 +99,33 @@
   }
   function buildingTip(p) {
     const r = resultOf(p);
-    const line = !r ? (p.static_basket.length ? "건물 수 통계와 맞출 수 없음" : "확인된 건물 속성이 없어 판정하지 않음") :
+    const line = !r ? (p.static_basket.length ? "주소의 시도를 확인하지 못함" : "확인된 건물 속성이 없어 판정하지 않음") :
       basis === "now" ? `${NAMES[mode]} ${points(r.score)}점 · ${LABELS.now[r.grade]}` : `${NAMES[mode]} 1년 위험 전국 ${topShare(r.score)}`;
     return `<strong>${esc(p.name)}</strong><br>${line}<br>${[p.usage || "용도 미확인", p.floors ? p.floors + "층" : "층수 미확인", p.built_year && p.built_year + "년"].filter(Boolean).map(esc).join(" · ")}`;
   }
 
   // ───────────── 구역 ─────────────
-  const rowsOf = lv => lv === "sido" ? stats.sido : stats.sgg;
-  const valueOf = p => rowsOf(p.level).rows[p.level === "sido" ? p.sido : p.sgg];
-  const regionValue = row => basis === "now" ? row[mode].rate : row.year[mode];
-  const regionCuts = lv => basis === "now" ? rowsOf(lv).cuts[mode] : rowsOf(lv).year_cuts[mode];
+  // 읍면동은 법정동과 행정동이 똑같이 나뉘는 가장 작은 구역으로 묶여 있어서, 경계 여러 개가 한 줄(같은 값)을 가리킬 수 있다
+  const valueOf = p => p.level === "emd" ? stats.emd.rows[stats.emd.of[p.index]] : stats[p.level].rows[p.level === "sido" ? p.sido : p.sgg];
+  const nameOf = p => p.level === "emd" ? `${valueOf(p).sgg} ${valueOf(p).name}` : p.name;
+  // 칠하는 값. 읍면동은 화재가 적으면 비율이 우연히 크게 흔들려서, 적을수록 시군구 값에 가깝게 당긴 값(shown)으로 칠한다
+  const regionValue = row => row.shown ? row.shown[basis][mode] : basis === "now" ? row[mode].rate : row.year[mode];
+  const regionCuts = lv => basis === "now" ? stats[lv].cuts[mode] : stats[lv].year_cuts[mode];
   const regionText = v => basis === "now" ? pct(v) : count(v) + "건";
+  const sameRegion = (a, b) => !!a && !!b && (a === b || a.level === "emd" && b.level === "emd" && stats.emd.of[a.index] === stats.emd.of[b.index]);
+  const span = lv => (lv === "emd" ? stats.emd.years : stats.years).map((y, i) => i || mode !== "burn" ? y : 2021).join("–");
   function regionStyle(feature, hover = false) {
     const p = feature.properties, cut = regionCuts(p.level).filter(c => regionValue(valueOf(p)) >= c).length;
-    const active = region === p, faint = p.level === "emd";
+    const active = sameRegion(region, p);
     return {
-      fillColor: ramp(mode)[Scores.GRADES[4 - cut]], fillOpacity: (faint ? .35 : .7) + (hover ? .2 : 0),
+      fillColor: ramp(mode)[Scores.GRADES[4 - cut]], fillOpacity: .7 + (hover ? .2 : 0),
       color: active ? "#0f172a" : hover ? "#ffffff" : "#f8fafc", weight: active ? 3 : hover ? 2 : 1
     };
+  }
+  function regionTip(p) {
+    const row = valueOf(p), v = row[mode];
+    return `<strong>${esc(nameOf(p))}</strong><br>${NAMES[mode]} ${basis === "now" ? "비율" : "1만 동당 해마다"} ${regionText(regionValue(row))}` +
+      (p.level === "emd" ? `<br>${span("emd")}년 화재 ${fmt(v.n)}건 가운데 ${fmt(v.hits)}건` : "");
   }
   function drawRegions(lv) {
     regionLayer.clearLayers();
@@ -128,7 +137,7 @@
       style: f => regionStyle(f),
       onEachFeature: (f, l) => {
         const p = f.properties;
-        l.bindTooltip(() => `<strong>${esc(p.name)}</strong><br>${NAMES[mode]} ${basis === "now" ? "비율" : "연면적 100만㎡당 해마다"} ${regionText(regionValue(valueOf(p)))}${p.level === "emd" ? " (시군구 값)" : ""}`, {sticky: true, className: "bldg-tooltip"});
+        l.bindTooltip(() => regionTip(p), {sticky: true, className: "bldg-tooltip"});
         l.on({mouseover: () => l.setStyle(regionStyle(f, true)), mouseout: () => l.setStyle(regionStyle(f)), click: () => selectRegion(p)});
       }
     }).addTo(regionLayer);
@@ -145,18 +154,24 @@
   function selectRegion(p) {
     closeCards();
     region = p;
-    const row = valueOf(p), y = row.year, all = stats.nation.year, only = p.level === "emd";
-    text("rg-name", p.name);
-    text("rg-sub", `${only ? p.sgg + "의 통계 · " : ""}2020–2025년 건축물 화재 ${fmt(row.fires)}건`);
-    const line = (name, value, usual) => `<dt>${name}</dt><dd>${value} <small>전국 ${usual}</small></dd>`;
-    $("rg-year").innerHTML = line("연면적 100만㎡당 화재", count(y.fires) + "건", count(all.fires) + "건") +
-      Scores.TARGETS.map(t => line({prop: "재산피해가 큰 화재", cas: "사상자가 나온 화재", burn: "건물 전체로 번진 화재"}[t], count(y[t]) + "건", count(all[t]) + "건")).join("") +
-      line("인구 10만 명당 화재", count(row.per_100k) + "건", count(stats.nation.per_100k) + "건") + line("30년 이상 된 건축물", pct(row.old_share, 0), pct(stats.nation.old_share, 0));
-    $("rg-table").innerHTML = `<table><thead><tr><th>피해</th><th>비율 (건수)</th><th>전국</th><th>조건으로 예상</th></tr></thead><tbody>` + Scores.TARGETS.map(t => {
-      const v = row[t], where = v.expected < v.ci95[0] ? "예상보다 높음" : v.expected > v.ci95[1] ? "예상보다 낮음" : "예상과 비슷함";
-      return `<tr><th>${NAMES[t]}</th><td><b>${pct(v.rate)}</b> (${fmt(v.hits)})<br><small>95% 구간 ${pct(v.ci95[0])}–${pct(v.ci95[1])}</small></td><td>${pct(stats.nation[t].rate)}</td><td>${pct(v.expected)}<br><small>${where}</small></td></tr>`;
+    const row = valueOf(p), y = row.year, all = stats.nation, town = p.level === "emd", near = town && stats.sgg.rows[row.sgg];
+    text("rg-name", nameOf(p));
+    text("rg-sub", `${(town ? stats.emd : stats).years.join("–")}년 건축물 화재 ${fmt(row.fires)}건 · 건물 ${fmt(row.homes)}동` + (town && row.shapes > 1 ? ` · 지도의 동 ${row.shapes}곳을 묶은 값` : ""));
+    const usual = (v, other) => (near ? `시군구 ${v(near)} · ` : "") + `전국 ${v(other)}`;
+    const line = (name, value, v) => `<dt>${name}</dt><dd>${value} <small>${usual(v, all)}</small></dd>`;
+    const kinds = {prop: "재산피해가 큰 화재", cas: "사상자가 나온 화재", burn: "건물 전체로 번진 화재"};
+    $("rg-year").innerHTML = line("건물 1만 동당 화재", y.fires == null ? "—" : count(y.fires) + "건", r => count(r.year.fires) + "건") +
+      Scores.TARGETS.map(t => line(kinds[t], y[t] == null ? "—" : count(y[t]) + "건", r => count(r.year[t]) + "건")).join("") +
+      (town ? "" : line("연면적 100만㎡당 화재", count(row.per_million) + "건", r => count(r.per_million) + "건") + line("인구 10만 명당 화재", count(row.per_100k) + "건", r => count(r.per_100k) + "건")) +
+      line("30년 이상 된 건물", row.old_share == null ? "—" : pct(row.old_share, 0), r => pct(r.old_share, 0));
+    $("rg-table").innerHTML = `<table><thead><tr><th>피해</th><th>비율 (건수)</th><th>${town ? "시군구 · 전국" : "전국"}</th><th>조건으로 예상</th></tr></thead><tbody>` + Scores.TARGETS.map(t => {
+      const v = row[t], other = `${near ? pct(near[t].rate) + " · " : ""}${pct(all[t].rate)}`;
+      if (!v.n) return `<tr><th>${NAMES[t]}</th><td>화재 없음</td><td>${other}</td><td>—</td></tr>`;
+      const where = v.expected < v.ci95[0] ? "예상보다 높음" : v.expected > v.ci95[1] ? "예상보다 낮음" : "예상과 비슷함";
+      return `<tr><th>${NAMES[t]}</th><td><b>${pct(v.rate)}</b> (${fmt(v.hits)})<br><small>95% 구간 ${pct(v.ci95[0])}–${pct(v.ci95[1])}</small></td><td>${other}</td><td>${pct(v.expected)}<br><small>${where}</small></td></tr>`;
     }).join("") + "</tbody></table>";
-    text("rg-note", (only ? "소방청 자료에 읍면동이 없어 시군구 값을 보여 줍니다. " : "") + "1년 값은 6년(확산은 5년) 평균 화재 수를 2025년 말 건축물 연면적과 주민등록 인구로 나눈 것입니다. ‘조건으로 예상’은 이 지역 화재의 건물·시간·날씨만 보고 계산한 비율입니다. 재산피해는 시도마다의 기록 방식을 맞춘 값이지만, 맞추고도 남은 차이가 실제와 예상의 차이에 섞여 있을 수 있습니다.");
+    text("rg-note", (town ? `읍면동은 소방청이 ${stats.emd.years.join("–")}년 화재만 공개합니다. 지도의 색은 화재가 적을수록 시군구 값에 가깝게 당긴 값(${NAMES[mode]} ${regionText(regionValue(row))})이고, 위의 숫자는 기록 그대로입니다. ` : "") +
+      "1년 값은 건축물대장의 건물에서 난 화재 수를 2026년 11월의 건물 수로 나눈 것입니다. 컨테이너·비닐하우스처럼 대장에 없는 건물의 화재는 뺐습니다. ‘조건으로 예상’은 이 지역 화재의 건물·시간·날씨만 보고 계산한 비율입니다. 재산피해는 시도마다의 기록 방식을 맞춘 값이지만, 맞추고도 남은 차이가 실제와 예상의 차이에 섞여 있을 수 있습니다.");
     show("region-card", true);
     paintRegions();
   }
@@ -164,7 +179,7 @@
   function paintRegions() {
     regionLayer.eachLayer(g => {
       g.setStyle(f => regionStyle(f));
-      g.eachLayer(l => {if (region && l.feature.properties === region) l.bringToFront();});
+      g.eachLayer(l => {if (sameRegion(region, l.feature.properties)) l.bringToFront();});
     });
   }
 
@@ -214,12 +229,12 @@
     document.querySelectorAll("[data-level]").forEach(b => b.classList.toggle("active", b.dataset.level === lv));
     legend();
     cancel("map");
-    $("btn-csv").title = lv === "building" ? "화면에 보이는 건물을 표로 저장" : `전국 ${lv === "sido" ? "시도" : "시군구"} 통계를 표로 저장${lv === "emd" ? " (읍면동 자료는 없습니다)" : ""}`;
+    $("btn-csv").title = lv === "building" ? "화면에 보이는 건물을 표로 저장" : `전국 ${LEVEL_NAMES[lv]} 통계를 표로 저장`;
     if (lv !== "building") {
       clearBuildings();
       drawRegions(lv);
       allowCsv(stats);
-      text("status-text", !stats ? "구역 통계를 읽지 못해 색을 칠하지 못했습니다. 건물 단계는 그대로 쓸 수 있습니다." : lv === "emd" ? "읍면동은 경계만 있습니다. 색은 그 시군구의 값입니다." : `${LEVEL_NAMES[lv]}를 누르면 2020–2025년 화재 통계를 봅니다.`);
+      text("status-text", !stats ? "구역 통계를 읽지 못해 색을 칠하지 못했습니다. 건물 단계는 그대로 쓸 수 있습니다." : `${LEVEL_NAMES[lv]}${lv === "emd" ? "을" : "를"} 누르면 ${(lv === "emd" ? stats.emd : stats).years.join("–")}년 화재 통계를 봅니다.`);
       return;
     }
     if (demo) {
@@ -282,8 +297,8 @@
     } else if (lv !== "building" && stats) {
       const cuts = regionCuts(lv);
       out = head(basis === "now" ? `${NAMES[mode]} 비율` : `${NAMES[mode]} 1년 발생`) +
-        note(basis === "now" ? `건축물 화재 가운데 ${esc(damage(mode, true))} 비율` : `건축물 연면적 100만㎡당 해마다 ${esc(damage(mode, true))} 화재`) +
-        Scores.GRADES.map((g, i) => row(colors[g], i === 4 ? `${regionText(cuts[0])} 미만` : `${regionText(cuts[3 - i])} 이상`, "")).join("") + note(`${mode === "burn" ? 2021 : 2020}–2025년. 전국 ${regionText(regionValue(stats.nation))}`) + how;
+        note(basis === "now" ? `건축물 화재 가운데 ${esc(damage(mode, true))} 비율` : `건물 1만 동에서 해마다 ${esc(damage(mode, true))} 화재`) +
+        Scores.GRADES.map((g, i) => row(colors[g], i === 4 ? `${regionText(cuts[0])} 미만` : `${regionText(cuts[3 - i])} 이상`, "")).join("") + note(`${span(lv)}년. 전국 ${regionText(regionValue(stats.nation))}${lv === "emd" ? ". 화재가 적은 곳은 시군구 값에 가깝게 당겨 칠했습니다" : ""}`) + how;
     }
     box.innerHTML = out + (mode === "prop" ? `<label class="lg-note"><input type="checkbox" id="shades"${shades ? " checked" : ""}> 색 대신 진하기로 구분</label>` : "");
     if ($("shades")) $("shades").onchange = e => {shades = e.target.checked; repaint();};
@@ -372,7 +387,7 @@
   /** 발생률 × 피해율을 풀어서 보여 준다. */
   function yearBox(p) {
     const a = p.annual, y = yearOf(p);
-    if (!a || !score) {$("ic-year").innerHTML = `<p class="muted-note">${p.static_basket.length ? "주소의 시도를 확인하지 못해 공식 건물 수와 맞추지 못했습니다." : "확인된 건물 속성이 없어 계산하지 못했습니다."}</p>`; return;}
+    if (!a || !score) {$("ic-year").innerHTML = `<p class="muted-note">${p.static_basket.length ? "주소의 시도를 확인하지 못해 계산하지 못했습니다." : "확인된 건물 속성이 없어 계산하지 못했습니다."}</p>`; return;}
     const mean = score.annual.mean, times = (v, usual) => `전국 평균의 ${(v / usual).toFixed(1)}배`;
     const now = rates?.hourly?.[env.time]?.[env.season];
     $("ic-year").innerHTML = `<div class="year-steps">
@@ -380,8 +395,8 @@
         <div><small>② ${esc(damage(mode, true))} 비율</small><b>${pct(y.share)}</b><small>시간·날씨 평균</small></div><span>=</span>
         <div class="on"><small>1만 동당 해마다</small><b>${count(y.count)}건</b><small>전국 ${topShare(y.score)}</small></div>
       </div>
-      ${a.parts ? `<p class="year-parts">① ${esc(a.parts[0][0])} ${count(a.parts[0][1])}건 × ${esc(a.parts[1][0])} ${a.parts[1][1].toFixed(1)}배 × ${esc(a.parts[2][0])} ${a.parts[2][1].toFixed(1)}배</p>` : ""}
-      <p class="muted-note">①은 ${esc(p.sido)}에서 용도·층수·연면적이 같은 건물의 2020–2025년 화재 수를 국토교통부의 건물 수로 나눈 추정값입니다.${a.parts ? " 배수는 1층, 100㎡ 미만 건물과 견준 것입니다." : ` ${a.unknown.join("·")} 자료가 없어 나머지 조건이 같은 건물의 평균을 썼습니다.`}${p.demo ? " 가상 건물이라 세종에 있다고 보고 계산했습니다." : ""} 이 건물 한 동의 확률이 아니라 조건이 같은 건물들의 평균이며, 노후도나 관리 상태는 들어 있지 않습니다.${now ? ` 지금 시간대·계절에는 건축물 화재가 한 시간에 평균의 ${now.toFixed(1)}배로 납니다.` : ""}</p>`;
+      <p class="year-parts">① 전국의 ${esc(a.parts[0][0])} 건물 ${count(a.parts[0][1])}건 × ${[a.parts[1], ...a.looks].map(([name, v]) => `${esc(name)} ${v.toFixed(v < 2 ? 2 : 1)}배`).join(" × ")}</p>
+      <p class="muted-note">①은 2020–2025년 화재 수를 건축물대장에서 한 동씩 센 건물 수로 나눠 구했습니다. 배수는 나머지 조건이 같은 건물과 견준 것입니다.${a.unknown.length ? ` ${a.unknown.join("·")} 자료가 없어 나머지 조건이 같은 건물의 평균을 썼습니다.` : ""} ②는 대장에 이어진 과거 화재의 실제 비율에 맞춘 값입니다.${p.demo ? " 가상 건물이라 세종에 있다고 보고 계산했습니다." : ""} 이 건물 한 동의 확률이 아니라 조건이 같은 건물들의 평균이며, 관리 상태나 소방시설은 들어 있지 않습니다.${now ? ` 지금 시간대·계절에는 건축물 화재가 한 시간에 평균의 ${now.toFixed(1)}배로 납니다.` : ""}</p>`;
   }
 
   /** 상세 점수: 어떤 조건이 점수를 올리고 내렸나. */
@@ -422,7 +437,7 @@
       const given = {};
       $("ic-fill").querySelectorAll("[data-fill]").forEach(e => {if (e.value) given[e.dataset.fill] = e.type === "number" ? Number(e.value) : e.value;});
       if (!Object.keys(given).length) return text("fill-note", "값을 하나 이상 넣으세요.");
-      const ledger = Object.fromEntries(["static_basket", "use_class", "sido", "floors", "total_area_m2", "built_year"].map(k => [k, p.before?.[k] ?? p[k]])), all = {...p.given, ...given};
+      const ledger = Object.fromEntries(["static_basket", "use_class", "use_name", "sido", "floors", "total_area_m2", "built_year"].map(k => [k, p.before?.[k] ?? p[k]])), all = {...p.given, ...given};
       request("fill", "/api/attributes", {...ledger, given: all}, d => {
         d.given = all;
         edits.set(p.id, d);
@@ -458,7 +473,7 @@
       ["20m 안 건물", fmt(p.neighbor_count_20m) + "동"], ["가까운 소방서", p.nearest_fire_station && `${p.nearest_fire_station}, 직선 ${fmt(p.dist_fire_station_m)}m`],
       ["불을 쓰는 업소", p.fire_poi_count == null ? null : p.fire_poi_count ? `${p.fire_poi_types.join(", ")} (검색된 주소 기준)` : "검색되지 않음"]
     ];
-    $("ic-list").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v ?? "미확인")}</dd>`).join("") + `<dt></dt><dd class="muted-note">사용승인·주변 건물·소방서·업소는 화재 기록에 값이 없어 효과를 확인할 수 없었습니다. 점수에 넣지 않습니다.</dd>`;
+    $("ic-list").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v ?? "미확인")}</dd>`).join("") + `<dt></dt><dd class="muted-note">사용승인 연대는 ‘1년 동안’의 위험에만 들어갑니다. 주변 건물·소방서·업소는 화재 기록에 값이 없어 효과를 확인할 수 없었고, 점수에 넣지 않습니다.</dd>`;
     route.clearLayers();
     if (p.nearest_fire_station && map.hasLayer(stationLayer)) {
       stationLayer.eachLayer(m => {
@@ -631,14 +646,17 @@
         Scores.missing(p.static_basket).join("·"), (p.edited || []).join("·"), ...(p.official || []).map(o => o.state), $("weather-text").textContent]);
     } else {
       if (!stats) return text("status-text", "저장할 구역 통계가 없습니다.");
-      if (lv === "emd") text("status-text", "읍면동 자료가 없어 시군구 표를 저장했습니다.");
-      head = [lv === "sido" ? "시도" : "시군구", "건축물 화재(2020–2025)", "연면적 100만㎡당 연간 화재", "인구 10만 명당 연간 화재", "30년 이상 건축물 연면적 비율", ...Scores.TARGETS.flatMap(t => [`${NAMES[t]} 건수`, `${NAMES[t]} 비율`, `${NAMES[t]} 95% 구간`, `${NAMES[t]} 조건으로 예상`, `연면적 100만㎡당 연간 ${NAMES[t]}`])];
-      rows = Object.entries(rowsOf(lv).rows).map(([name, r]) => [name, r.fires, r.year.fires, r.per_100k, r.old_share, ...Scores.TARGETS.flatMap(t => [r[t].hits, r[t].rate, r[t].ci95.join("~"), r[t].expected, r.year[t]])]);
+      const town = lv === "emd";
+      head = [LEVEL_NAMES[lv], `건축물 화재(${(town ? stats.emd : stats).years.join("–")})`, "건물 수(2026년 11월)", "건물 1만 동당 연간 화재", ...(town ? [] : ["연면적 100만㎡당 연간 화재", "인구 10만 명당 연간 화재"]), "30년 이상 건물 비율",
+        ...Scores.TARGETS.flatMap(t => [`${NAMES[t]} 건수`, `${NAMES[t]} 비율`, `${NAMES[t]} 95% 구간`, `${NAMES[t]} 조건으로 예상`, `건물 1만 동당 연간 ${NAMES[t]}`, ...(town ? [`${NAMES[t]} 비율(칠한 값)`, `1만 동당 연간 ${NAMES[t]}(칠한 값)`] : [])])];
+      const all = town ? stats.emd.rows.map(r => [`${r.sgg} ${r.name}`, r]) : Object.entries(stats[lv].rows);
+      rows = all.map(([name, r]) => [name, r.fires, r.homes, r.year.fires, ...(town ? [] : [r.per_million, r.per_100k]), r.old_share,
+        ...Scores.TARGETS.flatMap(t => [r[t].hits, r[t].rate, r[t].ci95.join("~"), r[t].expected, r.year[t], ...(town ? [r.shown.now[t], r.shown.year[t]] : [])])]);
     }
     const url = URL.createObjectURL(new Blob(["\ufeff" + [head, ...rows].map(r => r.map(cellText).join(",")).join("\r\n")], {type: "text/csv;charset=utf-8"}));
     const a = document.createElement("a");
     a.href = url;
-    a.download = lv === "building" ? "건물_화재위험도.csv" : `${LEVEL_NAMES[lv === "emd" ? "sgg" : lv]}_화재통계.csv`;
+    a.download = lv === "building" ? "건물_화재위험도.csv" : `${LEVEL_NAMES[lv]}_화재통계.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -698,7 +716,7 @@
     choices = state.choices;
     rates = occurrence;
     if (Scores.valid(model, found)) {score = Scores.prepare(model); rules = found;}
-    if (regionStats?.sido?.year_cuts && regionStats.sgg?.year_cuts && topo) {
+    if (["sido", "sgg", "emd"].every(lv => regionStats?.[lv]?.year_cuts) && topo) {
       try {shapes = Regions.decode(topo); stats = regionStats;} catch {shapes = null;}  // 경계 파일이 깨져도 건물은 볼 수 있다
     }
     if (keys.vworld) {

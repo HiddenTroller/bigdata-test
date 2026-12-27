@@ -169,6 +169,40 @@ def fit(problem: Problem, start: Sequence[float] | None = None, *, tol: float = 
     return w, {"iterations": step, "products": products, "objective": value, "max_gradient": max(map(abs, g)) / (problem.c * problem.total)}
 
 
+def solve(matrix: Sequence[Sequence[float]], right: Sequence[float]) -> list[float]:
+    """작은 연립방정식 (가우스 소거법)."""
+    n, rows = len(right), [[*r, v] for r, v in zip(matrix, right)]
+    for i in range(n):
+        top = max(range(i, n), key=lambda r: abs(rows[r][i]))
+        rows[i], rows[top] = rows[top], rows[i]
+        for r in range(n):
+            if r != i:
+                k = rows[r][i] / rows[i][i]
+                rows[r] = [x - k * y for x, y in zip(rows[r], rows[i])]
+    return [rows[i][n] / rows[i][i] for i in range(n)]
+
+
+def recalibrate(groups: Iterable[tuple[Sequence[float], float, float]]) -> list[float]:
+    """예측을 실제 비율에 맞추는 몇 개의 수 w: 로그 오즈 = w·x. groups는 (x, 건수, 피해 건수)이고 규제는 두지 않는다."""
+    data = [(tuple(x), n, k) for x, n, k in groups]
+    size = len(data[0][0])
+    w = [0.0] * size
+    for _ in range(50):
+        gradient, curve = [0.0] * size, [[0.0] * size for _ in range(size)]
+        for x, n, k in data:
+            q = 1 / (1 + math.exp(-sum(a * b for a, b in zip(w, x))))
+            e, v = k - n * q, n * q * (1 - q)
+            for i in range(size):
+                gradient[i] += e * x[i]
+                for j in range(size):
+                    curve[i][j] += v * x[i] * x[j]
+        step = solve(curve, gradient)
+        w = [a + b for a, b in zip(w, step)]
+        if max(map(abs, step)) < 1e-10:
+            break
+    return w
+
+
 def predict(w: Sequence[float], features: Iterable[int]) -> float:
     z = w[-1] + sum(map(w.__getitem__, features))
     return 1 / (1 + math.exp(-z)) if z >= 0 else 1 - 1 / (1 + math.exp(z))

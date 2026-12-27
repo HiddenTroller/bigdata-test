@@ -3,7 +3,7 @@
 **Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증**
 빅데이터개론 2026-2 · Team01
 
-소방청 화재 기록 230,071건(2020–2025년)과 국토교통부의 공식 건물 수로 건물의 화재 위험을 지도에 보여 줍니다.
+소방청 화재 기록 230,071건(2020–2025년)과 국토교통부 건축물대장의 건물 8,069,276동으로 건물의 화재 위험을 지도에 보여 줍니다.
 
 > **건물 화재 위험도 = 1년 동안의 발생률 × 불이 났을 때 피해가 큰 비율**
 
@@ -26,7 +26,7 @@
 - **재산피해 · 인명피해 · 확산**과 **불이 났을 때 · 1년 동안**을 단추로 바꿉니다.
 - 건물을 누르면 점수를 올리고 내린 조건, 발생률 × 피해율 계산, 걸린 규칙, 비슷한 과거 화재, 예방 체크리스트, 공식 기준 대조가 나옵니다. 대장에 없는 속성은 직접 넣어 다시 계산할 수 있습니다.
 - 환경 시뮬레이터로 시간대·계절·습도·풍속을 바꿔 봅니다.
-- 지도를 축소하면 시도·시군구 통계가 나옵니다. 화면에 보이는 것은 CSV로 저장됩니다.
+- 지도를 축소하면 시도·시군구·읍면동 통계가 나옵니다(읍면동은 2020–2023년 화재). 화면에 보이는 것은 CSV로 저장됩니다.
 
 ## 문서
 
@@ -43,13 +43,13 @@
 ## 결과 다시 만들기
 
 ```bash
-python reproduce.py                 # 모든 결과와 문서 (2코어에서 약 15분)
-python reproduce.py --only 지도      # 지도에 쓰는 결과만 (약 4분)
+python reproduce.py                 # 모든 결과와 문서 (2코어에서 약 20분)
+python reproduce.py --only 지도      # 지도에 쓰는 결과만 (약 7분)
 python reproduce.py --test          # 끝나고 테스트까지
 python fire_pipeline.py --no-llm    # 전체 화재의 A-Priori·PCY 비교 (강의에서 쓰던 명령)
 ```
 
-원자료는 `data/소방청_화재현황_2020_2025.csv.gz`와, 번진 범위가 더 적혀 있는 `data/소방청_화재_20260831.csv.gz`(2021년 이후)입니다. 읽을 때마다 해시를 확인합니다. 문서와 보고서의 숫자는 모두 `data/`의 결과 파일에서 읽습니다.
+원자료는 `data/소방청_화재현황_2020_2025.csv.gz`와, 번진 범위가 더 적혀 있는 `data/소방청_화재_20260831.csv.gz`(2021년 이후)입니다. 읽을 때마다 해시를 확인합니다. 건축물대장에서 센 건물 수와 화재를 건물에 이은 결과는 `data/stock/`에 들어 있고, 대장 전체 파일로 다시 만드는 방법은 [그 폴더의 설명](data/stock/README.md)에 있습니다. 주소와 지번은 넣지 않았습니다. 문서와 보고서의 숫자는 모두 `data/`의 결과 파일에서 읽습니다.
 
 ## 테스트
 
@@ -76,7 +76,8 @@ python build_app.py                 # dist/FireRiskMap.exe를 만들고 바로 �
 | `scripts/check_limits.py` | 재산피해와 확산의 기준이 어느 해, 어느 시도에서나 같은 뜻인지 확인 |
 | `scripts/mining.py` | A-Priori, PCY |
 | `scripts/mine_pcy_bonferroni_rules.py`, `pair_groups.py` | PCY → 피셔·층화 검정과 본페로니 → `data/pcy_rules.json` |
-| `scripts/occurrence.py`, `data/stock/` | 공식 건물 수와 발생률 ([자료 설명](data/stock/README.md)) |
+| `scripts/get_register.py`, `get_emd_fires.py`, `link_buildings.py` | 건축물대장 전체 파일과 읍면동이 든 화재 자료를 받아, 화재를 건물과 읍면동에 잇기 → `data/stock/`, `data/building_links.json` |
+| `scripts/register.py`, `occurrence.py` | 대장에서 센 건물 수, 이은 결과, 발생률 ([자료 설명](data/stock/README.md)) |
 | `scripts/logistic.py`, `scoring.py`, `build_model.py` | 가중치 추정, '불이 났을 때'와 '1년 동안'의 점수, 지도용 모형 |
 | `static/score.js` | 화면의 점수 계산 (파이썬과 같은 계산) |
 | `scripts/validate_scores.py`, `metrics.py`, `baselines.py`, `decision_tree.py` | 시간 분할 검증, 전국 건물 속의 순위, 비교 방법 |
@@ -90,6 +91,6 @@ python build_app.py                 # dist/FireRiskMap.exe를 만들고 바로 �
 
 ## 자료와 출처
 
-소방청 화재현황 2020–2025년 · 소방청_화재 2026-08-31([공공데이터포털](https://www.data.go.kr)) · 국토교통부 건축물통계 2019–2025년과 건설공사비지수([설명](data/stock/README.md)) · 브이월드와 건축HUB(국토교통부) · Open-Meteo · 행정구역 경계 통계청 2018년([설명](static/geo/README.md)) · Leaflet 1.9.4([고지](static/leaflet/LICENSE.txt))
+소방청 화재현황 2020–2025년 · 소방청_화재 2026-08-31([공공데이터포털](https://www.data.go.kr)) · 소방청 지역별 화재피해 현황 2020–2023년 · 국토교통부 건축물대장 표제부 2026년 11월, 건축물통계 2019–2025년과 건설공사비지수([설명](data/stock/README.md)) · 브이월드와 건축HUB(국토교통부) · Open-Meteo · 행정구역 경계 통계청 2018년([설명](static/geo/README.md)) · Leaflet 1.9.4([고지](static/leaflet/LICENSE.txt))
 
 팀 원본은 [minkipper/apriori-solar-fire-mining의 final](https://github.com/minkipper/apriori-solar-fire-mining/tree/339dd8506e3b79610dbc18d044ca71686f0e3599/final)입니다. 연속지적도로 대장을 잇는 방법, 해마다 다시 배우는 검증, 무작위 대조는 팀원 저장소 [seenos/fire-damage-analysis](https://github.com/seenos/fire-damage-analysis)에서 배웠고, `tests/jochiwon_codes.json`은 그 저장소의 조회 기록입니다.

@@ -4,7 +4,7 @@
 - 성능은 여기서 재지 않는다. 배우는 데 쓴 화재로 재면 실제보다 좋게 나온다. 성능은 validate_scores.py의 시간 분할 결과다.
 - 등급별 실제 피해율은 시간 분할 검증(2024-2025년)에서 가져와 범례에 쓴다.
 - 확산은 번진 범위가 적힌 2021년 이후의 화재로만 배운다.
-- '1년 동안' 점수의 경계는 전국 건물을 위험 순서로 놓아 구한다. 발생률은 data/occurrence.json을 쓴다 (occurrence.py를 먼저 돌린다).
+- '1년 동안' 점수의 경계는 건축물대장의 807만 동을 위험 순서로 놓아 구한다. 발생률은 data/occurrence.json을 쓴다 (occurrence.py를 먼저 돌린다).
 
 실행: python scripts/build_model.py   →  data/score_model.json
 """
@@ -19,7 +19,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts import fire_data, occurrence, scoring  # noqa: E402
+from scripts import fire_data, occurrence, register, scoring  # noqa: E402
 from scripts.fire_data import AREA_ITEMS, TARGET_DEFS, TARGET_NAMES, TARGETS  # noqa: E402
 from scripts.mine_pcy_bonferroni_rules import RULES_NAME, passed_rules  # noqa: E402
 
@@ -59,14 +59,17 @@ def main() -> None:
     filled, mix, rates = scoring.Combos.from_fires(fires), scoring.env_mix(fires), occurrence.load()
     combos = filled.to_json()
     annual = scoring.Annual(models, filled, rates, mix)
-    annual.set_cuts(fires)
-    used = [f for f in fires if occurrence.cell_of_fire(f)]
+    annual.learn_correction(fires, meta["limits"])
+    annual.set_cuts()
+    links = register.load_links()
 
-    def per_year(part: list[dict], hits: int) -> float:
-        """건물 1만 동에서 한 해에 난 건수. 화재 한 건은 발생률의 역수만큼의 건물·년을 대표한다."""
-        return round(1e4 * hits / sum(1 / rates.exact(f["sido"], occurrence.cell_of_fire(f)) for f in part), 2)  # type: ignore[arg-type]
+    def per_year(part: list[dict], hits: list[bool]) -> float:
+        """대장의 건물 1만 동에서 한 해에 난 건수. part는 그 피해를 알 수 있는 해의 화재 전부다."""
+        years = tuple(sorted({f["year"] for f in part}))
+        homes = sum(n for table in register.cells(years).values() for n, _ in table.values())
+        return round(1e4 * sum(links.registered_share(f) for f, hit in zip(part, hits) if hit) / homes, 2)
 
-    mean = {"fires": per_year(used, len(used)), **{t: per_year(part, sum(fire_data.labels(part, t, meta["limits"]))) for t in TARGETS for part in (fire_data.labelled(used, t),)}}
+    mean = {"fires": per_year(fires, [True] * len(fires)), **{t: per_year(part, fire_data.labels(part, t, meta["limits"])) for t in TARGETS for part in (fire_data.labelled(fires, t),)}}
     print("1년 동안: 건물 1만 동 평균 " + ", ".join(f"{TARGET_NAMES.get(k, '화재')} {v}건" for k, v in mean.items()))
     fire_data.save_json(
         scoring.MODEL_NAME,
@@ -87,9 +90,10 @@ def main() -> None:
             "min_match": scoring.MIN_MATCH,
             "range": list(scoring.RANGE),
             "annual": {
-                "definition": "건물 1만 동에서 한 해에 나는 건수 = 발생률(화재 수 ÷ 공식 건물 수) × 불이 났을 때의 예측 피해율",
+                "definition": "건물 1만 동에서 한 해에 나는 건수 = 발생률(화재 수 ÷ 건축물대장에서 센 건물 수) × 불이 났을 때의 예측 피해율",
                 "score": "전국 건물 가운데 이 값이 이보다 낮은 건물의 비율(%)",
                 "levels": list(scoring.ANNUAL_LEVELS),
+                "correction": annual.correction,  # 대장의 조건으로 매긴 피해율의 로그 오즈에 쓰는 (절편, 예측에 곱하는 수, 발생률의 로그에 곱하는 수)
                 "mean": mean,
                 "checked_grades": {t: validation["nation"]["targets"][t]["grades"] for t in TARGETS},
             },

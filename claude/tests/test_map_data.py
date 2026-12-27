@@ -29,7 +29,7 @@ class Codes(unittest.TestCase):
         self.assertNotIn("장소중:음식점", building_codes.use_items(use("03001")))
         self.assertIsNone(wall(structure("33")))  # 강파이프구조는 화재 통계에 대응하는 분류가 없다
         self.assertEqual(wall(structure("12")), "구조(기둥벽):블록조")
-        self.assertEqual(wall(structure("42")), "구조(기둥벽):철골철근콘크리트조")
+        self.assertEqual(wall(structure("42")), "구조(기둥벽):철근콘크리트조")  # 철골철근콘크리트 건물은 화재 기록에 대부분 이렇게 적힌다
 
     def test_real_codes_around_jochiwon(self):
         """실제 브이월드 응답(조치원역 둘레 938동)의 용도·구조 코드를 빠짐없이 읽는다"""
@@ -158,11 +158,13 @@ class Viewport(unittest.TestCase):
         self.assertEqual(p["static_basket"], ["장소대:운수자동차시설", "장소중:운수시설", "구조(기둥벽):철골조", "건물규모:저층(1~2)", "연면적:1000-3000㎡"])
 
     def test_yearly_risk_uses_the_sido_of_the_address(self):
-        """1년 위험은 주소의 시도와 공식 통계의 용도로 계산하고, 속성을 하나도 모르는 건물은 계산하지 않는다"""
+        """1년 위험은 주소의 시도와 공식 통계의 용도, 지은 때로 계산하고, 속성을 하나도 모르는 건물은 계산하지 않는다"""
         p = self.b["2"]
         self.assertEqual((p["sido"], p["use_class"]), ("세종특별자치시", 1))  # 운수시설은 공식 통계에서 상업용이다
-        self.assertEqual([label for label, _ in p["annual"]["parts"]], ["상업용", "2-4층", "1000-3000㎡"])
-        rate = p["annual"]["parts"][0][1] * p["annual"]["parts"][1][1] * p["annual"]["parts"][2][1]
+        self.assertEqual([label for label, _ in p["annual"]["parts"]], ["상업용 · 2-4층 · 1000-3000㎡", "세종특별자치시"])
+        self.assertEqual([label for label, _ in p["annual"]["looks"]], ["운수시설", "1990년대"])
+        self.assertLess(p["annual"]["looks"][0][1], 1)  # 같은 크기의 점포보다 불이 드물다
+        rate = p["annual"]["parts"][0][1] * p["annual"]["parts"][1][1] * p["annual"]["looks"][0][1] * p["annual"]["looks"][1][1]
         self.assertAlmostEqual(p["annual"]["fires"] / rate, 1, delta=0.02)
         self.assertIsNone(self.b["28"]["annual"])
 

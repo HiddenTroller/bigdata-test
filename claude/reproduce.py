@@ -1,7 +1,10 @@
-"""data/의 모든 결과와 docs/의 문서를 원자료에서 다시 만든다 (표준 라이브러리만 사용, 2코어에서 약 15분).
+"""data/의 모든 결과와 docs/의 문서를 원자료에서 다시 만든다 (표준 라이브러리만 사용, 2코어에서 약 20분).
+
+화재를 건축물대장에 이은 결과(data/stock의 buildings, emd_units, fire_buildings와 data/building_links.json)는 다시 만들지 않는다.
+대장 전체 파일이 있어야 하고, 만드는 방법은 scripts/link_buildings.py와 data/stock/README.md에 있다.
 
 실행: python reproduce.py                          전부
-      python reproduce.py --only 지도                지도에 쓰는 결과만 (약 5분)
+      python reproduce.py --only 지도                지도에 쓰는 결과만 (약 7분)
       python reproduce.py --main <minkipper>/final   팀 원본과의 비교까지 다시 계산
       python reproduce.py --test                     끝나고 테스트도 돌린다
 """
@@ -22,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 MAP_STEPS = (
     ("규칙 만들기 (PCY → 본페로니)", "scripts/mine_pcy_bonferroni_rules.py"),
-    ("발생률 (화재 수 ÷ 공식 건물 수)", "scripts/occurrence.py"),
+    ("발생률 (화재 수 ÷ 건축물대장의 건물 수)", "scripts/occurrence.py"),
     ("시간 분할 검증", "scripts/validate_scores.py"),
     ("지도 점수 모형", "scripts/build_model.py"),
     ("구역 통계", "scripts/build_regions.py"),

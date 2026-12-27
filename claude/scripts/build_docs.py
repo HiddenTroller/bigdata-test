@@ -15,7 +15,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts import baselines, official_criteria, similar_fire_lsh  # noqa: E402
+from scripts import baselines, official_criteria, register, similar_fire_lsh  # noqa: E402
 from scripts.fire_data import TARGET_NAMES, TARGETS, load_json  # noqa: E402
 
 DOCS = ROOT_DIR / "docs"
@@ -44,11 +44,22 @@ def short(items: Iterable[str]) -> str:
     return " + ".join(i.split(":", 1)[1] for i in items)
 
 
-D = {name: load_json(f"{name}.json") for name in ("pcy_rules", "validation_report", "sensitivity", "comparison", "submission_check", "mining", "lsh_benchmark", "lsh_check", "small_fires", "audit", "score_model", "pair_checks", "occurrence", "regions", "open_issues", "limits_check")}
+D = {name: load_json(f"{name}.json") for name in ("pcy_rules", "validation_report", "sensitivity", "comparison", "submission_check", "mining", "lsh_benchmark", "lsh_check", "small_fires", "audit", "score_model", "pair_checks", "occurrence", "building_links", "regions", "open_issues", "limits_check")}
 META, REPORT, T = D["pcy_rules"]["metadata"], D["validation_report"], D["validation_report"]["targets"]
-OCC, NATION, ISSUES = D["occurrence"], D["validation_report"]["nation"], D["open_issues"]
+OCC, NATION, ISSUES, LINKS = D["occurrence"], D["validation_report"]["nation"], D["open_issues"], D["building_links"]
 CHECK = D["limits_check"]
 WAS, MATCHED, OWN = CHECK["methods"]["recorded"], CHECK["methods"][CHECK["best"]], CHECK["methods"]["own"]  # 시도를 맞추기 전, 지금, 시도마다 상위 5%
+SHARES, UNITS, KNOWN = LINKS["registered"]["rows"], LINKS["registered"]["units"], LINKS["registered"]["known_area"]
+ERAS = [k for k in register.ERAS if k in OCC["looks"]["era"]]
+DETAILS = [(name, f"{v:.2f}") for name, v in OCC["use_averages"].items()] + [("", "")] * 2  # 세 단으로 나눠 적을 때 끝의 빈칸
+TALL = len(DETAILS) // 3
+USE_FIRES = {r["label"]: r["fires"] for r in LINKS["effects"]["near"]["use"]}
+PLACES = {}  # 화재 기록의 장소 → 이어진 건물의 대장 용도 비율. 연면적 구간을 주면 그 구간만
+for _group, _table in LINKS["building_use"].items():
+    for _size in (None, *range(len(register.AREAS))):
+        _n = [max(0.0, sum(row[a][u] for row in _table for a in range(len(row)) if _size in (None, a))) for u in range(len(register.USES))]
+        PLACES[_group, _size] = (sum(_n), [v / (sum(_n) or 1) for v in _n])
+SMALL_PLANT = PLACES["공장", 3][1][2]  # 300–500㎡ 공장의 화재 가운데 대장에도 공장인 것
 LEVELS = {"A": "상위 1%", "B": "상위 1–5%", "C": "상위 5–20%", "D": "상위 20–50%", "E": "하위 50%"}
 
 
@@ -61,7 +72,7 @@ def slowdown() -> str:
 # ═════════════ 보고서 ═════════════
 SHUFFLED = D["pair_checks"]["shuffled"]
 WIDE = next(g for g in D["lsh_benchmark"]["grid"] if (g["bands"], g["rows"]) == (20, 2))  # 1차 수정본의 LSH 구성
-# (문제, 있던 판, 고친 내용). 원본: 팀 저장소 main, 1차: ChatGPT 수정본, 2차: claude 폴더 첫 판, 3차: chat-gpt 폴더 재수정판, 4차: claude 폴더 직전 판
+# (문제, 있던 판, 고친 내용). 원본: 팀 저장소 main, 1차: ChatGPT 수정본, 2차: claude 폴더 첫 판, 3차: chat-gpt 폴더 재수정판, 4차: claude 폴더 12월 26일 판
 ANALYSIS_ERRORS = (
     ("재산피해 점수에 인명피해 향상도를 섞음 (`max_lift`). 심야 + 공동주택은 재산피해가 평균보다 적은데 인명 2.08배로 가점을 받음", "원본", "피해마다 그 피해의 검정을 통과한 규칙만 사용"),
     ("건축물 화재 150,893건에 쓰레기·선박·위험물 화재 2,555건이 섞임", "원본", f"화재유형이 '건축,구조물'인 {META['n_fires']:,}건만 사용"),
@@ -69,6 +80,11 @@ ANALYSIS_ERRORS = (
     (f"재산피해 기준이 물가와 함께 움직임. 상위 5%에 드는 금액이 {CHECK['price']['years'][0]['year']}년 {won(CHECK['price']['years'][0]['recorded'])}에서 {CHECK['price']['years'][-1]['year']}년 {won(CHECK['price']['years'][-1]['recorded'])}으로 올라, 같은 화재도 나중에 나면 '큰 피해'가 됨", "모든 이전 판", f"건설공사비지수로 {CHECK['price']['base_year']}년 가격으로 바꿈. 가장 큰 해와 가장 작은 해의 차이가 {CHECK['price']['largest_over_smallest']['recorded']:.2f}배에서 {CHECK['price']['largest_over_smallest']['real']:.2f}배로 줄어듦"),
     (f"피해액을 적는 방식이 시도마다 다른데 전국 한 기준을 씀. 조건과 진압 시간이 비슷한 화재도 시도마다 보통 {WAS['confirmed_on']['gap']:.2f}배씩 어긋남", "모든 이전 판", f"용도·연면적·번진 범위가 같은 화재끼리 견줘 시도마다의 배율을 구함. 배우지 않은 해에서 {MATCHED['confirmed_on']['gap']:.2f}배로 줄어듦. 다 없어지지는 않음"),
     (f"확산을 소실면적으로 잼. 0으로 적은 비율이 시도마다 달라, 넓게 탔다는 화재가 많은 시도와 진압이 오래 걸린 시도가 관계없음 (순위 상관 {CHECK['burn']['area']['confirmed_on']['rank_60']:.2f})", "3차, 4차", f"소방서가 적은 번진 범위로 바꿈 (순위 상관 {CHECK['burn']['reach']['confirmed_on']['rank_60']:.2f}). 2021년 화재부터 적혀 있어 그 화재로만 배움"),
+    (f"컨테이너·비닐하우스처럼 건축물대장에 없는 건물의 화재까지 대장의 건물 수로 나눔. 작은 건물의 발생률이 실제보다 높게 나옴 (1만 동당 평균 {OCC['metadata']['recorded_rate']:.1f}건)", "4차", f"화재와 건물을 이어 대장에 있는 건물에서 난 몫을 구하고 그만큼만 셈 ({OCC['metadata']['used_rate']:.1f}건)"),
+    (f"공장·축사 단지의 화재에 적힌 단지 전체의 연면적과, 고층 건물의 화재에 적힌 세대 하나의 면적을 건물 한 동의 연면적으로 봄. 큰 공장과 축사의 발생률이 실제보다 높게 나옴 (3,000–10,000㎡로 적힌 화재 가운데 건물 하나의 연면적인 것은 공장 {pct(OCC['own_size']['공장'][6], 0)}, 축사 {pct(OCC['own_size']['동물및식물관련시설'][6], 0)})", "4차", "그 비율을 용도와 연면적마다 구하고, 나머지는 용도와 층수가 같은 더 작은 건물(세대의 면적이면 더 큰 건물)에 나눠 넣음"),
+    (f"화재 기록의 장소를 건물의 용도로 봄. 장소는 불이 난 곳의 쓰임이라 대장의 용도와 다를 때가 많음 (300–500㎡ 공장의 화재 가운데 대장에도 공장인 것은 {pct(SMALL_PLANT, 0)}). 작은 공장과 교육·사회용 건물의 발생률이 실제보다 높게 나옴", "4차", "이어진 화재에서 본 비율대로 대장의 용도에 나눠 넣음"),
+    (f"발생률을 용도 × 층수 배수 × 연면적 배수로만 계산함. 연면적이 늘 때 화재가 느는 정도가 점포와 공장에서 달라, 1만㎡ 이상 공장의 발생률이 실제의 {OCC['shapes'][0]['ratio'][0]:.2f}배로 나옴", "4차", "셋이 만나는 칸마다 전국의 발생률을 구하고 시도 배수를 곱함"),
+    ("건물 전체의 분포를 용도·층수·면적 표 셋에서 거꾸로 되돌려 씀. 그 분포로 잰 전국 건물 순위는 실제보다 좋게 나왔음", "4차", f"대장의 건물 {LINKS['register']['total']:,}동을 직접 셈. 전국 건물 순위도 실제 건물로 다시 잼 ([검증.md](검증.md) 3절)"),
     ("불이 난 뒤의 값인 도착 시간이 조건에 들어감. 지도에서는 소방서까지의 직선거리로 대신함", "원본", "조건에서 뺌"),
     ("피해가 난 화재에서 15건 이상 나온 쌍을 후보로 고름. PCY가 찾은 빈발 쌍은 표시만 하고 쓰지 않음", "원본, 1차", "PCY의 빈발 쌍을 그대로 검정"),
     ("두 피해를 검정하면서 한 번만 보정함", "원본", f"쌍 {META['n_pairs']}개 × 피해 3가지 = {META['n_tests']:,}번으로 보정"),
@@ -77,7 +93,8 @@ ANALYSIS_ERRORS = (
     ("향상도가 높으면 '두 조건이 함께라서 위험하다'고 설명함. 한 조건만으로 이미 위험해도 향상도는 높게 나옴", "원본, 1차", "조건 하나만 맞을 때의 비율을 규칙마다 함께 표시하고, 함께일 때 뚜렷이 더 잦은 규칙을 앞에 놓음"),
     ("배점 60/40, 로그 계수 23, 겹침 3·6점, 날씨 가감점, 등급 경계 30·45·60·75, 인명 3배 상한을 사람이 정함", "원본, 1차", "모두 없애고 가중치를 자료에서 추정. 점수는 백분위"),
     ("노후도·밀집도·업소 30점은 화재 기록에 값이 없어 맞는지 확인할 수 없음", "원본, 1차", "점수에서 빼고 참고 정보로만 표시"),
-    ("점수가 이미 불이 난 화재끼리의 순위뿐이라, 불이 자주 나는 건물인지는 말하지 못함", "모든 이전 판", "공식 건물 수로 발생률을 구해 '1년 동안의 위험'을 더함"),
+    ("점수가 이미 불이 난 화재끼리의 순위뿐이라, 불이 자주 나는 건물인지는 말하지 못함", "원본, 1차, 2차, 3차", "건물 수로 나눈 발생률을 구해 '1년 동안의 위험'을 더함"),
+    (f"화재 기록의 조건으로 배운 피해율을 대장의 조건에 그대로 씀. 두 기록이 다르게 적힌 건물이 많아 전국에서 가장 위험한 1% 건물의 큰 재산피해를 실제의 {NATION['targets']['prop']['correction']['before']['grades'][0]['expected'] / NATION['targets']['prop']['correction']['before']['grades'][0]['observed']:.2f}배로 예상함", "4차", f"대장에 이어진 화재로 높낮이를 맞춤 ({NATION['targets']['prop']['grades'][0]['expected'] / NATION['targets']['prop']['grades'][0]['observed']:.2f}배)"),
     ("모르는 건물 속성을 '없는 것'으로 계산. 용도를 모르는 건물의 점수가 근거 없이 낮아짐", "원본, 1차, 2차", "조건이 같은 과거 화재의 비율대로 평균하고 점수 범위를 함께 표시"),
     ("연면적을 자료의 사분위수로 나눔. 자료가 바뀌면 경계가 달라지고 공식 통계와 이을 수 없음", "3차", "국토교통부 건축물통계의 여덟 구간 사용. 정확도는 같음"),
     ("풍속 칸은 `0~4 m/s` 같은 글자인데 숫자로 읽어 한 번도 조건에 들어가지 않음", "원본, 1차", "구간으로 읽음"),
@@ -95,6 +112,9 @@ MAP_ERRORS = (
     ("조치원 일부 지역의 근린생활시설 22%를 시장으로 바꾸고 실측으로 표시", "원본", "삭제"),
     ("용도 코드 08(운수시설)을 교육연구시설로, 근린생활시설을 모두 음식점으로 읽음. 05·06·11~13·16·19~29는 모름으로 처리", "원본, 1차", "건축법 별표 1의 순서대로 대응표를 다시 작성"),
     ("구조 코드 12(블록)를 벽돌조로, 33(강파이프)을 철근콘크리트로 읽음", "원본, 1차", "건축HUB 코드표로 교체"),
+    ("용도 코드 28(가설건축물)을 장례시설로, 29(장례시설)를 야영장으로 읽음. 30(자원순환)과 31(야영장)도 어긋남", "2차, 3차, 4차", "대장 전체 파일에 함께 적힌 이름으로 코드표를 다시 만들고 모두 대조"),
+    ("철골철근콘크리트구조 건물을 화재 기록의 '철골철근콘크리트조'로 이음. 화재 기록에는 이런 건물의 81%가 '철근콘크리트조'로 적혀 있음", "2차, 3차, 4차", "확실히 이어진 짝에서 본 대로 '철근콘크리트조'로 이음"),
+    ("읍면동을 눌러도 시군구의 값만 나옴", "3차, 4차", f"화재 {LINKS['emd']['building_joined']:,}건의 읍면동을 찾아 {len(D['regions']['emd']['rows']):,}구역의 통계를 만듦 (2020–2023년)"),
     ("거리가 가까우면 옆 건물의 대장이라도 붙임 (원본 22m, 1차 12m)", "원본, 1차", "도형이 겹칠 때만 이음. 여러 동이면 사용승인일·연면적·동 이름으로 가림"),
     ("대장을 옛 지번으로만 찾아, 지번이나 행정구역이 바뀐 건물은 0건", "원본, 1차", "연속지적도에서 지금의 필지번호를 받아 찾음"),
     ("이름이 '역'으로 끝나면 대장의 용도 대신 역사로 표시", "1차", "대장만 사용. 두 자료의 용도가 다르면 화면에 표시"),
@@ -103,7 +123,7 @@ MAP_ERRORS = (
     ("키가 없거나 조회가 실패해도 '결과 없음'으로 보임", "원본", "키 없음, 바깥 서비스 오류, 결과 없음을 나눠 안내"),
     ("소방서를 못 찾으면 '관할 119안전센터'를 지어냄. 소방설비 업체가 소방서로 섞임", "원본, 1차", "지어내지 않음. 이름과 분류를 엄격히 확인"),
     ("업소 주소를 앞부분만 견줘 '세종로 2'에 '세종로 24'의 업소가 붙음", "원본", "건물번호가 정확히 같을 때만"),
-    ("장소를 옮기거나 조회가 실패해도 이전 건물의 카드와 CSV 행이 남음", "모든 이전 판", "옮긴 화면에 그 건물이 있을 때만 카드를 두고, 조회에 실패하면 모두 비움"),
+    ("장소를 옮기거나 조회가 실패해도 이전 건물의 카드와 CSV 행이 남음", "원본, 1차, 2차, 3차", "옮긴 화면에 그 건물이 있을 때만 카드를 두고, 조회에 실패하면 모두 비움"),
     ("구역 통계 파일이 비어 있으면 화면이 멈춤", "3차", "안내를 띄우고 건물 단계는 그대로 쓸 수 있게 함"),
     ("범례의 '실제 비율'은 2020–2023년의 기준으로 잰 값인데 지도의 기준은 2020–2025년의 것. 다르다는 말이 없음", "3차", "잰 기간과 그때의 기준을 범례에 함께 적음"),
     ("키가 없어 보지 못한 서비스가 있어도 키 점검이 '모두 정상'으로 끝남", "2차, 3차", "'점검 못 함'으로 따로 적음"),
@@ -111,7 +131,7 @@ MAP_ERRORS = (
     ("'중대 사례'의 기준이 규칙과 다르고, LSH가 모자라면 덜 비슷한 화재를 뒤에 덧붙임", "원본, 1차", "같은 기준을 쓰고, 모자라면 처음부터 모두 비교"),
     ("피해가 큰 사례 몇 건의 원인만 화면과 AI에 보냄", "원본, 1차, 2차", "똑같이 비슷한 화재 전체의 발화요인 비율을 함께 보냄"),
     ("스프링클러 설치 여부를 짐작해 표시", "원본", "삭제. 공식 기준에서 확인할 수 있는 요건만 대조"),
-    ("대장의 빈칸을 사용자가 채울 방법이 없음", "모든 이전 판", "아는 값을 넣으면 다시 계산하고, 직접 넣은 값이라고 표시"),
+    ("대장의 빈칸을 사용자가 채울 방법이 없음", "원본, 1차, 2차, 3차", "아는 값을 넣으면 다시 계산하고, 직접 넣은 값이라고 표시"),
     ("구역을 눌러도 '불이 났을 때의 비율'만 보여 줌", "3차", "연면적 100만㎡당·인구 10만 명당 발생률과 30년 이상 건축물의 비율을 더함"),
     ("화면이 제출 영상과 다르게 바뀜", "3차", "영상과 같은 배치로 되돌림 (검색 카드, 환경 시뮬레이터, 건물 카드의 순서)"),
     ("README의 키 이름이 코드와 다르고, 예시 값을 진짜 키로 봄", "원본", "두 이름을 모두 인식. 예시 값은 키 없음으로 처리"),
@@ -141,29 +161,33 @@ def report_doc() -> str:
         table(["판", "재산피해 AUC (지금 기준)", "상위 10%", "재산피해 AUC (4차까지의 기준)", "재산피해 AUC (원본의 기준)", "인명피해 AUC", "상위 10%", "확산 AUC (번진 범위)", "확산 AUC (소실면적)"],
               [[versions[k]["label"], cell("prop_now", k, "auc"), cell("prop_now", k, "top"), cell("prop_before", k, "auc"), cell("prop_old", k, "auc"), cell("cas", k, "auc"), cell("cas", k, "top"), cell("burn", k, "auc"), cell("burn_before", k, "auc")] for k in keys]),
         f"각 판의 코드로 2020–2023년 화재를 배우게 하고, 2024–2025년 건축물 화재 {D['comparison']['n_test']:,}건을 같은 정답으로 채점했습니다. 이번에 피해의 기준을 바꿨기 때문에 지금의 정답 하나로만 재면 지금 판에 유리합니다. 그래서 예전 기준으로도 쟀습니다. "
-        f"지금 기준으로 재산피해 AUC는 팀 원본보다 {q['prop_now']['rows']['main']['now_minus_this']['auc_diff']['value']:.3f} 높고 (95% 구간 {' ~ '.join(f'{v:.3f}' for v in q['prop_now']['rows']['main']['now_minus_this']['auc_diff']['ci95'])}), 직전 판과의 차이는 {before['value']:+.4f}입니다 ({' ~ '.join(f'{v:+.4f}' for v in before['ci95'])}). "
-        f"건물을 줄 세운 순서도 직전 판과 거의 같습니다(순위 상관 {q['prop_now']['rows']['before']['spearman_with_now']:.3f}). 기준을 고친 목적은 점수를 올리는 것이 아니라, 어느 해 어느 시도의 화재든 '큰 피해'가 같은 뜻이 되게 하는 것입니다.",
+        f"지금 기준으로 재산피해 AUC는 팀 원본보다 {q['prop_now']['rows']['main']['now_minus_this']['auc_diff']['value']:.3f} 높고 (95% 구간 {' ~ '.join(f'{v:.3f}' for v in q['prop_now']['rows']['main']['now_minus_this']['auc_diff']['ci95'])}), 물가와 시도를 맞추기 전과의 차이는 {before['value']:+.4f}입니다 ({' ~ '.join(f'{v:+.4f}' for v in before['ci95'])}). "
+        f"화재를 줄 세운 순서도 맞추기 전과 거의 같습니다(순위 상관 {q['prop_now']['rows']['before']['spearman_with_now']:.3f}). 기준을 고친 목적은 점수를 올리는 것이 아니라, 어느 해 어느 시도의 화재든 '큰 피해'가 같은 뜻이 되게 하는 것입니다.",
         f"**확산은 뜻이 크게 달라졌습니다.** 예전 확산 점수로 지금의 정답을 맞히면 AUC가 {q['burn']['rows']['before']['auc']:.2f}로 거꾸로 갑니다. 소실면적(㎡)은 큰 건물일수록 넓고, 건물 전체로 번지는 일은 작은 건물일수록 잦기 때문입니다. 불이 나면 건물 전체나 옆 건물로 번지는 비율은 {CHECK['burn_by_area'][0]['label']} 건물에서 {pct(CHECK['burn_by_area'][0]['reach'])}, {CHECK['burn_by_area'][-1]['label']} 건물에서 {pct(CHECK['burn_by_area'][-1]['reach'])}입니다.",
-        "여기까지는 '불이 난 화재끼리' 견준 값입니다. 이번 판은 불이 나는 빈도까지 넣어 전국 건물 전체에서 다시 쟀습니다.",
+        "여기까지는 '불이 난 화재끼리' 견준 값입니다. 아래는 불이 나는 빈도까지 넣어 건축물대장의 건물 전체에서 잰 값입니다. 이 폴더의 12월 27일 낮 판(`c871f2b`)은 공개된 표 셋에서 되돌린 건물 분포로 재산피해 0.858, 인명피해 0.750, 확산 0.747이라고 적었습니다. 실제 건물에 대장의 값으로 점수를 매겨 다시 재니 " + ", ".join(f"{TARGET_NAMES[t]} {NATION['targets'][t]['ranking']['both']['auc']:.3f}" for t in TARGETS) + "입니다. 되돌린 분포로는 재산피해와 확산을 실제보다 잘 가려내는 것처럼 보였습니다. 아래가 맞는 값입니다.",
         table(["전국 건물 가운데의 순위 (2024–2025년)", *(f"{TARGET_NAMES[t]} {x}" for t in TARGETS for x in ("AUC", "위쪽 10% 건물이 담은 피해"))],
               [[label, *(x for t in TARGETS for r in (N[t]["ranking"][k],) for x in (f"{r['auc']:.3f}", pct(r["capture"]["10%"], 0)))] for k, label in (("damage", "피해율만 ('불이 났을 때'의 점수)"), ("both", "**발생률 × 피해율 (지금의 '1년 동안')**"))]),
         "## 2. 이번 판에서 없앤 것과 더한 것",
         table(["", "내용", "까닭"], [
-            ["더함", "**1년 동안의 위험** (발생률 × 피해율). 지도의 `불이 났을 때 / 1년 동안` 단추", "화재 기록만으로는 어느 건물에서 불이 자주 나는지 말할 수 없음. 국토교통부의 공식 건물 수를 분모로 써서 해결"],
+            ["더함", "**1년 동안의 위험** (발생률 × 피해율). 지도의 `불이 났을 때 / 1년 동안` 단추", "화재 기록만으로는 어느 건물에서 불이 자주 나는지 말할 수 없음. 건물 수를 분모로 써서 해결"],
+            ["더함", f"**건축물대장의 건물 {LINKS['register']['total']:,}동**", "표 셋에서 되돌리던 건물 수를 직접 셈. 사용자가 건축HUB에서 받아 준 자료"],
+            ["더함", "**화재와 건물 잇기**: 층수·연면적·건축면적이 같은 건물을 같은 동네에서 찾음", "대장에 없는 건물의 화재를 빼고, 지은 때와 세부 용도에 따라 불이 얼마나 자주 나는지 구함. 우연히 이어졌을 뿐인지는 엉뚱한 동네에서 찾아 확인"],
+            ["더함", f"**읍면동 통계** {len(D['regions']['emd']['rows']):,}구역", "사용자가 받아 준 소방청 API 자료(2020–2023년)로 화재의 읍면동을 찾음"],
             ["고침", "**재산피해 기준에서 물가와 시도마다의 기록 방식을 맞춤**", "아래 3절의 분석 오류. 방법은 [검증.md](검증.md) 1절"],
             ["고침", "**확산을 소실면적 대신 번진 범위로**", "소실면적은 시도마다 0으로 적는 비율이 달라 견줄 수 없음"],
             ["더함", "소방청_화재 자료(2021–2025년)의 번진 범위와 초기소화활동", "사용자가 받아 준 공개 자료. 조사서번호로 이으면 " + f"{D['audit']['second_source']['matched']:,}건이 맞음"],
             ["더함", "아는 속성을 넣어 다시 계산하기", "대장의 빈칸 때문에 생기는 점수 범위를 사용자가 줄일 수 있음"],
-            ["더함", "구역 카드의 연간 발생률, 30년 이상 건축물 비율", "지역끼리 견줄 때 건물의 양을 맞추려고"],
+            ["더함", "구역 카드의 연간 발생률, 1995년 이전 건물의 비율", "지역끼리 견줄 때 건물의 양을 맞추려고"],
             ["더함", "용도 + 발화요인 + 처음 불붙은 물건의 잦은 조합과 피해 비율", "두 항목으로는 어떤 장면의 불인지 보이지 않음. A-Priori·PCY를 세 항목까지 돌림"],
             ["더함", "[남는 오류와 해결 방법](남는_오류와_해결.md)", "고쳐도 없어지지 않는 것의 원인과, 주제를 어떻게 잡아야 하는지 정리"],
             ["없앰", "연면적 사분위수 구간", "공식 통계의 구간으로 바꿈"],
+            ["없앰", "용도·층수·면적 표 셋을 번갈아 맞추던 계산", "건물을 직접 세게 되어 필요 없음. 공식 표는 확인에만 씀"],
             ["없앰", "인명피해 결정 트리 점수(`claude/` 첫 판), 규칙 하나의 향상도로 매기던 재산피해 점수", "세 피해를 같은 방법으로 계산. 결정 트리는 비교용으로만 남김"],
             ["없앰", "예전 화면으로 찍은 영상, 제출 당시 문서의 사본, 쓰지 않는 파일", "지금 프로그램과 숫자가 다름. git 기록에 남아 있음"],
             ["넣지 않음", "시도에 따른 피해율", f"넣으면 AUC가 {m['map']['auc']:.3f} → {m['with_region']['auc']:.3f}로 오르지만 같은 시도의 화재끼리는 {m['map']['auc_within_sido']:.3f} → {m['with_region']['auc_within_sido']:.3f}로 그대로임. 건물을 더 잘 가려낸 것이 아님. 기록 방식을 맞추기 전에는 {versions['before']['own_report']['prop']['map']:.3f} → {versions['before']['own_report']['prop']['with_region']:.3f}로 훨씬 크게 올랐음"],
         ]),
         "## 3. 찾은 오류와 고친 내용",
-        "'원본'은 팀 저장소, '1차'는 ChatGPT 수정본(`58af05e`), '2차'는 `claude/` 폴더의 첫 판, '3차'는 `chat-gpt/` 폴더의 재수정판(`79b015a`), '4차'는 `claude/` 폴더의 직전 판(`6ad940c`)입니다. 코드 위치까지 적은 원본 검토 기록은 저장소 맨 위의 `README.md`에도 있습니다.",
+        "'원본'은 팀 저장소, '1차'는 ChatGPT 수정본(`58af05e`), '2차'는 `claude/` 폴더의 첫 판, '3차'는 `chat-gpt/` 폴더의 재수정판(`79b015a`), '4차'는 `claude/` 폴더의 12월 26일 판(`6ad940c`)입니다. 코드 위치까지 적은 원본 검토 기록은 저장소 맨 위의 `README.md`에도 있습니다.",
         "### 분석",
         table(["#", "문제", "있던 판", "고친 내용"], [[i, *e] for i, e in enumerate(ANALYSIS_ERRORS, 1)]),
         "### 지도와 서버",
@@ -188,7 +212,7 @@ def report_doc() -> str:
         "## 5. 주제에서 달라진 점",
         "\n".join([
             "- 제목과 큰 줄기는 그대로입니다. A-Priori·PCY로 피해 패턴을 찾고, 본페로니로 거르고, MinHash·LSH로 비슷한 화재를 찾고, 결정 트리와 비교하고, Solar로 점검 문장을 씁니다.",
-            "- **공식 건물 수를 새 자료로 더했습니다.** 원래 기획에 없던 자료입니다. 이것이 없으면 '화재 위험도'가 불이 난 뒤의 피해만 뜻하게 됩니다.",
+            "- **건축물대장을 새 자료로 더했습니다.** 원래 기획에 없던 자료입니다. 이것이 없으면 '화재 위험도'가 불이 난 뒤의 피해만 뜻하게 됩니다.",
             "- 가중치를 정하는 데 로지스틱 회귀를 씁니다. 회귀에 들어가는 조건과 쌍은 PCY와 본페로니가 고른 것뿐입니다.",
             "- '확산'(건물 전체·여러 층·옆 건물까지 번진 화재)을 피해의 한 종류로 더했습니다. 전달받은 요구 사항에 있던 항목입니다.",
             "- 사고 경위 글에서 태그를 뽑는 단계(SON)는 원본 PDF와 같이 구현하지 않았습니다.",
@@ -214,16 +238,17 @@ def issues_doc() -> str:
     parts = [
         "# 고쳐도 남는 오류와 해결 방법",
         NOTE,
-        f"아래 {ISSUES['n']}가지는 코드를 고쳐서 없앨 수 없습니다. 원인이 공개 자료나 방법 자체에 있습니다. 지금 프로그램은 각각을 숨기지 않고 화면이나 보고서에 적어 둡니다.",
+        f"코드를 고쳐서 없앨 수 없는 것들입니다. 자료에서 오는 오류가 {ISSUES['n_data']}가지이고, 오류는 아니지만 알고 써야 하는 방법의 성질이 {ISSUES['n_method']}가지입니다. 지금 프로그램은 각각을 숨기지 않고 화면이나 보고서에 적어 둡니다.",
         "## 1. 주제를 어느 방향으로 잡아야 하나",
         "\n".join(f"{i}. {x}" for i, x in enumerate(ISSUES["direction"], 1)),
-        "## 2. 가장 큰 원인 하나",
-        "남는 오류의 상당수는 **건물 전체의 목록이 없어서** 생깁니다. 지금은 시도별 표 세 개를 맞춰서 대신했습니다. 건축HUB의 [대용량 제공](https://www.hub.go.kr/portal/opn/lps/idx-lgcpt-pvsn-srvc-list.do)에서 '건축물대장 표제부' 전체 파일을 받으면 건물마다의 용도·구조·지붕·층수·연면적·사용승인일을 직접 셀 수 있습니다. 받을 때 활용 목적을 적어야 해서 사용자가 직접 받아야 합니다. 이 파일이 있으면 아래가 한꺼번에 나아집니다.",
-        "\n".join([
-            "- 용도 × 층수 × 면적 건물 수를 추정하지 않고 셈",
-            "- 구조와 지붕에 따라 불이 더 자주 나는지 확인",
-            "- '기타 건축물'·작업장처럼 지금 빠진 화재를 넣음",
-            "- 시군구마다 발생률을 건물 수로 계산하고, 건물의 크기를 맞춘 뒤 노후 건축물이 많은 곳과 적은 곳을 견줌",
+        "## 2. 자료를 더 받아 없앤 것",
+        "앞의 판에서 '자료가 있어야 없앨 수 있다'고 적은 것들입니다. 사용자가 받아 준 건축물대장 표제부 전체 파일과 읍면동이 든 화재 자료로 없앴습니다.",
+        table(["앞의 판에 남아 있던 오류", "지금"], [
+            ["용도 × 층수 × 면적 건물 수를 추정함", f"대장의 건물 {LINKS['register']['total']:,}동을 직접 셈"],
+            ["구조·지붕에 따라 불이 더 자주 나는지 모름", "구조는 2020–2023년에는 차이가 있지만 2024–2025년 화재를 맞히는 데는 거의 도움이 되지 않았고, 지붕은 처음부터 차이가 거의 없음 ([검증.md](검증.md) 3절)"],
+            ["오래된 건물의 영향을 모름", f"같은 조건에서 1970년대 건물은 {OCC['looks']['era']['1970년대']:.2f}배, 2020년 이후 건물은 {OCC['looks']['era']['2020년 이후']:.2f}배. 발생률에 넣음"],
+            ["읍면동마다의 화재 통계가 없음", f"2020–2023년 화재 {LINKS['emd']['building_joined']:,}건의 읍면동을 찾아 지도에 칠함"],
+            ["'기타 건축물'·작업장 화재 10.7%를 발생률에서 뺌", "이어진 건물의 대장 용도를 보고 모두 넣음"],
         ]),
         "## 3. 남는 오류",
         *(x for g in ISSUES["issues"] for x in (f"### {g['kind']}", table(["남는 오류", "원인", "지금 프로그램의 처리", "없애는 방법"], [[f"**{r['problem']}**", r["why"], r["now"], r["fix"]] for r in g["rows"]]))),
@@ -231,12 +256,12 @@ def issues_doc() -> str:
         table(["쓰면 안 되는 말", "이렇게 바꾸기"], ISSUES["wording"]),
         "## 5. 자료를 더 받으면",
         table(["순서", "자료", "어디서", "무엇이 해결되나"], [
-            ["끝", "소방청_화재 (2021–2026년, 번진 범위·초기소화활동)", "공공데이터포털에서 받음", "재산피해의 시도 차이를 맞추고 확산의 기준을 바꿈"],
-            ["1", "건축물대장 표제부 전체 (한 파일)", "건축HUB → 대용량 제공 (활용 목적 입력)", "위 2절"],
-            ["2", "읍면동이 든 화재 자료 (2019–2023년)", "공공데이터포털 '소방청_지역별 화재피해 현황' API", "읍면동 통계, 건물 한 동까지 이을 수 있는 화재 찾기"],
-            ["3", "실제 API 키로 한 점검 결과", "`python check_live.py --solar 3`", "실제 주소에서 대장이 얼마나 이어지는지"],
-            ["4", "2026년 화재", "소방안전 빅데이터 플랫폼", "처음 보는 자료로 다시 확인"],
-            ["5", "읍면동 고령 인구, 다중이용업소 명단, 소방대상물", "통계청 SGIS, 소방청 공개 자료", "인명피해 예측, 소방시설의 영향"],
+            ["끝", "소방청_화재 (2021–2025년, 번진 범위·초기소화활동)", "공공데이터포털", "재산피해의 시도 차이를 맞추고 확산의 기준을 바꿈"],
+            ["끝", "건축물대장 표제부 전체", "건축HUB → 대용량 제공", "위 2절"],
+            ["끝", "읍면동이 든 화재 자료 (2020–2023년)", "공공데이터포털 '소방청_지역별 화재피해 현황' API", "위 2절"],
+            ["1", "실제 API 키로 한 점검 결과", "`python check_live.py --solar 3`", "실제 주소에서 대장이 얼마나 이어지는지"],
+            ["2", "2026년 화재", "소방안전 빅데이터 플랫폼 (2026-12-26에는 점검 중)", "처음 보는 자료로 다시 확인"],
+            ["3", "시군구 고령 인구, 다중이용업소 명단, 특정소방대상물", "통계청 SGIS, 소방청 공개 자료", "인명피해 예측, 소방시설의 영향"],
         ]),
     ]
     return "\n\n".join(parts) + "\n"
@@ -274,14 +299,16 @@ def weights_doc() -> str:
         "## 3. 1년 동안의 위험",
         "위의 점수는 불이 난 화재끼리의 순위입니다. 여기에 '불이 얼마나 자주 나는가'를 곱한 것이 1년 동안의 위험입니다. 사람이 정한 가중치는 여기에도 없습니다.",
         "\n".join([
-            "1. 발생률 = 화재 수 ÷ 국토교통부의 건물 수. 시도마다 용도·층수·면적의 요인을 구하고, 되돌린 건물 수가 공식 표의 모든 칸과 맞을 때까지 고칩니다 (`scripts/occurrence.py`).",
-            "2. 피해율 = 2절의 예측 비율을 과거의 시간대·계절·습도·풍속 비율로 평균한 값입니다.",
+            "1. 발생률 = 대장의 건물에서 난 화재 수 ÷ 건축물대장에서 센 건물 수. 용도·층수·연면적이 만나는 칸마다 전국의 발생률을 구하고, 시도 배수를 곱합니다. 시도마다, 칸마다 예상 화재 수가 실제와 같아질 때까지 고칩니다. 여기에 지은 때 배수와 세부 용도 배수를 곱합니다 (`scripts/occurrence.py`, `link_buildings.py`).",
+            "2. 피해율 = 2절의 예측 비율을 과거의 시간대·계절·습도·풍속 비율로 평균한 값입니다. 화재 기록의 조건으로 배운 값을 대장의 조건에 쓰기 때문에, 대장에 이어진 화재로 로그 오즈의 세 수(절편, 예측에 곱하는 수, 발생률의 로그에 곱하는 수)를 맞춥니다 (" + ", ".join(f"{TARGET_NAMES[t]} {a:+.2f}, {b:.2f}, {c:+.2f}" for t, (a, b, c) in D["score_model"]["annual"]["correction"].items()) + "). 불이 잦은 건물일수록 작게 끝나는 불이 많아 셋째 수는 음수입니다.",
             "3. 둘을 곱해 건물 1만 동에서 한 해에 나는 건수로 적고, 전국 건물 가운데 몇 %보다 높은지를 점수로 씁니다.",
         ]),
-        table(["전국 요인", *OCC["labels"]["use"]], [["1층·100㎡ 미만 건물 1만 동당 연간 화재", *(f"{1e4 * v:.1f}" for v in OCC["nation"]["use"])]]),
-        table(["층수", *OCC["labels"]["floors"]], [["배수", *(f"{v:.2f}" for v in OCC["nation"]["floors"])]]),
-        table(["연면적", *OCC["labels"]["area"]], [["배수", *(f"{v:.2f}" for v in OCC["nation"]["area"])]]),
-        "예를 들어 3층·1,500㎡ 공장의 발생률은 공업용 값 × 2–4층 배수 × 1000–3000㎡ 배수입니다. 지도는 시도마다 따로 구한 값을 씁니다.",
+        "용도와 연면적이 같은 전국 건물 1만 동에서 해마다 난 화재입니다. 화재가 30건보다 적은 칸은 비웠습니다.",
+        table(["", *OCC["labels"]["area"]], [[use, *("" if v is None else f"{v:.0f}" if v >= 10 else f"{v:.1f}" for v in row)] for use, row in zip(OCC["labels"]["use"], OCC["by_use_and_area"])]),
+        f"연면적이 늘 때 화재가 느는 정도가 용도마다 다릅니다. 그래서 용도·층수·연면적의 배수를 따로 곱하지 않고 셋이 만나는 칸마다 구했습니다. 배우지 않은 해의 화재가 난 건물을 짚는 힘(로그 가능도)이 따로 곱할 때보다 2020–2023년에서 한 해씩 뺀 검증에서 {OCC['shapes'][-1]['chosen_on']:+,.0f}, 2024–2025년에 {OCC['shapes'][-1]['confirmed_on']:+,.0f} 좋아집니다.",
+        table(["지은 때", *ERAS], [["배수", *(f"{OCC['looks']['era'][k]:.2f}" for k in ERAS)]]),
+        table(["세부 용도", "배수", "세부 용도", "배수", "세부 용도", "배수"], [[x for pair in DETAILS[r:3 * TALL:TALL] for x in pair] for r in range(TALL)]),
+        "세부 용도의 값은 용도(다섯 가지)·층수·연면적이 같은 건물에 견준 배수의 평균입니다. 계산에는 층수와 연면적에 따라 조금씩 다른 값을 씁니다. 화재가 적은 용도일수록 1에 가깝게 당겼습니다. 예를 들어 경기도에 2005년에 지은 3층·1,500㎡ 숙박시설의 발생률은 전국의 상업용·2–4층·1000–3000㎡ 건물의 발생률 × 경기도 배수 × 숙박시설 배수 × 2000년대 배수입니다. 공장은 다섯 용도와 세부 용도가 같아 배수가 없습니다. 100㎡ 미만 건물에서는 하나로 가려지는 건물이 적어 세부 용도의 배수를 재지 못했고, 1로 둡니다.",
         f"등급은 전국 건물의 상위 1%·5%·20%·50%에서 나눕니다. 20%씩 나누지 않은 것은 위험이 적은 수의 건물에 몰려 있어서입니다. 시험 기간의 큰 재산피해 가운데 {pct(sum(g['hit_share'] for g in NATION['targets']['prop']['grades'][:2]), 0)}가 상위 5% 건물에서 났습니다.",
         "## 4. 없앤 배점",
         table(["예전 값", "판단"], [
@@ -300,7 +327,8 @@ def weights_doc() -> str:
             ["큰 피해 = 상위 5%", "팀 보고서의 기준을 건축물 화재 안에서, 물가와 시도마다의 기록 방식을 맞춘 금액으로 계산", "; ".join(f"상위 {float(k):.0%}로 배우면 순위 상관 {v['spearman']:.2f}, 같은 등급 {pct(v['same_grade'], 0)}" for k, v in s["prop"]["share"].items() if k != "0.05")],
             ["시간대·층수·습도 구간", "팀 보고서의 값", "바꾸지 않음"],
             ["연면적 구간", "국토교통부 건축물통계의 여덟 구간. 발생률과 피해율을 같은 구간으로 이으려고", f"자료의 사분위수로 나누면 {s['prop']['conditions']['연면적을 사분위수로 나눔']:.4f} (재산피해 AUC)"],
-            ["발생률 = 용도 × 층수 × 면적", "세 표를 함께 나눈 공식 통계가 없음", "쓰지 않은 공식 동수로 확인 ([검증.md](검증.md) 3절)"],
+            ["화재가 적은 칸의 배수를 1 쪽으로 당기는 세기", f"우연히 크게 흔들리지 않게. 2020–2023년에서 한 해씩 빼 보고 고름: 시도·용도·층수·연면적은 화재 {register.PRIOR_FIRES:g}건어치, 지은 때와 세부 용도는 {LINKS['looks']['prior']:g}건어치", "[검증.md](검증.md) 3절의 표"],
+            ["지은 때의 구간 (10년 단위, 2010년부터는 5년)", "화재가 구간마다 충분하도록", "바꾸지 않음"],
             ["1년 등급의 경계 1·5·20·50%", "위험이 적은 건물에 몰려 있음", "순위는 바뀌지 않음"],
             ["모르는 속성: 조건이 같은 화재 30건 이상", "비율을 낼 최소 표본", "-"],
         ]),
@@ -402,7 +430,7 @@ def validation_doc() -> str:
     parts = [
         "# 자료 점검과 검증 결과",
         NOTE,
-        "다시 만들기: `python reproduce.py` (전부, 약 15분) · `python reproduce.py --only 지도` (지도에 쓰는 결과만) · `python reproduce.py --test` (테스트까지)",
+        "다시 만들기: `python reproduce.py` (전부, 약 20분) · `python reproduce.py --only 지도` (지도에 쓰는 결과만) · `python reproduce.py --test` (테스트까지)",
         "## 1. 자료 점검",
         table(["확인한 것", "결과"], [
             ["원자료", f"{a['rows']:,}건. 읽을 때마다 SHA-256을 확인하고 다르면 멈춤"],
@@ -422,7 +450,7 @@ def validation_doc() -> str:
         "맞았는지는 배율을 구할 때 쓰지 않은 값으로 확인했습니다. 용도와 연면적이 같고 소방대가 도착해서 완진할 때까지 걸린 시간도 비슷한 화재끼리 견줘, 큰 피해의 비율이 시도마다 전국과 보통 몇 배 어긋나는지를 '남은 차이'로 적었습니다. 1배면 차이가 없습니다. 순위 상관은 큰 피해가 잦은 시도일수록 30분·60분 넘게 탄 화재도 많은지를 본 것입니다.",
         table(["기준을 정한 방법", f"남은 차이 ({CHECK['chosen_on_years'][0]}–{CHECK['chosen_on_years'][-1]}년, 한 해씩 빼고)", "남은 차이 (2024–2025년)", "순위 상관 30분 · 60분 (2024–2025년)"],
               [[f"**{r['label']}**" if k == CHECK["best"] else r["label"], f"{r['chosen_on']['gap']:.2f}배", f"{r['confirmed_on']['gap']:.2f}배", f"{r['confirmed_on']['rank_30']:.2f} · {r['confirmed_on']['rank_60']:.2f}"] for k, r in CHECK["methods"].items()]),
-        f"방법은 앞의 세 해에서 남은 차이가 가장 작은 것으로 골랐습니다. '시도마다 상위 5%'도 차이는 줄지만 순위 상관이 {OWN['confirmed_on']['rank_60']:.2f}로 떨어집니다. 시도마다 똑같이 5%를 큰 피해로 정해, 불이 정말 크게 번지는 시도와 그렇지 않은 시도의 차이까지 지워 버리기 때문입니다.",
+        f"방법은 앞의 세 해에서 남은 차이가 가장 작은 것으로 골랐습니다. '시도마다 상위 5%'도 차이는 줄지만 순위 상관은 {OWN['confirmed_on']['rank_60']:.2f}까지 떨어집니다. 시도마다 똑같이 5%를 큰 피해로 정해, 불이 정말 크게 번지는 시도와 그렇지 않은 시도의 차이까지 지워 버리기 때문입니다.",
         table(["시도", "건축물 화재", "배율", f"기준 금액 ({CHECK['price']['base_year']}년 가격)", "큰 피해 비율: 맞추기 전", "맞춘 뒤", "피해액을 0원으로 적음", "소실면적을 0으로 적음", "㎡당 피해액 중앙값 (천 원)", "건물 전체·옆 건물로 번짐", "60분 넘게 탐"],
               [[k, f"{r['fires']:,}", r["ratio"], won(r["limit"]), pct(r["before"]), f"**{pct(r['after'])}**", pct(r["zero"], 0), pct(a["recording_by_sido"][k]["zero_burnt_area"], 0), a["recording_by_sido"][k]["damage_per_m2_thousand_krw"], pct(r["wide"]), pct(r["over_hour"])] for k, r in CHECK["sido"].items()]),
         "맞춘 뒤 시도의 큰 피해 비율은 그 시도에서 난 화재의 용도·연면적·번진 범위로 정해집니다. 그래서 시도끼리의 차이는 '얼마나 비싸게 적었나'가 아니라 '얼마나 크게 번졌나'를 뜻합니다. 번진 범위도 소방서가 판단해 적은 값이라 차이가 다 없어지지는 않습니다.",
@@ -448,7 +476,7 @@ def validation_doc() -> str:
         "전해까지의 화재로 피해 기준, 규칙, 가중치를 새로 만들고 다음 해의 화재를 맞혔습니다. 규제 세기만 위에서 고른 값을 그대로 썼습니다.",
         table(["배운 해", "맞힌 해", *(f"{TARGET_NAMES[t]} {x}" for t in TARGETS for x in ("AUC", "상위 10%", "규칙 유지"))],
               [["–".join(map(str, y["train_years"])), y["test_year"], *(x for t in TARGETS for r in (y["targets"][t],) for x in (f"{r['map']['auc']:.3f}", pct(r["map"]["top10_rate"]), f"{r['rules']['lift_above_1']}/{r['rules']['n']}"))] for y in REPORT["yearly"]]),
-        "같은 해들에서 조건 하나만 쓴 재산피해 AUC는 " + ", ".join(f"{y['targets']['prop']['single']['auc']:.3f}" for y in REPORT["yearly"]) + ", 예전 배점은 " + ", ".join(f"{y['targets']['prop']['team']['auc']:.3f}" for y in REPORT["yearly"]) + "이었습니다.",
+        "같은 해들의 재산피해 AUC는 조건 하나만 쓰면 " + ", ".join(f"{y['targets']['prop']['single']['auc']:.3f}" for y in REPORT["yearly"]) + ", 예전 배점으로는 " + ", ".join(f"{y['targets']['prop']['team']['auc']:.3f}" for y in REPORT["yearly"]) + "입니다.",
         "### 용도 안에서만 견주면",
         table(["용도", "시험 화재", "재산피해 AUC"], [[r["group"], f"{r['n']:,}", f"{r['auc']:.3f}"] for r in T["prop"]["groups"]["use"]["rows"][:10]]),
         "전체 AUC의 많은 부분은 용도끼리의 차이에서 나옵니다. 같은 용도의 건물끼리는 덜 정확합니다.",
@@ -456,25 +484,60 @@ def validation_doc() -> str:
         table(["피해", "가린 속성", "없는 것으로 둠: AUC / 예측 평균", "비율로 평균: AUC / 예측 평균", "실제"], [[TARGET_NAMES[t], k, f"{r['empty']['auc']:.3f} / {pct(r['empty']['mean_predicted'])}", f"{r['average']['auc']:.3f} / {pct(r['average']['mean_predicted'])}", pct(r["average"]["observed"])] for t in TARGETS for k, r in T[t]["hidden"].items()]),
         "2020–2023년 교차검증에서 비율로 평균하는 쪽의 Brier가 작은 경우는 " + ", ".join(f"{TARGET_NAMES[t]} {c[t]['average_better']}/{c[t]['of']}" for t in TARGETS) + "입니다.",
         "## 3. 발생률과 1년 위험",
-        "### 공식 건물 수로 나눈 발생률",
-        f"건축물 화재 {OCC['metadata']['n_building_fires']:,}건 가운데 {OCC['metadata']['n_used']:,}건을 썼습니다. 뺀 화재는 " + ", ".join(f"{k} {v:,}건" for k, v in OCC["metadata"]["left_out"].items()) + "입니다. 아래는 화재 수를 공식 건물 수로 바로 나눈 값이라 다른 가정이 없습니다.",
-        table(["구간", "화재", "건물 (연평균)", "1만 동당 연간", "95% 구간", *(str(y) for y in OCC["by_year"]["years"])],
-              [[r["label"], f"{r['fires']:,}", f"{r['buildings']:,}", f"**{r['rate']}**", f"{r['ci95'][0]}–{r['ci95'][1]}", *(f"{year[k]}" for year in OCC["by_year"][name])] for name in ("use", "floors", "area") for k, r in enumerate(OCC["direct"][name])]),
-        "해마다 따로 구해도 순서가 거의 같습니다. 큰 건물의 값이 높은 것은 한 동 안에 세대와 시설이 많기 때문입니다.",
-        "### 세 표를 맞춘 결과가 맞는지",
-        table(["계산에 쓰지 않은 공식 수치 (2025년 말)", "공식 동수", "되돌린 동수", "배", "시도별로 어긋나는 정도"], [[h["kind"], f"{h['official']:,}", f"{h['estimated']:,}", h["ratio"], pct(h["sido_typical_error"], 0)] for h in OCC["homes"]]),
-        "단독주택은 잘 맞고, 아파트는 11% 많게, 연립·다세대는 시도에 따라 크게 어긋납니다. 화재 기록에는 불이 난 곳의 용도가, 공식 통계에는 건물에서 가장 넓은 용도가 적히는 차이도 섞여 있습니다. 지도는 이 세부 구분을 쓰지 않고 '주거용'으로 묶어 계산합니다.",
+        "### 화재를 건물에 잇기",
+        f"화재 기록에는 번지가 없습니다. 먼저 소방청의 '지역별 화재피해 현황' API와 접수 시각·피해액·사상자·소방서가 같은 화재끼리 이어 읍면동을 알아냈습니다. 2020–2023년 건축물 화재 {LINKS['emd']['building_fires']:,}건 가운데 {LINKS['emd']['building_joined']:,}건({pct(LINKS['emd']['building_joined'] / LINKS['emd']['building_fires'])})입니다. 그 읍면동의 건축물대장에서 지상층수가 같고 연면적이 1㎡ 안에서 같은 건물을 찾았습니다. 우연히 값이 같은 건물이 있었을 뿐인지는, 같은 시도에서 비슷한 크기의 건물 수가 비슷한 엉뚱한 읍면동을 골라 똑같이 찾아 확인했습니다.",
+        table(["화재의 연면적", "화재", "같은 건물이 있음", "엉뚱한 읍면동에서는"], [[r["label"], f"{r['n']:,}", pct(r["here"]), pct(r["elsewhere"])] for r in LINKS["by_area"]] + [["전체", f"{LINKS['found']['n']:,}", pct(LINKS["found"]["here"]), pct(LINKS["found"]["elsewhere"])], ["건축면적까지 같은 건물이 딱 하나", f"{LINKS['found']['n']:,}", pct(LINKS["found"]["exact"]), pct(LINKS["found"]["exact_elsewhere"])]]),
+        f"진짜 동네와 엉뚱한 동네의 차이로 '정말 대장에 있는 건물에서 난 화재'의 비율을 구했습니다. 작은 건물은 크기만 같은 건물이 어느 동네에나 있어서, 기록된 장소·구조와도 맞는 건물이 있는지를 봤습니다. 대장에 있는 건물도 면적이 조금만 다르게 적히면 찾아지지 않습니다. 그래서 장소와 층수가 같은 {KNOWN[0]:,}–{KNOWN[1]:,}㎡ 건물에서 찾아진 비율을 100%로 놓았습니다. ± 뒤는 표준오차(%p)입니다.",
+        table(["화재의 종류", "층수", "50㎡ 미만", "50–100㎡", "100–200㎡", "200㎡ 이상"], [[r["group"], r["floors"] or "모두", *(pct(v, 0) + (f" ±{100 * e:.0f}" if e else "") for v, e in zip(r["share"], (*r["error"], *[0.0] * 4)))] for r in SHARES]),
+        "3층 이상인 건물은 모두 대장에 있다고 봤습니다. 다만 3층 이상인데 200㎡가 안 되게 적힌 화재는 그런 건물이 잘 찾아지지 않습니다 (" + ", ".join(f"{r['floors']} 100㎡ 미만 {pct(r['share'][0], 0)}, 100–200㎡ {pct(r['share'][1], 0)}" for r in UNITS) + "). 불이 난 세대나 점포의 면적을 적은 것이라서, 나머지는 용도와 층수가 같은 더 큰 건물에 나눠 넣었습니다.",
+        f"그래서 건축물 화재 {OCC['metadata']['n_building_fires']:,}건 가운데 {OCC['metadata']['n_used']:,}건({pct(OCC['metadata']['n_used'] / OCC['metadata']['n_building_fires'])})을 대장의 건물에서 난 화재로 셉니다. 나머지는 " + ", ".join(f"{k} {v:,}건" for k, v in OCC["metadata"]["outside"].items()) + "입니다.",
+        "공장과 축사는 다릅니다. 대장에 틀림없이 있을 큰 건물인데도 면적이 같은 건물이 없는 화재가 많습니다. 화재 기록에 단지 전체의 연면적을 적었기 때문입니다. 아래는 적힌 연면적이 건물 하나의 것인 비율입니다. 나머지 화재는 용도와 층수가 같은 더 작은 건물에, 그 크기의 건물에서 난 화재의 비율대로 나눠 넣었습니다.",
+        table(["용도", *OCC["labels"]["area"][2:]], [[g, *(pct(v, 0) for v in OCC["own_size"][g][2:])] for g in sorted(OCC["own_size"], key=lambda g: -sum(OCC["own_size"][g]))]),
+        "화재 기록의 장소와 대장의 용도도 다릅니다. 장소는 불이 난 곳의 쓰임이고 대장의 용도는 건물의 용도입니다. 아래는 화재 기록의 장소마다, 이어진 건물이 대장에 어떤 용도로 적혀 있는지입니다(엉뚱한 동네에서 찾은 만큼은 뺐습니다). 발생률을 구할 때는 층수와 연면적 구간마다 따로 구한 이 비율대로 화재를 대장의 용도에 나눠 넣었습니다.",
+        table(["화재 기록의 장소", "이어진 화재", *register.USES], [[g, f"{n:,.0f}", *(pct(v, 0) for v in shares)] for (g, size), (n, shares) in PLACES.items() if size is None and n >= 100]),
+        f"층수·연면적·건축면적이 같은 건물이 여럿이면 기록된 장소·구조와 맞는 건물에 무게를 더 두었습니다. '대장에 이렇게 적힌 건물의 불이 화재 기록에는 어떤 장소와 구조로 적히나'를 확실한 짝에서 세어 정했고, 어떤 건물에서 불이 자주 나는지는 쓰지 않았습니다. 읍면동까지 알아서 어느 건물인지 아는 화재 {LINKS['several']['n']:,}건을 시군구 안에서 다시 찾아 확인하면, 진짜 건물과 용도가 같은 건물에 놓인 무게는 {pct(LINKS['several']['use_even'], 0)}에서 {pct(LINKS['several']['use'], 0)}로, 구조가 같은 건물에 놓인 무게는 {pct(LINKS['several']['wall_even'], 0)}에서 {pct(LINKS['several']['wall'], 0)}로 늘었습니다.",
+        table(["값이 같은 건물이 여럿인 화재", *register.USES], [[name, *(f"{r[key]:,}" for r in LINKS["several"]["by_use"])] for key, name in (("actual", "진짜 건물의 용도"), ("even", "똑같이 나눌 때"), ("weighted", "**무게를 둘 때** (쓰는 방법)"))]),
+        "### 건물 수로 나눈 발생률",
+        f"건물 수는 2026년 11월 건축물대장의 {LINKS['register']['total']:,}동을 시도·용도·층수·연면적·사용승인 연도로 직접 셌습니다. 그사이 헐린 건물만큼은 국토교통부 연말 통계의 시도 × 용도 합계에 맞춰 늘렸습니다.",
+        table(["구간", "기록된 화재", "대장 건물의 화재", "건물 (연평균)", "1만 동당 연간", "95% 구간", *(str(y) for y in OCC["by_year"]["years"])],
+              [[r["label"], f"{r['recorded']:,}", f"{r['fires']:,}", f"{r['buildings']:,}", f"**{r['rate']}**", f"{r['ci95'][0]}–{r['ci95'][1]}", *(f"{year[k]}" for year in OCC["by_year"][name])] for name in ("use", "floors", "area") for k, r in enumerate(OCC["direct"][name])]),
+        "용도 줄에서 기록된 화재는 화재 기록의 장소로, 대장 건물의 화재는 이어 본 건물의 용도로 센 것입니다. 해마다 따로 구해도 순서가 거의 같습니다. 큰 건물의 값이 높은 것은 한 동 안에 세대와 시설이 많기 때문입니다.",
+        "### 계산에 쓰지 않은 값으로 확인",
+        table(["공식 층수별·면적별 동수 (2025년 말)", "공식", "대장에서 센 주건축물", "배"], [[r["label"], f"{r['official']:,}", f"{r['counted']:,}", r["ratio"]] for name in ("floors", "area") for r in OCC["official"][name]]),
+        f"시도마다 견주면 층수는 보통 {pct(OCC['official']['floors_typical_error'])}, 면적은 {pct(OCC['official']['area_typical_error'])} 어긋납니다. 대장은 2026년 11월, 공식 통계는 2025년 말의 것입니다.",
         f"2020–2023년으로 만든 발생률로 2024–2025년 화재 수를 예상하면 {OCC['future']['expected']:,}건이고 실제는 {OCC['future']['actual']:,}건입니다 ({OCC['future']['ratio']}배). 시도 × 구간마다 어긋난 정도의 평균은 용도 {pct(OCC['future']['use']['mean_error'])}, 층수 {pct(OCC['future']['floors']['mean_error'])}, 면적 {pct(OCC['future']['area']['mean_error'])}입니다. 화재가 우연히 많고 적은 것만으로도 {pct(OCC['future']['use']['chance_error'])}~{pct(OCC['future']['area']['chance_error'])}는 어긋납니다.",
+        "### 속성을 따로 곱할까, 함께 볼까",
+        table(["발생률을 만드는 방법", "2020–2023년 (한 해씩 빼고)", "2024–2025년", "1만㎡ 이상 공장: 예상 ÷ 실제", "100㎡ 미만 창고·축사: 예상 ÷ 실제"], [[("**" if k == len(OCC["shapes"]) - 1 else "") + r["label"] + ("** (고른 것)" if k == len(OCC["shapes"]) - 1 else ""), f"{r['chosen_on']:+,.1f}", f"{r['confirmed_on']:+,.1f}", *(f"{v:.2f}배" for v in r["ratio"])] for k, r in enumerate(OCC["shapes"])]),
+        "앞의 두 값은 첫 줄보다 로그 가능도가 얼마나 좋아졌는지이고, 뒤의 두 값은 2024–2025년 화재 수입니다. 연면적이 늘 때 화재가 느는 정도가 용도마다 달라서, 배수를 따로 곱하면 큰 공장은 너무 많게, 작은 창고와 축사는 너무 적게 예상합니다.",
+        "화재가 적은 칸은 우연히 크게 흔들리므로 배수를 1 쪽으로 당깁니다. 화재 몇 건어치로 당길지는 같은 방법으로 골랐습니다. 첫 줄과의 차이입니다.",
+        table(["당기는 세기", "2020–2023년 (한 해씩 빼고)", "2024–2025년"], [[("**" if r["prior"] == register.PRIOR_FIRES else "") + f"화재 {r['prior']:g}건어치" + ("** (고른 것)" if r["prior"] == register.PRIOR_FIRES else ""), f"{r['chosen_on']:+,.1f}", f"{r['confirmed_on']:+,.1f}"] for r in OCC["priors"]]),
+        "### 지은 때, 세부 용도, 구조, 지붕",
+        f"같은 동네에 층수·연면적·건축면적이 같은 건물이 없어서, 불이 나면 반드시 하나로 가려지는 건물만 모아 견줬습니다. 2020–2023년에는 읍면동 안에서 {LINKS['effects']['near']['homes']:,}동에 {LINKS['effects']['near']['fires']:,}건, 2024–2025년에는 시군구 안에서 {LINKS['effects']['far']['homes']:,}동에 {LINKS['effects']['far']['fires']:,}건입니다. '예상'은 시도·용도·층수·면적이 같은 건물의 평균 발생률로 구한 화재 수입니다.",
+        table(["구분", "", "2020–2023년: 화재 / 예상", "배 (95% 구간)", "2024–2025년: 화재 / 예상", "배 (95% 구간)"],
+              [[name, r["label"], f"{r['fires']:,} / {r['expected']:,.0f}", f"**{r['ratio']:.2f}** ({r['ci95'][0]:.2f}–{r['ci95'][1]:.2f})", *((f"{q['fires']:,} / {q['expected']:,.0f}", f"{q['ratio']:.2f} ({q['ci95'][0]:.2f}–{q['ci95'][1]:.2f})") if q else ("", ""))]
+               for look, name in (("era", "지은 때"), ("frame", "구조"), ("roof", "지붕"), ("use", "세부 용도")) for r in LINKS["effects"]["near"][look] if r["fires"] >= 50 for q in (next((x for x in LINKS["effects"]["far"][look] if x["label"] == r["label"]), None),)]),
+        "발생률에 넣을 것은 2020–2023년에서 한 해씩 빼 보며 골랐고, 2024–2025년에도 나아지지 않으면 넣지 않았습니다. 값은 용도·층수·면적만 쓸 때보다 로그 가능도가 얼마나 좋아졌는지이고, 차이가 2보다 작으면 우연과 구별하지 않았습니다.",
+        table(["더한 것", "2020–2023년 (한 해씩 빼고)", "2024–2025년"], [[("**" if r["looks"] == LINKS["looks"]["chosen"] else "") + (" + ".join({"era": "지은 때", "use": "세부 용도", "frame": "구조", "roof": "지붕"}[x] for x in r["looks"]) or "없음") + ("** (고른 것)" if r["looks"] == LINKS["looks"]["chosen"] else ""), f"{r['chosen_on']:+.1f}", f"{r['confirmed_on']:+.1f}"] for r in LINKS["looks"]["rows"]]),
+        f"세부 용도의 배수는 층수와 연면적에 따라 조금씩 다르게 두었고, 화재가 적은 것은 1 쪽으로 당겼습니다. 당기는 세기는 화재 {LINKS['looks']['prior']:g}건어치가 가장 나았습니다 (" + ", ".join(f"{r['prior']:g}건 {r['chosen_on']:+.1f} / {r['confirmed_on']:+.1f}" for r in LINKS["looks"]["priors"]) + ").",
+        "구조는 앞의 네 해에서 도움이 되지만 뒤의 두 해에서는 거의 그대로이고, 지붕은 차이가 거의 없습니다. 둘은 피해율에만 씁니다. 지은 때에는 배선과 설비의 노후, 거주자의 차이가 함께 들어 있어 원인이라고 부르지는 않습니다.",
         "### 전국 건물 속의 순위",
-        f"발생률과 피해율을 2020–2023년으로 만들고, 2024–2025년의 건물 약 {round(NATION['buildings'] / 1e4):,}만 동을 위험 순서로 놓았습니다. AUC는 피해가 난 건물이 아무 건물보다 앞에 있을 확률입니다.",
+        f"발생률과 피해율을 2020–2023년으로 만들고, 대장의 건물 {NATION['buildings']:,}동(2024–2025년 평균)을 위험 순서로 놓았습니다. 점수는 지도와 같이 대장에 적힌 값으로 매겼습니다. 2024–2025년 화재 {NATION['n_test']:,}건 가운데 시군구·층수·연면적·건축면적이 같은 건물이 있는 {NATION['n_linked']:,}건을 그 건물에 놓고, 이어지지 않은 화재의 몫은 용도·연면적·층수가 같은 화재가 대신합니다. 이 방법으로 하나로 이어진 2020–2023년 화재 가운데 읍면동도 맞은 것은 {pct(LINKS['by_sgg']['right_emd'])}입니다. AUC는 피해가 난 건물이 아무 건물보다 앞에 있을 확률입니다.",
         table(["피해", "순서를 정한 방법", "AUC", "95% 구간", *(f"위쪽 {k} 건물의 몫" for k in NATION["every_fire"]["capture"])],
-              [[TARGET_NAMES[t], name, f"{r['auc']:.4f}", f"{r['ci95'][0]:.3f}–{r['ci95'][1]:.3f}", *(pct(v) for v in r["capture"].values())] for t in TARGETS for name, r in (("**발생률 × 피해율**", NATION["targets"][t]["ranking"]["both"]), ("발생률만", NATION["targets"][t]["ranking"]["rate"]), ("피해율만", NATION["targets"][t]["ranking"]["damage"]), ("조정 없이 시도 × 면적 표만", NATION["official_only"][t]))]),
-        table(["전국 건물 중", *(x for t in TARGETS for x in (f"{TARGET_NAMES[t]} 예상 → 실제", "피해의 몫"))],
-              [[LEVELS[g], *(x for t in TARGETS for r in (NATION["targets"][t]["grades"][k],) for x in (f"{r['expected']} → {r['observed']}", pct(r["hit_share"], 0)))] for k, g in enumerate("ABCDE")]),
-        "건물 1만 동에서 해마다 난 건수입니다. 피해 종류마다 전국에서 낸 예상 건수와 실제 건수는 " + ", ".join(f"{TARGET_NAMES[t]} {NATION['targets'][t]['expected_hits']:,} → {NATION['targets'][t]['n_hits']:,}건" for t in TARGETS) + "입니다.",
+              [["모든 화재", "발생률만", f"{NATION['every_fire']['auc']:.4f}", f"{NATION['every_fire']['ci95'][0]:.3f}–{NATION['every_fire']['ci95'][1]:.3f}", *(pct(v) for v in NATION["every_fire"]["capture"].values())]]
+              + [[TARGET_NAMES[t], name, f"{r['auc']:.4f}", f"{r['ci95'][0]:.3f}–{r['ci95'][1]:.3f}", *(pct(v) for v in r["capture"].values())] for t in TARGETS for name, r in (("**발생률 × 피해율**", NATION["targets"][t]["ranking"]["both"]), ("발생률만", NATION["targets"][t]["ranking"]["rate"]), ("피해율만", NATION["targets"][t]["ranking"]["damage"]))]),
+        "이어지지 않은 화재의 몫을 대신하지 않고 이어진 화재만 하나씩 세면 발생률 × 피해율의 AUC와 위쪽 10%의 몫은 " + ", ".join(f"{TARGET_NAMES[t]} {r['auc']:.3f} · {pct(r['capture']['10%'], 0)}" for t in TARGETS for r in (NATION["targets"][t]["linked_only"],)) + "입니다. 이어진 화재는 작은 주택에 몰려 있어 앞의 표와 다릅니다.",
+        "### 대장과 화재 기록의 차이 맞추기",
+        f"같은 건물을 두 기록이 다르게 적습니다. 확실히 이어진 {LINKS['pairs']['n']:,}쌍에서 대장에 적힌 구조가 화재 기록에는 이렇게 적혀 있었습니다.",
+        table(["대장의 구조", "건물", "화재 기록에 가장 많이 적힌 구조"], [[k, f"{v['합']:,}", ", ".join(f"{name} {pct(n / v['합'], 0)}" for name, n in list(v.items())[:3] if name != "합")] for k, v in list(LINKS["pairs"]["wall"].items())[:8]]),
+        "피해율은 화재 기록의 조건으로 배웠는데 지도는 대장의 조건으로 매깁니다. 그래서 그대로 쓰면 높은 예측은 실제보다 높게 나옵니다. 배우는 기간에 대장과 이어진 화재로 로그 오즈의 세 수(절편, 예측에 곱하는 수, 발생률의 로그에 곱하는 수)를 맞췄습니다. 아래는 배우지 않은 2024–2025년에 건물 1만 동에서 해마다 난 건수입니다.",
+        table(["전국 건물 중", *(x for t in TARGETS for x in (f"{TARGET_NAMES[t]} 예상 → 실제", "맞추기 전", "피해의 몫"))],
+              [[LEVELS[g], *(x for t in TARGETS for r in (NATION["targets"][t]["grades"][k],) for b in (NATION["targets"][t]["correction"]["before"]["grades"][k],) for x in (f"{r['expected']} → {r['observed']}", f"{b['expected']} → {b['observed']}", pct(r["hit_share"], 0)))] for k, g in enumerate("ABCDE")]),
+        "예상한 전체 건수와 실제 건수는 " + ", ".join(f"{TARGET_NAMES[t]} {r['expected_hits']:,}건과 {r['registered_hits']:,}건 (맞추기 전에는 {r['correction']['before']['expected_hits']:,}건으로 예상)" for t in TARGETS for r in (NATION["targets"][t],)) + "입니다. 순서는 거의 바뀌지 않습니다 (AUC " + ", ".join(f"{TARGET_NAMES[t]} {r['correction']['before']['auc']:.4f} → {r['ranking']['both']['auc']:.4f}" for t in TARGETS for r in (NATION["targets"][t],)) + ").",
+        "### 해마다 다시 배우면",
         table(["배운 해", "맞힌 해", *(f"{TARGET_NAMES[t]} {x}" for t in TARGETS for x in ("AUC", "위쪽 10%의 몫"))],
               [["–".join(map(str, y["train_years"])), y["test_year"], *(x for t in TARGETS for r in (y["targets"][t]["nation"]["both"],) for x in (f"{r['auc']:.3f}", pct(r["capture_10%"], 0)))] for y in REPORT["yearly"]]),
-        "한계: 화재가 난 건물에서 건물 전체의 분포를 되돌린 것이라, 용도·층수·면적이 같으면 구조와 지붕이 달라도 불이 나는 빈도는 같다고 봅니다. 통계누리에 시도별 구조 표가 없어 이 가정은 확인하지 못했습니다.",
+        "이 표에서 대장에 있는 건물의 몫과 지은 때·세부 용도의 배수는 2020–2023년 화재로 정한 값을 그대로 썼습니다. 그래서 2022년과 2023년의 줄은 완전히 처음 보는 자료라고 할 수 없습니다.",
+        "한계: 이어진 화재는 층수와 면적이 대장과 똑같이 적힌 화재입니다. 단지 전체의 연면적이 적힌 공장·축사의 화재는 어느 동에서 났는지 알 수 없어, 용도와 층수가 같은 더 작은 건물의 이어진 화재가 대신합니다. 단지 안의 건물이 홀로 있는 건물과 다르다면 그만큼 어긋납니다.",
         "## 4. 규칙을 따져 보기",
         "### 피해를 무작위로 섞으면",
         f"같은 해·같은 시도 안에서 화재의 피해를 무작위로 섞으면 건물 조건과 피해의 관계가 사라집니다. 이렇게 섞은 자료 {check['repeats']:,}벌에 똑같은 검정을 했습니다. 제대로 된 기준이라면 하나라도 통과하는 일이 100번에 5번을 넘지 않아야 합니다.",

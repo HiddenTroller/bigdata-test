@@ -80,8 +80,8 @@ def rank_summary(scores: Sequence[float], labels: Sequence[bool]) -> dict[str, A
     }
 
 
-def population_rank(cases: Sequence[float], population: Sequence[tuple[float, float]], clusters: Sequence[Hashable], shares: Sequence[float] = (0.01, 0.05, 0.10, 0.20)) -> dict[str, Any]:
-    """전국 건물 속에서 피해가 난 건물의 순위. population은 (점수, 건물 수)의 목록이다.
+def population_rank(cases: Sequence[tuple[float, float]], population: Sequence[tuple[float, float]], clusters: Sequence[Hashable], shares: Sequence[float] = (0.01, 0.05, 0.10, 0.20)) -> dict[str, Any]:
+    """전국 건물 속에서 피해가 난 건물의 순위. cases는 (점수, 무게), population은 (점수, 건물 수)의 목록이다.
 
     AUC = 피해가 난 건물의 점수가 아무 건물의 점수보다 높을 확률(같으면 절반). 구간은 같은 시군구의 화재끼리 닮은 만큼 넓힌다.
     capture = 점수 상위 몇 %의 건물 안에서 피해의 몇 %가 났나.
@@ -93,25 +93,48 @@ def population_rank(cases: Sequence[float], population: Sequence[tuple[float, fl
     for s in sorted(weight):
         place[s] = (below, below + weight[s])
         below += weight[s]
-    spots = []
     levels = sorted(weight)
-    for s in cases:
+    spots = []
+    for s, w in cases:
         if s not in place:  # 건물 분포에 없는 점수
             k = bisect_left(levels, s)
             edge = place[levels[k]][0] if k < len(levels) else total
             place[s] = (edge, edge)
-        spots.append(place[s])
-    values = [(lo + hi) / 2 / total for lo, hi in spots]
-    auc = math.fsum(values) / len(values)
+        spots.append((*place[s], w))
+    mass = math.fsum(w for _, _, w in spots)
+    auc = math.fsum((lo + hi) / 2 / total * w for lo, hi, w in spots) / mass
     sums: dict[Hashable, float] = {}
-    for c, v in zip(clusters, values):
-        sums[c] = sums.get(c, 0.0) + v - auc
-    half = 1.96 * math.sqrt(len(sums) / (len(sums) - 1) * math.fsum(v * v for v in sums.values())) / len(values)
+    for c, (lo, hi, w) in zip(clusters, spots):
+        sums[c] = sums.get(c, 0.0) + w * ((lo + hi) / 2 / total - auc)
+    half = 1.96 * math.sqrt(len(sums) / (len(sums) - 1) * math.fsum(v * v for v in sums.values())) / mass
     capture = {}
     for share in shares:
         edge = total * (1 - share)
-        capture[f"{share:.0%}"] = round(math.fsum(1.0 if lo >= edge else 0.0 if hi <= edge else (hi - edge) / (hi - lo) for lo, hi in spots) / len(spots), 4)
+        capture[f"{share:.0%}"] = round(math.fsum(w * (1.0 if lo >= edge else 0.0 if hi <= edge else (hi - edge) / (hi - lo)) for lo, hi, w in spots) / mass, 4)
     return {"auc": round(auc, 4), "ci95": [round(auc - half, 4), round(auc + half, 4)], "capture": capture}
+
+
+def pull_strength(pairs: Sequence[tuple[float, float]], base: Sequence[float], rate: bool = False, grid: Sequence[float] = tuple(10 ** (k / 4) for k in range(-12, 17))) -> float:
+    """작은 묶음의 비율을 base로 얼마나 당길까. (건수, 분모)들이 base에서 흩어진 정도를 가장 잘 설명하는 가상의 분모를 고른다.
+
+    비율(rate=False)은 베타-이항, 분모에 견준 건수(rate=True)는 감마-포아송의 가능도를 쓴다 (경험적 베이즈).
+    """
+    g = math.lgamma
+
+    def fit(k: float) -> float:
+        out = 0.0
+        for (x, n), b in zip(pairs, base):
+            if n <= 0 or not 0 < b or (not rate and b >= 1):
+                continue
+            a = k * b  # 가상의 건수
+            if rate:
+                out += g(x + a) - g(a) + a * math.log(k / (k + n)) + x * math.log(n / (k + n))
+            else:
+                c = k - a
+                out += g(x + a) - g(a) + g(n - x + c) - g(c) - g(n + k) + g(k)
+        return out
+
+    return round(max(grid, key=fit), 4)
 
 
 def probability_summary(probs: Sequence[float], labels: Sequence[bool], bins: int = 10) -> dict[str, Any]:

@@ -135,13 +135,14 @@ def demo(browser, url, shot, errors):
     page.click("#btn-fill")
     expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도·연면적")
     assert page.inner_text("#ic-score").isdigit()
-    first = page.inner_text("#ic-year .year-parts") if page.locator("#ic-year .year-parts").count() else ""
+    expect(page.locator("#ic-year")).to_contain_text("층수 자료가 없어")
+    expect(page.locator("#ic-year .year-parts")).not_to_contain_text("층")
     page.click("#ic-fill summary")  # 나머지를 이어서 넣어도 먼저 넣은 값이 남는다
     page.fill("#ic-fill input[data-fill=floors]", "2")
     page.click("#btn-fill")
     expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도·층수·연면적")
-    expect(page.locator("#ic-year .year-parts")).to_contain_text("1000-3000㎡")
-    assert not first, "층수를 모르는데 발생률을 요인으로 나눠 보여 줌"
+    expect(page.locator("#ic-year .year-parts")).to_contain_text("공업용 · 2-4층 · 1000-3000㎡")
+    expect(page.locator("#ic-year")).not_to_contain_text("자료가 없어")
     page.keyboard.press("Escape")
 
     page.check("#shades")
@@ -152,7 +153,7 @@ def demo(browser, url, shot, errors):
         page.click(f"[data-level={level}]")
         page.wait_for_timeout(500)
         shot(page, name)
-    expect(page.locator("#map-legend")).to_contain_text("연면적 100만㎡당")
+    expect(page.locator("#map-legend")).to_contain_text("1만 동")
     page.mouse.click(810, 365)
     expect(page.locator("#region-card")).to_be_visible()
     expect(page.locator("#rg-table")).to_contain_text("95% 구간")
@@ -166,6 +167,10 @@ def demo(browser, url, shot, errors):
     page.press("#search-input", "Enter")
     page.locator(".sr-item").first.click()
     expect(page.locator("#rg-name")).to_have_text("세종특별자치시 조치원읍")
+    expect(page.locator("#rg-sub")).to_contain_text("2020–2023년 건축물 화재")
+    expect(page.locator("#rg-note")).to_contain_text("시군구 값에 가깝게 당긴 값")
+    expect(page.locator("#rg-year")).to_contain_text("시군구")
+    shot(page, "8_읍면동 카드")
     page.fill("#search-input", "공장")
     page.click("#btn-search")
     page.locator(".sr-item", has_text="시연 공장").first.click()

@@ -26,6 +26,8 @@
 
 예전 문서의 이름 `DATA_GO_KR_API_KEY`도 인식합니다.
 
+같은 키로 [소방청_지역별 화재피해 현황](https://www.data.go.kr/data/15142972/openapi.do)도 받을 수 있습니다. 이 서비스에도 활용신청을 해야 합니다. 화재의 읍면동을 다시 이을 때만 쓰고(`python scripts/get_emd_fires.py`), 지도를 켜는 데는 필요 없습니다.
+
 ## 3. Upstage
 
 콘솔의 API Keys에서 만듭니다. 모델은 `solar-pro4` → `solar-pro3` → `solar-pro2` → `solar-mini-4-5` 순으로 쓸 수 있는 것을 씁니다. 다른 모델을 쓰려면 `UPSTAGE_MODEL`에 적습니다.

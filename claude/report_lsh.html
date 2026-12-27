@@ -32,6 +32,7 @@ th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);font-
 th{background:var(--wash);font-weight:600;color:var(--soft);overflow-wrap:normal}
 th:first-child,td:first-child{text-align:left}
 table.text td,table.text th{text-align:left}
+#looks td:first-child,#eras td:first-child{white-space:nowrap}
 #issues td:first-child,#issues th:first-child{width:15%}#issues td:nth-child(2){width:26%}#issues td:nth-child(3){width:32%}
 .left{display:block;text-align:left}
 tr.now td{font-weight:700;background:#eef4ff}
@@ -61,7 +62,6 @@ h2,h3{break-after:avoid}
 table{font-size:9pt}.scroll{overflow:visible}
 table:not(.text) td:not(:first-child){white-space:nowrap}
 .scroll:not(#rules) table:not(.text){break-inside:avoid}
-.page{break-before:page}
 #issues table{font-size:8.5pt}#issues h3{margin-top:12px}
 #rules table{font-size:8pt}#rules th,#rules td{padding:5px}#rules td{white-space:nowrap}
 }
@@ -74,7 +74,7 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
 <section>
   <p class="soft">빅데이터개론 2026-2 · Team01</p>
   <h1>Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</h1>
-  <p class="lead">MinHash·LSH 유사 사례 탐색, 의사결정나무 비교, 공식 건물 수로 구한 발생률</p>
+  <p class="lead">MinHash·LSH 유사 사례 탐색, 의사결정나무 비교, 건축물대장으로 구한 발생률</p>
   <div class="box"><ul id="summary"></ul></div>
   <h2>1. 무엇을 피해라고 부르나</h2>
   <p id="data"></p>
@@ -132,13 +132,24 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
   <div class="scroll" id="versions"></div>
   <p class="soft">칸은 모두 AUC다. 판마다 피해의 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재를 같은 정답으로 다시 채점했다. 지금의 정답 하나로만 재면 지금 판에 유리하므로 예전 판의 정답으로도 쟀다.</p>
 </section>
-<section class="page">
+<section>
   <h2>5. 불이 나는 빈도까지: 1년 동안의 위험</h2>
-  <p>4절의 점수는 이미 불이 난 화재끼리 견준 것이다. 그것만으로는 어느 건물에서 불이 자주 나는지 알 수 없다. 그래서 국토교통부 건축물통계의 건물 수를 분모로 써서 발생률을 구하고, 여기에 4절의 피해율을 곱했다.</p>
+  <p id="year-intro"></p>
+  <h3>화재를 건물에 잇기</h3>
+  <p id="linking"></p>
+  <div class="scroll" id="registered"></div>
+  <p id="registered-note"></p>
+  <p id="uses-note"></p>
+  <h3>건물 1만 동에서 해마다 몇 건</h3>
   <div class="three" id="occurrence"></div>
   <p class="soft" id="occurrence-note"></p>
-  <h3>시도마다 따로 있는 세 표를 하나로 맞추기</h3>
-  <p id="raking"></p>
+  <p id="occurrence-check"></p>
+  <h3>지은 때와 세부 용도</h3>
+  <p id="looks-intro"></p>
+  <div class="scroll" id="eras"></div>
+  <p id="looks-note"></p>
+  <div class="scroll" id="looks"></div>
+  <p id="looks-choice"></p>
   <h3>전국 건물 속에 놓고 보면</h3>
   <p id="nation-intro"></p>
   <div class="scroll" id="nation"></div>

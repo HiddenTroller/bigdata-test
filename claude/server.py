@@ -34,7 +34,7 @@ from scripts import building_codes, config, demo, fire_data, scoring, similar_fi
 
 START_PAGE = "/index_lsh.html"
 # 화면이 직접 받는 파일만 내보낸다. 그 밖의 파일(.env, 코드, 원자료, 캐시, 폴더 목록)은 404.
-RESULT_FILES = ("score_model.json", "pcy_rules.json", "pair_checks.json", "validation_report.json", "sensitivity.json", "mining.json", "lsh_benchmark.json", "lsh_check.json", "small_fires.json", "comparison.json", "submission_check.json", "audit.json", "regions.json", "occurrence.json", "open_issues.json", "limits_check.json")
+RESULT_FILES = ("score_model.json", "pcy_rules.json", "pair_checks.json", "validation_report.json", "sensitivity.json", "mining.json", "lsh_benchmark.json", "lsh_check.json", "small_fires.json", "comparison.json", "submission_check.json", "audit.json", "regions.json", "occurrence.json", "open_issues.json", "limits_check.json", "building_links.json")
 PUBLIC_FILES = frozenset(
     {
         START_PAGE,
@@ -184,11 +184,11 @@ class FireRiskRequestHandler(SimpleHTTPRequestHandler):
         for key, allowed in CHOICES.items():
             if given.get(key) is not None and given[key] not in allowed:
                 raise BadRequest(f"{key} 값이 목록에 없습니다.")
-        use_class, sido = p.get("use_class"), p.get("sido") or ""
-        if use_class not in (None, 0, 1, 2, 3, 4) or isinstance(use_class, bool) or not isinstance(sido, str):
-            raise BadRequest("use_class 또는 sido 값이 올바르지 않습니다.")
+        use_class, use_name, sido = p.get("use_class"), p.get("use_name") or "", p.get("sido") or ""
+        if use_class not in (None, 0, 1, 2, 3, 4) or isinstance(use_class, bool) or not isinstance(sido, str) or not isinstance(use_name, str):
+            raise BadRequest("use_class, use_name 또는 sido 값이 올바르지 않습니다.")
         limits = {"floors": 200, "total_area_m2": 10_000_000}
-        building = {"static_basket": _strings(p, "static_basket"), "use_class": use_class, "sido": sido, "built_year": int(y) if (y := number(p, "built_year", 2100)) else None, **{k: number(p, k, top) for k, top in limits.items()}}
+        building = {"static_basket": _strings(p, "static_basket"), "use_class": use_class, "use_name": use_name, "sido": sido, "built_year": int(y) if (y := number(p, "built_year", 2100)) else None, **{k: number(p, k, top) for k, top in limits.items()}}
         return vworld_service.fill_attributes(building, {**{k: given.get(k) for k in CHOICES}, **{k: number(given, k, top) for k, top in limits.items()}})
 
     def _checklist(self) -> dict[str, Any]:

@@ -103,7 +103,7 @@ class Server(unittest.TestCase):
             self.assertIn(name, weather)
             self.assertIn(f".{name}", page)
         building = view["buildings"]["features"][0]["properties"]
-        for name in set(re.findall(r"\bp\.([a-z_0-9]+)\b", page)) - {"level", "sgg", "short", "label", "box", "demo", "edited", "before", "given"}:
+        for name in set(re.findall(r"\bp\.([a-z_0-9]+)\b", page)) - {"level", "sgg", "short", "label", "box", "index", "demo", "edited", "before", "given"}:
             self.assertIn(name, building)
 
     def test_filled_in_attributes(self):
@@ -111,7 +111,7 @@ class Server(unittest.TestCase):
         with fake.installed():
             view = json.loads(self.ask("GET", f"/api/vworld/buildings?bbox={fake.LON - .002},{fake.LAT - .002},{fake.LON + .002},{fake.LAT + .002}")[1])
         p = next(f["properties"] for f in view["buildings"]["features"] if f["properties"]["name"] == "시험역")
-        known = {k: p[k] for k in ("static_basket", "use_class", "sido", "floors", "total_area_m2", "built_year")}
+        known = {k: p[k] for k in ("static_basket", "use_class", "use_name", "sido", "floors", "total_area_m2", "built_year")}
         choices = json.loads(self.ask("GET", "/api/status")[1])["choices"]
         for roof in choices["roof"]:
             r, data = self.ask("POST", "/api/attributes", {**known, "given": {"roof": roof}})
@@ -119,7 +119,7 @@ class Server(unittest.TestCase):
             self.assertIn(f"구조(지붕):{roof}", json.loads(data)["static_basket"])
         for bad in ({"roof": "초가지붕"}, {"usage": "x"}, {"floors": 0}, {"floors": "3"}, {"floors": True}, {"total_area_m2": -1}, {"total_area_m2": 1e12}, []):
             self.assertEqual(self.ask("POST", "/api/attributes", {**known, "given": bad})[0].status, 400, bad)
-        for change in ({"use_class": 7}, {"use_class": True}, {"sido": 3}, {"static_basket": "x"}, {"floors": -1}):
+        for change in ({"use_class": 7}, {"use_class": True}, {"use_name": 3}, {"sido": 3}, {"static_basket": "x"}, {"floors": -1}):
             self.assertEqual(self.ask("POST", "/api/attributes", {**known, "given": {"roof": choices["roof"][0]}, **change})[0].status, 400, change)
 
     def test_missing_keys_are_not_called_fine(self):

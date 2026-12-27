@@ -20,14 +20,16 @@ from __future__ import annotations
 
 import csv
 import gzip
+import io
 import math
 import sys
 from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 from scripts import regions
 from scripts.dataset import DETAIL, dataset
@@ -283,6 +285,13 @@ def load_json(name: str) -> Any:
     raise FileNotFoundError(f"결과 파일이 없습니다: data/{name}  (python reproduce.py로 다시 만들 수 있습니다)")
 
 
+@contextmanager
+def open_gzip(path: Path) -> Iterator[TextIO]:
+    """쓸 때마다 같은 바이트가 나오는 gzip (만든 시각과 파일 이름을 적지 않는다)."""
+    with open(path, "wb") as raw, gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as packed, io.TextIOWrapper(packed, encoding="utf-8", newline="") as text:
+        yield text
+
+
 def save_json(name: str, value: dict[str, Any], packed: dict[str, Any] | None = None) -> None:
     """읽기 좋게 줄을 나눠 저장한다. packed는 사람이 읽을 일이 없는 큰 표라서 한 줄로 붙여 쓴다."""
     import json
@@ -386,6 +395,7 @@ def load_building_fires() -> tuple[int, list[dict[str, Any]]]:
                 "hour": received.hour if received else None,
                 "month": received.month if received else None,
                 "place": shared.setdefault(place, place),
+                "wall": sys.intern(cell(row, "BLDG_STRCTR_NM")),  # 기록된 이름 그대로. 장바구니에는 WALL_ITEMS에 있는 것만 들어간다
                 "sido": sido,
                 "sgg": cell(row, "SGG_NM"),
                 "cause": known(row, "IGTN_DMNT_LCLSF_NM"),

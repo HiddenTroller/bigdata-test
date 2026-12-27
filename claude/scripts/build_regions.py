@@ -1,10 +1,13 @@
-"""시도·시군구별 건축물 화재 통계를 만든다. 지도를 축소했을 때 구역 색칠에 쓴다.
+"""시도·시군구·읍면동별 건축물 화재 통계를 만든다. 지도를 축소했을 때 구역 색칠에 쓴다.
 
-- 원자료에 시군구까지만 있다. 읍면동 칸이 없어 읍면동은 경계만 보여 주고 값은 넣지 않는다.
 - '불이 났을 때' 값은 불이 난 건축물 가운데 피해가 컸던 비율이다. 재산피해는 시도마다의 기록 방식을 맞춘 뒤의 값이다 (fire_data.sido_ratios).
   지역마다 건물 구성이 달라 비율이 다를 수 있으므로, 점수 모형이 그 지역 화재의 조건으로 예상한 비율도 함께 적는다.
-- '1년 동안' 값은 6년 평균 화재 수를 건축물 연면적과 인구로 나눈 발생률이다. 시군구의 건물 수는 공개된 표가 없어 연면적을 쓴다.
-  분모는 2025년 말 값 하나뿐이라, 그사이 건물이 많이 늘어난 곳은 조금 낮게 나온다.
+- '1년 동안' 값은 대장의 건물에서 난 화재 수를 건축물대장의 건물 수(2026년 11월)로 나눈, 건물 1만 동당 해마다의 건수다.
+  시도와 시군구에는 건축물 연면적 100만㎡당, 인구 10만 명당 값도 함께 적는다.
+- 읍면동은 2020-2023년 화재만 있다. 원자료에 없는 칸이라 소방청의 다른 API와 이어서 얻었다 (link_buildings.py).
+  화재 기록과 대장의 읍면동은 법정동이고 지도의 경계는 행정동이라, 둘로 똑같이 나뉘는 가장 작은 구역으로 묶었다.
+  화재가 적은 구역은 비율이 우연히 크게 흔들려서, 칠하는 값(shown)은 화재가 적을수록 그 시군구의 값에 가깝게 당긴다.
+  당기는 세기는 구역들이 시군구의 값에서 실제로 얼마나 흩어져 있는지로 정한다 (metrics.pull_strength). 적힌 건수와 비율은 그대로다.
 - 행정구역 이름은 regions.py로 맞춘다. 2023년에 대구로 옮긴 군위군은 대구에 넣는다.
 
 경계 파일(static/geo/regions.topo.json)은 통계청 2018년 센서스 경계를 단순화한 것이다. 만드는 방법은 static/geo/README.md.
@@ -25,45 +28,172 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts import fire_data, metrics, regions, scoring  # noqa: E402
+from scripts import fire_data, metrics, regions, register, scoring  # noqa: E402
 from scripts.fire_data import TARGETS  # noqa: E402
 from scripts.mine_pcy_bonferroni_rules import RULES_NAME  # noqa: E402
 
 REGIONS_NAME = "regions.json"
 BOUNDARY = ROOT_DIR / "static" / "geo" / "regions.topo.json"
+Fire = dict[str, Any]
 
 
-def summarize(fires: list[dict[str, Any]], limits: dict[str, Any], models: dict[str, scoring.Model]) -> dict[str, Any]:
+def summarize(fires: list[Fire], limits: dict[str, Any], models: dict[str, scoring.Model]) -> dict[str, Any]:
     out: dict[str, Any] = {"fires": len(fires)}
     for t in TARGETS:
         known = fire_data.labelled(fires, t)
         hits = sum(fire_data.labels(known, t, limits))
-        low, high = metrics.wilson(hits, len(known))
-        expected = math.fsum(models[t].probability(f["basket"]) for f in known) / len(known)
-        out[t] = {"n": len(known), "hits": hits, "rate": round(hits / len(known), 4), "ci95": [round(low, 4), round(high, 4)], "expected": round(expected, 4)}
+        low, high = metrics.wilson(hits, len(known)) if known else (0.0, 1.0)
+        expected = math.fsum(models[t].probability(f["basket"]) for f in known) / len(known) if known else None
+        out[t] = {"n": len(known), "hits": hits, "rate": round(hits / len(known), 4) if known else None, "ci95": [round(low, 4), round(high, 4)], "expected": None if expected is None else round(expected, 4)}
     return out
 
 
 def read_stock() -> dict[str, dict[str, float]]:
-    """구역 이름 → 2025년 말 인구, 건축물 연면적(㎡), 30년 이상 된 건축물의 연면적. 시도와 전국('')은 시군구를 더한 값이다."""
+    """구역 이름 → 2025년 말 인구와 건축물 연면적(㎡), 2026년 11월 건물 수. 시도와 전국('')은 시군구를 더한 값이다."""
     out: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-    with open(ROOT_DIR / "data" / "stock" / "sigungu_2025.csv", encoding="utf-8", newline="") as f:
+
+    def add(region: tuple[str, str], values: dict[str, float]) -> None:
+        for name in {region[0], " ".join(region).strip(), ""}:
+            for column, v in values.items():
+                out[name][column] += v
+
+    with open(register.STOCK_DIR / "sigungu_2025.csv", encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
             region = regions.record_region(r["시도"], r["시군구"])
             assert region is not None
-            for name in {region[0], " ".join(region).strip(), ""}:
-                for column in ("인구", "연면적", "30년 이상 연면적"):
-                    out[name][column] += float(r[column])
+            add(region, {k: float(r[k]) for k in ("인구", "연면적")})
+    for r in read_units():
+        sido, _, sgg = r["시군구"].partition(" ")
+        add((sido, sgg), {k: float(r[k]) for k in ("건물", "사용승인 연도 있음", OLD)})
     return out
 
 
-def per_year(row: dict[str, Any], stock: dict[str, float], years: dict[str, int]) -> dict[str, Any]:
-    """해마다의 발생률: 연면적 100만㎡당과 인구 10만 명당. years는 그 피해가 적혀 있는 해의 수."""
-    million = stock["연면적"] / 1e6
+OLD = f"{register.OLD_YEAR}년 이전"
+
+
+def read_units() -> list[dict[str, str]]:
+    with open(register.STOCK_DIR / register.UNITS_NAME, encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def yearly(fires: list[Fire], homes: float, limits: dict[str, Any], share: dict[str, float]) -> dict[str, float]:
+    """대장의 건물 1만 동에서 해마다 난 건수. 피해마다 기록이 있는 해의 수로 나눈다."""
+    out = {}
+    for name in ("fires", *TARGETS):
+        part = fires if name == "fires" else fire_data.labelled(fires, name)
+        hits = [True] * len(part) if name == "fires" else fire_data.labels(part, name, limits)
+        out[name] = 1e4 * sum(share[f["id"]] for f, hit in zip(part, hits) if hit) / homes / YEARS_OF[name] if homes else 0.0
+    return out
+
+
+YEARS_OF: dict[str, int] = {}  # 피해마다 기록이 있는 해의 수. main에서 채운다
+
+
+def describe_region(row: dict[str, Any], fires: list[Fire], stock: dict[str, float], limits: dict[str, Any], share: dict[str, float]) -> dict[str, Any]:
+    each = yearly(fires, stock["건물"], limits, share)
     return {
-        "year": {"fires": round(row["fires"] / years["cas"] / million, 3), **{t: round(row[t]["hits"] / years[t] / million, 3) for t in TARGETS}},
-        "per_100k": round(row["fires"] / years["cas"] / (stock["인구"] / 1e5), 2),
-        "old_share": round(stock["30년 이상 연면적"] / stock["연면적"], 4),
+        **row,
+        "homes": round(stock["건물"]),
+        "year": {k: round(v, 3) for k, v in each.items()},
+        "per_100k": round(row["fires"] / YEARS_OF["fires"] / (stock["인구"] / 1e5), 2),
+        "per_million": round(row["fires"] / YEARS_OF["fires"] / (stock["연면적"] / 1e6), 2),
+        "old_share": round(stock[OLD] / stock["사용승인 연도 있음"], 4),
+    }
+
+
+def fifths(values: list[float]) -> list[float]:
+    return [sorted(values)[len(values) * k // 5] for k in range(1, 5)]  # 지역을 다섯 묶음으로 나누는 경계
+
+
+# ───────────── 읍면동 ─────────────
+def unit_names(shapes: list[dict[str, str]], unit_of: list[int], legal: dict[int, list[str]], homes: dict[int, float]) -> dict[int, dict[str, Any]]:
+    """구역마다의 이름. 경계가 하나면 그 이름, 여럿이면 거기 든 법정동의 이름."""
+    members: dict[int, list[dict[str, str]]] = defaultdict(list)
+    for shape, unit in zip(shapes, unit_of):
+        members[unit].append(shape)
+    out = {}
+    for unit, inside in members.items():
+        towns = legal.get(unit, [])
+        if len(inside) == 1:
+            name = inside[0]["name"]
+        else:
+            name = "·".join(towns[:3]) + (f" 외 {len(towns) - 3}곳" if len(towns) > 3 else "")
+        out[unit] = {"name": name, "sgg": inside[0]["sgg"], "shapes": len(inside), "towns": len(towns)}
+    return out
+
+
+def read_towns() -> dict[int, list[str]]:
+    """구역 → 지금 쓰는 법정동 이름들."""
+    out: dict[int, list[str]] = defaultdict(list)
+    seen = set()
+    with open(register.STOCK_DIR / "bdong.csv", encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            if r["코드"] and r["코드"] not in seen:  # 같은 코드의 뒷줄은 옛 이름이다
+                seen.add(r["코드"])
+                if r["읍면동"] not in out[int(r["구역"])]:
+                    out[int(r["구역"])].append(r["읍면동"])
+    return out
+
+
+def pull(pairs: list[tuple[float, float]], strength: float, base: list[float]) -> list[float]:
+    """(건수, 분모)를 base 쪽으로 당긴 비율. strength는 base를 뒷받침하는 가상의 분모다."""
+    return [(hits + strength * b) / (n + strength) for (hits, n), b in zip(pairs, base)]
+
+
+def build_units(fires: list[Fire], shapes: list[dict[str, str]], sgg_rows: dict[str, dict[str, Any]], limits: dict[str, Any], models: dict[str, scoring.Model], share: dict[str, float]) -> dict[str, Any]:
+    found = register.load_fire_links()
+    unit_of: list[int] = json.loads((register.STOCK_DIR / "emd_shapes.json").read_text(encoding="utf-8"))
+    homes: dict[int, float] = defaultdict(float)
+    old: dict[int, list[float]] = defaultdict(lambda: [0.0, 0.0])
+    for r in read_units():
+        unit = int(r["구역"])
+        homes[unit] += float(r["건물"])
+        old[unit][0] += float(r[OLD])
+        old[unit][1] += float(r["사용승인 연도 있음"])
+    members: dict[int, list[Fire]] = defaultdict(list)
+    first, last = min(f["year"] for f in fires), 0
+    for f in fires:
+        unit = found.get(f["id"], (None, ()))[0]
+        if unit is not None:
+            members[unit].append(f)
+            last = max(last, f["year"])
+    years = {"fires": last - first + 1}
+    for t in TARGETS:
+        years[t] = len({f["year"] for part in members.values() for f in fire_data.labelled(part, t)})
+    names = unit_names(shapes, unit_of, read_towns(), homes)
+    rows = []
+    for unit in range(max(unit_of) + 1):
+        part, info = members.get(unit, []), names[unit]
+        row = {**info, **summarize(part, limits, models), "homes": round(homes[unit]), "old_share": round(old[unit][0] / old[unit][1], 4) if old[unit][1] else None}
+        row["count"] = {k: sum(share[f["id"]] for f, hit in zip(p, h) if hit) for k in ("fires", *TARGETS) for p in (part if k == "fires" else fire_data.labelled(part, k),) for h in ([True] * len(p) if k == "fires" else fire_data.labels(p, k, limits),)}
+        row["year"] = {k: round(1e4 * v / years[k] / homes[unit], 3) if homes[unit] else None for k, v in row["count"].items()}
+        rows.append(row)
+    strengths: dict[str, dict[str, float]] = {"now": {}, "year": {}}
+    shown: list[dict[str, dict[str, float]]] = [{"now": {}, "year": {}} for _ in rows]
+    for t in TARGETS:
+        now = [(r[t]["hits"], r[t]["n"]) for r in rows]
+        base = [sgg_rows[r["sgg"]][t]["rate"] for r in rows]
+        strengths["now"][t] = k = metrics.pull_strength(now, base)
+        for s, v in zip(shown, pull(now, k, base)):
+            s["now"][t] = round(v, 4)
+        each = [(r["count"][t], homes[u] * years[t] / 1e4) for u, r in enumerate(rows)]
+        usual = [sgg_rows[r["sgg"]]["year"][t] for r in rows]
+        strengths["year"][t] = k = metrics.pull_strength(each, usual, rate=True)
+        for s, v in zip(shown, pull(each, k, usual)):
+            s["year"][t] = round(v, 3)
+    for r, s in zip(rows, shown):
+        del r["count"]
+        r["shown"] = s
+    inside = sum(len(m) for m in members.values())
+    print(f"읍면동: {len(rows):,}구역 (경계 {len(shapes):,}곳), 화재 {inside:,}건, 화재가 30건보다 적은 구역 {sum(r['fires'] < 30 for r in rows):,}곳. 당기는 세기 " + ", ".join(f"{t} {strengths['now'][t]:g}건 / {strengths['year'][t]:g}만 동·년" for t in TARGETS))
+    return {
+        "years": [first, last],
+        "n_fires": inside,
+        "strength": strengths,
+        "cuts": {t: fifths([s["now"][t] for s in shown]) for t in TARGETS},
+        "year_cuts": {t: fifths([s["year"][t] for s in shown]) for t in TARGETS},
+        "of": unit_of,
+        "rows": rows,
     }
 
 
@@ -71,7 +201,9 @@ def main() -> None:
     limits = fire_data.load_json(RULES_NAME)["metadata"]["limits"]
     models = scoring.load_models()[0]
     fires = fire_data.load_building_fires()[1]
-    by_level: dict[str, dict[str, list[dict[str, Any]]]] = {"sido": {}, "sgg": {}}
+    links = register.load_links()
+    share = {f["id"]: links.registered_share(f) for f in fires}
+    by_level: dict[str, dict[str, list[Fire]]] = {"sido": {}, "sgg": {}}
     skipped = 0
     for f in fires:
         region = regions.record_region(f["sido"], f["sgg"])
@@ -83,25 +215,27 @@ def main() -> None:
 
     shapes = json.loads(BOUNDARY.read_text(encoding="utf-8"))["objects"]
     years, stock = sorted({f["year"] for f in fires}), read_stock()
-    recorded = {t: len({f["year"] for f in fire_data.labelled(fires, t)}) for t in TARGETS}
+    YEARS_OF.update({"fires": len(years), **{t: len({f["year"] for f in fire_data.labelled(fires, t)}) for t in TARGETS}})
     nation = summarize(fires, limits, models)
-    out: dict[str, Any] = {"n_fires": len(fires), "no_region": skipped, "years": [years[0], years[-1]], "stock": "2025년 말 건축물 연면적과 주민등록 인구 (data/stock/README.md)", "nation": {**nation, **per_year(nation, stock[""], recorded)}}
+    out: dict[str, Any] = {
+        "n_fires": len(fires),
+        "no_region": skipped,
+        "years": [years[0], years[-1]],
+        "stock": "건축물대장 표제부(2026년 11월)의 건물 수, 2025년 말 건축물 연면적과 주민등록 인구 (data/stock/README.md)",
+        "nation": describe_region(nation, fires, stock[""], limits, share),
+    }
     for level, members in by_level.items():
         names = {g["properties"][level] for g in shapes[level]["geometries"]}
         if names != set(members):
             sys.exit(f"{level}: 경계와 기록의 이름이 다릅니다. 경계에만 {sorted(names - set(members))}, 기록에만 {sorted(set(members) - names)}")
-        if set(members) - set(stock):
+        if set(members) - {name for name, v in stock.items() if v["건물"] and v["인구"]}:
             sys.exit(f"{level}: 건축물 통계에 없는 이름 {sorted(set(members) - set(stock))}")
-        table = {name: summarize(part, limits, models) for name, part in sorted(members.items())}
-        table = {name: {**row, **per_year(row, stock[name], recorded)} for name, row in table.items()}
-
-        def fifths(values: list[float]) -> list[float]:
-            return [sorted(values)[len(values) * k // 5] for k in range(1, 5)]  # 지역을 다섯 묶음으로 나누는 경계
-
+        table = {name: describe_region(summarize(part, limits, models), part, stock[name], limits, share) for name, part in sorted(members.items())}
         out[level] = {"cuts": {t: fifths([r[t]["rate"] for r in table.values()]) for t in TARGETS}, "year_cuts": {t: fifths([r["year"][t] for r in table.values()]) for t in TARGETS}, "rows": table}
         fires_in = [r["fires"] for r in table.values()]
-        print(f"{level}: {len(table)}곳, 화재 {min(fires_in):,}~{max(fires_in):,}건, 재산피해 비율 {min(r['prop']['rate'] for r in table.values()):.1%}~{max(r['prop']['rate'] for r in table.values()):.1%}, 연면적 100만㎡당 연간 화재 {min(r['year']['fires'] for r in table.values()):.1f}~{max(r['year']['fires'] for r in table.values()):.1f}건")
-    fire_data.save_json(REGIONS_NAME, out)
+        print(f"{level}: {len(table)}곳, 화재 {min(fires_in):,}~{max(fires_in):,}건, 재산피해 비율 {min(r['prop']['rate'] for r in table.values()):.1%}~{max(r['prop']['rate'] for r in table.values()):.1%}, 건물 1만 동당 연간 화재 {min(r['year']['fires'] for r in table.values()):.1f}~{max(r['year']['fires'] for r in table.values()):.1f}건")
+    emd = build_units(fires, [g["properties"] for g in shapes["emd"]["geometries"]], out["sgg"]["rows"], limits, models, share)
+    fire_data.save_json(REGIONS_NAME, out, {"emd": emd})
     print(f"저장: data/{REGIONS_NAME} (시도를 알 수 없는 화재 {skipped}건 제외)")
 
 

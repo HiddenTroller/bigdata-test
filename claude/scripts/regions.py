@@ -50,7 +50,7 @@ SIDO_CODES = {
 
 
 def address_sido(address: str | None, number: str | None = None) -> str:
-    """지도 주소의 시도. 화재 기록과 공식 건물 수에 쓰는 이름으로 돌려주고, 모르면 ''."""
+    """지도 주소의 시도. 화재 기록과 건물 수에 쓰는 이름으로 돌려주고, 모르면 ''."""
     first, *rest = (address or "").split() or [""]
     if first in MERGED_SIDO:
         return "광주광역시" if rest and rest[0] in GWANGJU_GU else "전라남도"

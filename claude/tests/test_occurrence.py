@@ -1,11 +1,10 @@
-"""발생률과 '1년 동안'의 위험: 공식 건물 수와 맞는가, 분류를 바르게 잇는가."""
+"""발생률과 '1년 동안'의 위험: 화재 수와 맞는가, 분류를 바르게 잇는가."""
 
 import math
 import random
 import unittest
-from collections import Counter
 
-from scripts import building_codes, fire_data, metrics, occurrence, regions, scoring, vworld_service
+from scripts import building_codes, fire_data, logistic, metrics, occurrence, regions, register, scoring, vworld_service
 from scripts.fire_data import TARGETS
 from scripts.occurrence import AREAS, FLOORS, TABLES, USES, YEARS
 
@@ -17,7 +16,7 @@ class Classes(unittest.TestCase):
         """공식 건물 수 표의 시도 합이 전국과 같고, 세 표의 전체 동수가 서로 같다"""
         totals = {}
         for name, labels in TABLES:
-            stock = occurrence.read_stock(name)
+            stock = register.read_official(name)
             for year in range(2019, 2026):
                 parts = [stock[(year, s)] for y, s in stock if y == year and s != "합계"]
                 self.assertEqual(len(parts), 17)
@@ -43,9 +42,9 @@ class Classes(unittest.TestCase):
             (("판매,업무시설", "청소년시설", "기타 청소년시설"), "교육·사회용"),
             (("산업시설", "위생시설", "납골당"), "교육·사회용"),
         ):
-            self.assertEqual(USES[occurrence.use_of_fire(place)], want, place)
+            self.assertEqual(USES[register.use_of_fire(place)], want, place)
         for place in (("기타서비스", "기타건축물", "기타 건축물"), ("산업시설", "작업장", "철공소"), ("주거", "기타주택", "비닐하우스"), ("문화제시설", "문화재", "기타 문화재")):
-            self.assertIsNone(occurrence.use_of_fire(place), place)
+            self.assertIsNone(register.use_of_fire(place), place)
 
     def test_register_uses_match_fire_places(self):
         """대장 용도와 화재 장소를 따로 이어도 같은 용도에 닿는다"""
@@ -54,21 +53,21 @@ class Classes(unittest.TestCase):
             middle = next((m for m, item in fire_data.PLACE_MIDDLE.items() if item == parts.get("장소중")), "")
             if use == "장례시설" or "장소대" not in parts:  # 근린생활시설은 화재 장소의 분류가 아니라 특정소방대상물 칸에 있다
                 continue
-            self.assertEqual(occurrence.use_of_building(use), occurrence.use_of_fire((parts["장소대"], middle, "")), use)
-        self.assertEqual(USES[occurrence.use_of_building("업무시설", "14100")], "기타")  # 공공업무시설
-        self.assertEqual(USES[occurrence.use_of_building("업무시설", "14200")], "상업용")
-        self.assertIsNone(occurrence.use_of_building(None))
+            self.assertEqual(register.use_of_building(use), register.use_of_fire((parts["장소대"], middle, "")), use)
+        self.assertEqual(USES[register.use_of_building("업무시설", "14100")], "기타")  # 공공업무시설
+        self.assertEqual(USES[register.use_of_building("업무시설", "14200")], "상업용")
+        self.assertIsNone(register.use_of_building(None))
 
     def test_size_classes(self):
         """층수와 연면적 구간의 경계가 공식 표와 같다"""
         for floors, want in ((1, "1층"), (2, "2-4층"), (4, "2-4층"), (5, "5층"), (6, "6-10층"), (10, "6-10층"), (11, "11-20층"), (21, "21층이상")):
-            self.assertEqual(FLOORS[occurrence.floor_class(floors)], want)
+            self.assertEqual(FLOORS[register.floor_class(floors)], want)
         for area, want in ((99.9, "100㎡미만"), (100, "100-200㎡"), (999, "500-1000㎡"), (10_000, "10000㎡이상")):
-            self.assertEqual(AREAS[occurrence.area_class(area)], want)
+            self.assertEqual(AREAS[register.area_class(area)], want)
         self.assertEqual([i.split(":")[1] for i in fire_data.AREA_ITEMS], list(AREAS))
         for nothing in (None, 0):
-            self.assertIsNone(occurrence.floor_class(nothing))
-            self.assertIsNone(occurrence.area_class(nothing))
+            self.assertIsNone(register.floor_class(nothing))
+            self.assertIsNone(register.area_class(nothing))
 
     def test_sido_of_an_address(self):
         """주소에서 시도를 읽고, 옛 이름·새 이름·통합 뒤의 이름을 하나로 맞춘다"""
@@ -79,77 +78,106 @@ class Classes(unittest.TestCase):
             self.assertEqual(regions.address_sido(address, number), want)
 
 
-class Raking(unittest.TestCase):
+class Rates(unittest.TestCase):
     def test_it_recovers_known_rates(self):
         """발생률을 정해 놓고 만든 자료에서 정한 값을 되찾는다"""
         rng = random.Random(1)
-        use, floors, area = [0.002, 0.004, 0.006, 0.003, 0.005], [1, 1.3, 1.6, 2, 2.5, 3], [1, 1.2, 1.5, 2, 3, 4, 6, 9]
-        homes = {(u, f, a): rng.uniform(0.5, 1.5) * 10_000 for u in range(5) for f in range(6) for a in range(8)}
-        fires = Counter({c: n * use[c[0]] * floors[c[1]] * area[c[2]] for c, n in homes.items()})
-        margins = [[sum(n for c, n in homes.items() if c[d] == k) for k in range(size)] for d, size in enumerate((5, 6, 8))]
-        got = occurrence.against_first(occurrence.rake(fires, margins, tol=1e-10), fires)
-        for found, want in zip(got, (use, floors, area)):
-            for a, b in zip(found, want):
-                self.assertAlmostEqual(a / b, 1, places=6)
+        first, second = {k: rng.uniform(0.5, 2) for k in range(6)}, {k: rng.uniform(0.5, 2) for k in range(8)}
+        cells = [(a, b) for a in first for b in second]
+        homes = [rng.uniform(0.5, 1.5) * 100_000 for _ in cells]
+        fires = [n * 0.003 * first[a] * second[b] for n, (a, b) in zip(homes, cells)]
+        mean, factors = register.balance(homes, fires, [[a for a, _ in cells], [b for _, b in cells]], prior=0.0, tol=1e-12)
+        for a, b in cells:
+            self.assertAlmostEqual(mean * factors[0][a] * factors[1][b] / (0.003 * first[a] * second[b]), 1, places=8)
 
-    def test_too_few_fires_are_handled(self):
-        """화재가 없는 구간이 있어도 나머지는 맞고, 세 표를 함께 맞출 수 없으면 용도만 맞춘다 (숫자가 깨지지 않는다)"""
-        margins = [[100.0, 50.0, 1.0, 1.0, 1.0], [80.0, 60.0, 5.0, 5.0, 2.0, 1.0], [70.0, 40.0, 20.0, 10.0, 5.0, 4.0, 2.0, 2.0]]
-        full = Counter({(u, f, a): 1 + (u + f + a) % 3 for u in range(5) for f in range(5) for a in range(8)})  # 21층 이상만 화재가 없다
-        got = occurrence.rake(full, margins)
-        share = (sum(margins[1]) - 1) / sum(margins[1])
-        for k in range(5):
-            self.assertAlmostEqual(sum(n / math.prod(got[d][c[d]] for d in range(3)) for c, n in full.items() if c[0] == k) / margins[0][k], share, delta=1e-3)
-        few = Counter({(0, 0, 0): 3, (1, 1, 1): 2})  # 층수 1층 건물이 용도 0보다 적어 맞출 수 없다
-        self.assertIsNone(occurrence.rake(few, margins))
-        usual = [[0.01] * 5, [1.0, 1.5, 2.0, 2.5, 3.0, 4.0], [1.0, 1.2, 1.5, 2.0, 3.0, 4.0, 6.0, 9.0]]
-        use, floors, area = occurrence.use_only(few, margins[0], usual)
-        self.assertEqual((floors, area), (usual[1], usual[2]))
-        self.assertAlmostEqual(3 / (use[0] * 1 * 1), 100)
-        self.assertAlmostEqual(2 / (use[1] * 1.5 * 1.2), 50)
-        self.assertEqual(use[2], 0.01)
+    def test_rare_groups_are_pulled_toward_the_others(self):
+        """화재가 많은 묶음은 화재 수를 그대로 맞추고, 드문 묶음의 배수는 1에 가깝게 둔다"""
+        homes, places = [10_000.0, 10_000.0, 10_000.0, 40.0], [("가", 1), ("가", 2), ("나", 1), ("나", 2)]
+        fires = [5_000.0, 1_000.0, 3_000.0, 0.0]
+        mean, (pair,) = register.balance(homes, fires, [places], prior=5.0)
+        self.assertAlmostEqual(pair[("가", 1)], 5_005 / (10_000 * mean + 5))
+        self.assertAlmostEqual(pair[("나", 2)], 5 / (40 * mean + 5))  # 예상 12건에 0건이면 0이 아니라 0.3배로 본다
+        for prior in (1.0, 30.0):
+            _, (again,) = register.balance(homes, fires, [places], prior=prior)
+            self.assertEqual(again[("나", 2)] > pair[("나", 2)], prior > 5)  # 세게 당길수록 1에 가깝다
+        _, tables = register.balance(homes, fires, [[a for a, _ in places], [("", b if b == 1 else None) for _, b in places]], centered=(1,))
+        self.assertEqual(tables[1][("", None)], 1.0)  # 모르는 값에는 배수를 두지 않는다
 
-    def test_it_matches_the_official_counts(self):
-        """화재를 발생률로 나눠 되돌린 건물 수가 시도마다 공식 표의 모든 칸과 맞는다 (드문 구간에 전국 배수를 쓴 세종·제주는 3% 안에서)"""
-        saved, used_nation = occurrence.load(), set()
-        for sido, cells in saved.fires.items():
-            gaps, rare = [], False
-            for d, (name, labels) in enumerate(TABLES):
-                want = occurrence.building_years(occurrence.read_stock(name), sido, YEARS)
-                for k in range(len(labels)):
-                    if sum(n for c, n in cells.items() if c[d] == k) < occurrence.MIN_FIRES:
-                        rare |= d > 0  # 층수·면적의 드문 구간만 전국 배수를 쓴다
-                    else:
-                        gaps.append(abs(sum(saved.buildings(sido, c) for c in cells if c[d] == k) / want[k] - 1))
-            if rare:
-                used_nation.add(sido)
-            self.assertLess(max(gaps), 0.03 if rare else 0.001, sido)
-        self.assertEqual(used_nation, {"세종특별자치시", "제주특별자치도"})
+    def test_expected_fires_match_the_records(self):
+        """시도마다의 용도·층수·연면적과 전국의 세 속성 칸마다, 지도의 발생률로 예상한 화재 수가 대장의 건물에서 난 화재 수와 같다 (드문 칸은 빼고)"""
+        saved, counts = occurrence.load(), occurrence.count_fires(fire_data.load_building_fires()[1], YEARS)
+        expected, actual = {}, {}
+        for sido, table in saved.homes.items():
+            for cell, homes in table.items():
+                n, y = saved.exact(sido, cell) * homes * len(YEARS), counts[sido].get(cell, 0.0)
+                for name in ((sido, 0, cell[0]), (sido, 1, cell[1]), (sido, 2, cell[2]), cell):
+                    expected[name] = expected.get(name, 0.0) + n
+                    actual[name] = actual.get(name, 0.0) + y
+        for name, y in actual.items():
+            if y >= 200:
+                self.assertAlmostEqual(expected[name] / y, 1, delta=0.01, msg=name)
+
+    def test_attributes_are_seen_together(self):
+        """속성을 함께 볼수록 배우지 않은 해의 화재가 난 건물을 더 잘 짚는다"""
+        shapes = fire_data.load_json(occurrence.OCCURRENCE_NAME)["shapes"]
+        for name in ("chosen_on", "confirmed_on"):
+            self.assertEqual([r[name] for r in shapes], sorted(r[name] for r in shapes))
+
+    def test_it_predicts_the_years_it_has_not_seen(self):
+        """2020-2023년의 발생률로 예상한 2024-2025년 화재 수가 실제와 5% 안에서 맞는다"""
+        saved = fire_data.load_json(occurrence.OCCURRENCE_NAME)
+        self.assertLess(abs(saved["future"]["ratio"] - 1), 0.05)
+        for name in ("floors", "area"):  # 계산에 쓰지 않은 공식 동수
+            for row in saved["official"][name]:
+                self.assertAlmostEqual(row["ratio"], 1, delta=0.06, msg=row["label"])
 
     def test_unknown_parts_are_averaged(self):
         """모르는 속성이 있으면 나머지 조건이 같은 건물들의 평균 발생률이 된다"""
         saved = occurrence.load()
-        cell = (0, 1, 2)
-        known = [saved.rate("경기도", (0, 1, a)) for a in range(8) if saved.fires["경기도"].get((0, 1, a))]
+        homes = {c: n for c, n in saved.homes["경기도"].items() if c[:2] == (0, 1)}
+        rates = [saved.rate("경기도", c) for c in homes]
         middle = saved.rate("경기도", (0, 1, None))
-        self.assertTrue(min(known) < middle < max(known))
-        fires = sum(n for (u, f, _), n in saved.fires["경기도"].items() if (u, f) == (0, 1))
-        homes = sum(saved.buildings("경기도", c) for c in saved.fires["경기도"] if c[:2] == (0, 1))
-        self.assertAlmostEqual(middle, fires / homes)
-        self.assertAlmostEqual(saved.rate("경기도", cell), saved.exact("경기도", cell))
+        self.assertTrue(min(rates) < middle < max(rates))
+        self.assertAlmostEqual(middle, sum(r * n for r, n in zip(rates, homes.values())) / sum(homes.values()))
+        self.assertAlmostEqual(saved.rate("경기도", (0, 1, 2)), saved.exact("경기도", (0, 1, 2)))
+        everywhere = [(saved.exact(s, (0, 1, 2)), t[(0, 1, 2)]) for s, t in saved.homes.items()]
+        self.assertAlmostEqual(saved.rate("전국", (0, 1, 2)), sum(r * n for r, n in everywhere) / sum(n for _, n in everywhere))
         self.assertIsNone(saved.rate("경기도", (None, None, None)))
-        self.assertIsNone(saved.rate("", cell))
+        self.assertIsNone(saved.rate("", (0, 1, 2)))
 
     def test_direct_rates_are_plain_division(self):
-        """가정 없이 구한 발생률이 화재 수 ÷ 건물 수와 같다"""
-        saved = fire_data.load_json(occurrence.OCCURRENCE_NAME)
-        fires = fire_data.load_building_fires()[1]
-        n = sum(f["area"] is not None and f["area"] >= 10_000 for f in fires)
-        homes = sum((occurrence.read_stock("area")[(y - 1, "합계")][7] + occurrence.read_stock("area")[(y, "합계")][7]) / 2 for y in YEARS)
+        """그림에 보이는 발생률이 화재 수 ÷ 건물 수와 같다"""
+        saved, links = fire_data.load_json(occurrence.OCCURRENCE_NAME), register.load_links()
+        known = [f for f in fire_data.load_building_fires()[1] if f["area"] and f["floors"]]
+        homes = sum(n for table in register.cells(YEARS).values() for cell, (n, _) in table.items() if cell[2] == 7)
         row = saved["direct"]["area"][7]
-        self.assertEqual(row["fires"], n)
-        self.assertAlmostEqual(row["rate"], 1e4 * n / homes, places=2)
+        fires = math.fsum(links.registered_share(f) * dict(links.sizes(f)).get(7, 0.0) for f in known)
+        self.assertAlmostEqual(row["fires"] / fires, 1, delta=0.02)  # 층수가 빠진 화재 1%를 나눠 넣는다
+        self.assertAlmostEqual(row["rate"], 1e4 * row["fires"] / homes, delta=0.1)
         self.assertTrue(row["ci95"][0] < row["rate"] < row["ci95"][1])
+
+    def test_looks_use_only_known_values(self):
+        """지은 때와 세부 용도를 알 때만 배수를 곱한다"""
+        saved = occurrence.load()
+        names = [name for name, _ in saved.look("제2종근린생활시설", "음식점", 1975)]
+        self.assertEqual(names, ["제2종근린생활시설 (음식점)", "1970년대"])
+        self.assertEqual(saved.look("공장"), [])
+        self.assertEqual([name for name, _ in saved.look(None, built_year=2021)], ["2020년 이후"])
+        self.assertEqual(saved.look("숙박시설", cell=(1, 1, 0)), [])  # 100㎡ 미만 건물에서는 재지 못했다
+        hotel = dict(saved.look("숙박시설", cell=(1, 1, 5))) | dict(saved.look("숙박시설", cell=(1, 3, 6)))
+        self.assertEqual(set(hotel), {"숙박시설"})
+
+    def test_details_average_to_one(self):
+        """용도·층수·연면적이 같은 전국 건물에서 세부 용도의 배수를 평균하면 1이다"""
+        table, n, total = occurrence.load().looks["use"], {}, {}
+        for row in register.load_rows():
+            if None not in row.cell:
+                name = register.use_name(row.use, row.detail)
+                n[row.cell] = n.get(row.cell, 0) + sum(row.n)
+                total[row.cell] = total.get(row.cell, 0.0) + sum(row.n) * (table[name][row.cell[1]][row.cell[2]] if name in table else 1.0)
+        for cell, homes in n.items():
+            if homes >= 100:
+                self.assertAlmostEqual(total[cell] / homes, 1, delta=0.002, msg=cell)
 
     def test_hours_add_up(self):
         """시간대 × 계절의 시간당 배수를 시간으로 가중 평균하면 1이다"""
@@ -167,13 +195,17 @@ class Year(unittest.TestCase):
         cls.cell = (2, 0, 4)
 
     def test_risk_is_rate_times_damage(self):
-        """1년 위험 = 발생률 × 피해율이고, 점수는 전국 건물 가운데의 백분위다"""
-        r = self.annual.result(STEEL, "경기도", self.cell)
-        rate = self.annual.occurrence.exact("경기도", self.cell)
+        """1년 위험 = 발생률 × 지은 때와 세부 용도의 배수 × 피해율이고, 점수는 전국 건물 가운데의 백분위다"""
+        look = self.annual.occurrence.look("공장", built_year=1985)
+        r = self.annual.result(STEEL, "경기도", self.cell, look)
+        rate = self.annual.occurrence.exact("경기도", self.cell) * self.annual.occurrence.looks["era"]["1980년대"]
+        self.assertEqual(r["looks"], [["1980년대", self.annual.occurrence.looks["era"]["1980년대"]]])
         self.assertAlmostEqual(r["fires"], 1e4 * rate, places=1)
         for t in TARGETS:
             model = self.annual.models[t]
-            by_hand = math.fsum(share * model.probability([*STEEL, *items]) for items, share in self.annual.mix)
+            average = math.fsum(share * model.probability([*STEEL, *items]) for items, share in self.annual.mix)
+            shift, by_damage, by_rate = self.annual.correction[t]
+            by_hand = scoring.sigmoid(shift + by_damage * math.log(average / (1 - average)) + by_rate * math.log(1e4 * rate))
             self.assertAlmostEqual(r[t]["share"], by_hand, places=5)
             self.assertAlmostEqual(r[t]["count"], 1e4 * rate * by_hand, places=2)
             self.assertEqual(r[t]["grade"], scoring.annual_grade(r[t]["score"]))
@@ -181,6 +213,21 @@ class Year(unittest.TestCase):
         self.assertEqual(self.annual.result(STEEL, "경기도", (2, None, 4))["unknown"], ["층수"])
         self.assertIsNone(self.annual.result([], "경기도", self.cell))
         self.assertIsNone(self.annual.result(STEEL, "", self.cell))
+
+    def test_correction_keeps_the_average(self):
+        """대장의 조건으로 매긴 피해율을 이어진 화재에 맞추면, 그 화재들의 평균이 실제 비율과 같아진다"""
+        limits, (rates, raw), era = fire_data.load_json("pcy_rules.json")["metadata"]["limits"], self.annual.values(), self.annual.by_era()
+        fires = fire_data.load_building_fires()[1]
+        for t in TARGETS:
+            known = fire_data.labelled(fires, t)
+            hurt = fire_data.labels(known, t, limits)
+            hits, rest = (register.spots([f for f, y in zip(known, hurt) if y == side]) for side in (True, False))
+            actual = math.fsum(w for *_, w in hits)
+            predicted = math.fsum(w * self.annual.correct(t, raw[t][i], rates[i] * era[col]) for _, i, col, w in (*hits, *rest))
+            self.assertAlmostEqual(predicted / actual, 1, places=3)
+        points = [(1.0, x, z) for x in (-3.0, -1.0, 0.5) for z in (0.0, 1.0, 4.0)]
+        for got, want in zip(logistic.recalibrate([(p, 1000.0, 1000 * scoring.sigmoid(-0.5 + 0.8 * p[1] - 0.2 * p[2])) for p in points]), (-0.5, 0.8, -0.2)):
+            self.assertAlmostEqual(got, want)
 
     def test_time_and_weather_shares_add_up(self):
         """1년 평균에 쓰는 시간·날씨 조합의 비율을 더하면 1이다"""
@@ -194,7 +241,7 @@ class Year(unittest.TestCase):
 
     def test_filling_in_what_the_register_lacks(self):
         """직접 넣은 값은 대장에 없는 칸에만 쓰이고, 넣은 결과가 대장에서 확인한 것과 같다"""
-        base = {"static_basket": STEEL[:2], "use_class": 2, "sido": "경기도", "floors": None, "total_area_m2": None, "built_year": None}
+        base = {"static_basket": STEEL[:2], "use_class": 2, "use_name": "공장", "sido": "경기도", "floors": None, "total_area_m2": None, "built_year": None}
         done = vworld_service.fill_attributes(base, {"usage": "단독주택", "structure": "철골조", "roof": "샌드위치패널", "floors": 1, "total_area_m2": 700})
         self.assertEqual(done["filled"], ["구조", "지붕", "층수", "연면적"])  # 용도는 이미 알고 있어 바꾸지 않는다
         self.assertEqual(sorted(done["static_basket"]), sorted(STEEL))
@@ -208,9 +255,8 @@ class Measures(unittest.TestCase):
         """전국 건물 속의 순위(AUC)와 상위 몇 %가 담은 몫이 정의대로 계산한 값과 같다"""
         rng = random.Random(6)
         people = [(rng.randrange(8), rng.uniform(1, 5)) for _ in range(200)]
-        cases = [rng.randrange(8) for _ in range(60)]
-        total = sum(w for _, w in people)
-        truth = sum(w * ((c > s) + 0.5 * (c == s)) for c in cases for s, w in people) / total / len(cases)
+        cases = [(rng.randrange(8), rng.uniform(0.5, 2)) for _ in range(60)]
+        truth = sum(v * w * ((c > s) + 0.5 * (c == s)) for c, v in cases for s, w in people) / sum(w for _, w in people) / sum(v for _, v in cases)
         got = metrics.population_rank(cases, people, range(60), (0.2, 1.0))
         self.assertAlmostEqual(got["auc"], truth, places=4)
         self.assertEqual(got["capture"]["100%"], 1.0)

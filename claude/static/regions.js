@@ -20,11 +20,11 @@ const Regions = (() => {
     };
     const levels = {};
     for (const [level, object] of Object.entries(topo.objects)) {
-      levels[level] = object.geometries.map(g => {
+      levels[level] = object.geometries.map((g, index) => {
         const polygons = (g.type === "Polygon" ? [g.arcs] : g.arcs).map(p => p.map(ring));
         const p = g.properties;
         const name = level === "sido" ? p.sido : level === "sgg" ? p.sgg : `${p.sgg} ${p.name}`;
-        return {type: "Feature", properties: {level, name, sido: p.sido, sgg: p.sgg || p.sido, short: level === "sido" ? SHORT[p.sido] || p.sido.slice(0, 2) : level === "sgg" ? p.sgg.slice(p.sido.length + 1) || p.sido : p.name, ...place(polygons), ...(level === "sido" && LABEL_AT[p.sido] && {label: LABEL_AT[p.sido]})},
+        return {type: "Feature", properties: {level, index, name, sido: p.sido, sgg: p.sgg || p.sido, short: level === "sido" ? SHORT[p.sido] || p.sido.slice(0, 2) : level === "sgg" ? p.sgg.slice(p.sido.length + 1) || p.sido : p.name, ...place(polygons), ...(level === "sido" && LABEL_AT[p.sido] && {label: LABEL_AT[p.sido]})},
           geometry: {type: "MultiPolygon", coordinates: polygons}};
       });
     }

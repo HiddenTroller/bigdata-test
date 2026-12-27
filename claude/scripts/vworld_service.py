@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any
 
-from scripts import bldg_hub_service, building_codes, config, occurrence, official_criteria, regions, scoring
+from scripts import bldg_hub_service, building_codes, config, official_criteria, regions, register, scoring
 from scripts.fire_data import area_item, scale_item, season_item, time_item
 
 M_PER_DEG_LAT = 110968.0
@@ -473,10 +473,12 @@ def _positive(value: Any) -> float | None:
     return v if v > 0 else None
 
 
-def assess(basket: list[str], sido: str, use_class: int | None, floors: float | None, area: float | None, built_year: int | None) -> dict[str, Any]:
+def assess(basket: list[str], sido: str, use_class: int | None, use_name: str, floors: float | None, area: float | None, built_year: int | None) -> dict[str, Any]:
     """확인된 속성으로 계산하는 것들: 공식 기준 대조와 '1년 동안'의 위험. 시간·날씨에 따라 달라지는 '불이 났을 때' 점수는 화면이 계산한다."""
-    cell = (use_class, occurrence.floor_class(floors), occurrence.area_class(area))
-    return {"static_basket": basket, "use_class": use_class, "official": official_criteria.check(basket, floors, area, built_year), "annual": scoring.load_annual().result(basket, sido, cell)}
+    annual = scoring.load_annual()
+    cell = (use_class, register.floor_class(floors), register.area_class(area))
+    result = annual.result(basket, sido, cell, annual.occurrence.look(use_name, built_year=built_year, cell=cell))
+    return {"static_basket": basket, "use_class": use_class, "use_name": use_name, "official": official_criteria.check(basket, floors, area, built_year), "annual": result}
 
 
 def fill_attributes(building: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]:
@@ -494,8 +496,9 @@ def fill_attributes(building: dict[str, Any], given: dict[str, Any]) -> dict[str
     }
     filled = [name for name in missing if any(added[name])]
     basket += [i for name in filled for i in added[name] if i]
-    use_class = building["use_class"] if building["use_class"] is not None else occurrence.use_of_building(use)
-    return {"filled": filled, **assess(basket, building["sido"], use_class, floors, area, building["built_year"])}
+    known = building["use_class"] is not None
+    use_class, use_name = (building["use_class"], building.get("use_name") or "") if known else (register.use_of_building(use), use or "")
+    return {"filled": filled, **assess(basket, building["sido"], use_class, use_name, floors, area, building["built_year"])}
 
 
 def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, Any] | None, sido: str = "") -> dict[str, Any]:
@@ -524,7 +527,7 @@ def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, An
         "floors": floors,
         "total_area_m2": area,
         "sido": sido,
-        **assess(basket, sido, occurrence.use_of_building(use, bp.get("usability")), floors, area, built_year),
+        **assess(basket, sido, register.use_of_building(use, bp.get("usability")), register.use_name(use or "", register.detail_of(use, bp.get("usability"), hub.get("use_detail"))), floors, area, built_year),
     }
 
 

@@ -14,7 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts import fire_data, metrics  # noqa: E402
+from scripts import fire_data  # noqa: E402
 from scripts.fire_data import TARGET_NAMES, TARGETS, load_json  # noqa: E402
 
 ISSUES_NAME = "open_issues.json"
@@ -24,49 +24,46 @@ def pct(v: float, digits: int = 0) -> str:
     return f"{100 * v:.{digits}f}%"
 
 
-def won(thousand: float) -> str:
-    return f"{int(thousand // 10):,}만 원"
-
-
 def main() -> None:
-    rules, report, sens, mining, lsh, occ, regions, limits, small = (load_json(f"{n}.json") for n in ("pcy_rules", "validation_report", "sensitivity", "mining", "lsh_benchmark", "occurrence", "regions", "limits_check", "small_fires"))
+    rules, report, sens, mining, lsh, occ, links, limits, small = (load_json(f"{n}.json") for n in ("pcy_rules", "validation_report", "sensitivity", "mining", "lsh_benchmark", "occurrence", "building_links", "limits_check", "small_fires"))
     meta, T, nation = rules["metadata"], report["targets"], report["nation"]["targets"]
     was, now = (limits["methods"][k]["confirmed_on"]["gap"] for k in ("recorded", limits["best"]))
     blank = next(r["share"] for r in small["first_aid"]["rows"] if r["name"] == "빈칸")
     equipment = [not v for v in fire_data.read_detail("자동소화설비").values()]
     building, finest = mining["basic"]["building"], max(mining["details"], key=lambda r: r["apriori_bytes"])
-    left, cond = occ["metadata"]["left_out"], sens["targets"]["prop"]["conditions"]
+    cond, used = sens["targets"]["prop"]["conditions"], occ["metadata"]
     steel = next(r for r in rules["pairs"] if set(r["items"]) == {"구조(기둥벽):철골조", "시간대:심야(00-06)"})
-    places = regions["sgg"]["rows"]
-    # 비슷한 지역끼리만 견준다: 구는 구끼리, 시는 시끼리, 군은 군끼리
-    alike = {kind: [r for name, r in places.items() if name.endswith(kind)] for kind in "구시군"}
-    aging = ", ".join(f"{kind}끼리 {metrics.spearman([r['old_share'] for r in rows], [r['year']['fires'] for r in rows]):.2f}" for kind, rows in alike.items())
+    walls = links["pairs"]["wall"]
+    same = lambda frame, name: pct(walls[frame][name] / walls[frame]["합"])  # noqa: E731  # 대장에 frame이라고 적힌 건물이 화재 기록에도 name인 비율
+    ratio = lambda r: r["expected"] / r["observed"]  # noqa: E731
+    gap = ", ".join(f"{TARGET_NAMES[t]} {ratio(nation[t]['correction']['before']['grades'][0]):.2f} → {ratio(nation[t]['grades'][0]):.2f}" for t in TARGETS)
+    era = occ["looks"]["era"]
     methods = [r["auc"] for r in T["cas"]["methods"].values()]
     both = ", ".join(f"{TARGET_NAMES[t]} {nation[t]['ranking']['both']['auc']:.3f}" for t in TARGETS)
     alone = " · ".join(f"{i.split(':', 1)[1].split('(')[0]}만 {pct(v, 1)}" for i, v in zip(steel["items"], steel["alone_prop"]))
 
     issues: list[dict[str, Any]] = [
-        {"kind": "공개 자료에 없는 값", "rows": [
+        {"kind": "자료에 없는 값", "rows": [
             {"problem": "건물 한 동에 불이 날 확률",
-             "why": "화재 기록에 번지가 없어 어느 건물의 화재인지 알 수 없음. 공식 건물 수도 용도·층수·면적 표가 따로 있음",
-             "now": f"확률이라고 부르지 않고, 조건이 같은 건물 1만 동의 연간 건수와 전국 순위로 표시. 시험 기간 전국 건물 AUC {both}",
-             "fix": "건축HUB '대용량 제공'에서 건축물대장 표제부 전체를 받아 조건별 건물 수를 직접 셈. 읍면동·용도·층수·연면적이 모두 같은 건물이 한 동뿐인 화재는 건물까지 이을 수 있음"},
-            {"problem": "구조·지붕에 따라 불이 더 자주 나는지",
-             "why": "국토교통 통계누리에 시도별 구조·지붕 표가 없음",
-             "now": "용도·층수·면적이 같으면 불이 나는 빈도는 같다고 봄. 구조와 지붕은 피해율에만 반영",
-             "fix": "위의 표제부 전체 파일에 구조·지붕이 있어 함께 해결됨"},
+             "why": f"화재 기록에 번지가 없음. 읍면동·층수·연면적·건축면적이 똑같은 건물이 하나뿐인 화재는 {pct(links['found']['exact'], 1)}임. 관리 상태나 거주자는 어느 자료에도 없음",
+             "now": f"확률이라고 부르지 않고, 조건이 같은 건물 1만 동의 연간 건수와 전국 순위로 표시. 대장에 있는 전국 건물에서 잰 AUC {both}",
+             "fix": "소방청에 번지가 든 화재 기록을 요청해야 함. 있어도 한 동의 미래는 조건이 같은 건물들의 평균으로만 말할 수 있음"},
+            {"problem": f"대장에 없는 건물에서 난 화재 {pct(1 - used['n_used'] / used['n_building_fires'], 1)}",
+             "why": "컨테이너와 비닐하우스는 건축물대장에 없고, 작은 창고와 점포도 일부는 없음. 몇 동이 있는지 센 자료가 없어 발생률을 구할 수 없음",
+             "now": f"이런 화재의 몫을 진짜 동네와 엉뚱한 동네를 견줘 추정하고 발생률에서 뺌 (1만 동당 {used['recorded_rate']:.1f}건 → {used['used_rate']:.1f}건). 지도의 건물은 대장에 있는 건물이라 점수에는 문제가 없음",
+             "fix": "지자체의 가설건축물 축조신고 자료를 받아 따로 셈"},
             {"problem": "사람이 다칠 화재를 가려내기",
              "why": "거주자 나이, 안에 사람이 있었는지, 경보기와 대피로가 자료에 없음",
              "now": f"불이 났을 때의 AUC는 {T['cas']['methods']['map']['auc']:.3f}이고, 견준 방법 {len(methods)}가지의 최댓값도 {max(methods):.3f}. 1년 기준으로는 {nation['cas']['ranking']['both']['auc']:.3f}",
-             "fix": "읍면동 고령 인구 비율과 다중이용업소 명단을 붙이면 나아질 수 있음. 그 전에는 1년 기준으로 봄"},
-            {"problem": "노후도·건물 간격·소방시설의 영향",
-             "why": f"화재 기록에 사용승인일이 없음. 소방시설 칸은 2021년부터 있지만 자동소화설비의 {pct(sum(equipment) / len(equipment))}가 빈칸이라, 시설이 없는 것인지 적지 않은 것인지 알 수 없음",
-             "now": f"점수에 넣지 않고 참고 정보로만 표시. 30년 이상 건축물이 많은 시군구일수록 연면적당 화재가 많은 편이지만(순위 상관 {aging}), 작은 건물이 많은 곳이라는 차이와 구별할 수 없음",
-             "fix": "표제부의 사용승인일로 시군구·용도·면적이 같은 건물끼리 견줌. 소방시설은 소방청의 소방대상물 자료를 붙여야 함"},
-            {"problem": "읍면동마다의 화재 통계",
-             "why": "분석에 쓴 원자료에 시군구까지만 있음",
-             "now": "읍면동은 경계만 그리고 색은 시군구 값으로 칠함",
-             "fix": "소방청의 '지역별 화재피해 현황' API에는 읍면동이 있음(2019–2023년). 신고 시각·소방서·피해액·사상자가 모두 같은 화재끼리 이으면 됨"},
+             "fix": "시군구 고령 인구 비율과 다중이용업소 명단을 붙이면 나아질 수 있음. 그 전에는 1년 기준으로 봄"},
+            {"problem": "소방시설·건물 간격의 영향",
+             "why": f"화재 기록의 자동소화설비 칸은 {pct(sum(equipment) / len(equipment))}가 빈칸이라 시설이 없는 것인지 적지 않은 것인지 알 수 없고, 대장에는 소방시설 칸이 없음. 옆 건물과의 거리는 두 자료에 모두 없음",
+             "now": f"점수에 넣지 않고 참고 정보로만 표시. 지은 때는 발생률에 넣었음 (같은 조건에서 1970년대 건물 {era['1970년대']:.2f}배, 2020년 이후 {era['2020년 이후']:.2f}배)",
+             "fix": "소방시설은 소방청의 특정소방대상물 자료를 붙여야 함"},
+            {"problem": "2024년 이후 화재의 읍면동",
+             "why": "읍면동이 적힌 소방청 API에는 2023년까지만 있음",
+             "now": "읍면동 단계는 2020–2023년 화재로만 칠하고 기간을 화면에 적음. 화재가 적은 구역은 우연히 크게 흔들려서 시군구의 값에 가깝게 당겨 칠함",
+             "fix": "소방청이 다음 해를 공개하면 scripts/get_emd_fires.py로 이어 받음"},
             {"problem": "실내에서 시작됐는지, 누가 껐는지",
              "why": f"실내인지 적는 칸이 없음. 소방대가 오기 전의 초기소화활동은 2021년부터 적혀 있지만 {pct(blank)}가 빈칸임",
              "now": "초기소화의 종류마다 번진 비율을 보여 주되(8절), 일찍 꺼진 불을 실내 화재나 자체 진압으로 부르지 않음",
@@ -77,16 +74,12 @@ def main() -> None:
              "why": "피해액과 번진 범위를 소방서가 판단해 적음. 같은 화재라도 시도마다 다르게 적힘",
              "now": f"용도·연면적·번진 범위가 같은 화재끼리 견줘 시도마다의 배율을 구해 맞춤. 배우지 않은 2024–2025년에 시도마다의 차이가 보통 {was:.2f}배에서 {now:.2f}배로 줄었지만 없어지지는 않음",
              "fix": "소방청에 시도마다의 산정 방식을 확인. 그 전에는 시도끼리의 재산피해 비율을 순위 정도로만 읽음"},
-            {"problem": "건축물대장의 빈칸",
-             "why": "브이월드에는 지붕이 없고, 대장과 이어지지 않는 건물이 있음",
-             "now": "조건이 같은 과거 화재의 비율로 평균하고 점수 범위를 표시. 아는 값을 넣으면 다시 계산",
-             "fix": "건축HUB 키로 지붕을 채우고, 현장에서 확인한 값을 입력"},
-            {"problem": f"발생률 계산에서 빠진 화재 {pct(1 - occ['metadata']['n_used'] / occ['metadata']['n_building_fires'], 1)}",
-             "why": f"'기타 건축물'·작업장처럼 건축법의 용도와 이을 수 없는 화재 {left['용도를 대응시킬 수 없음 (기타 건축물, 작업장 등)']:,}건, 층수나 연면적이 없는 화재 {left['층수나 연면적 기록이 없음']:,}건, 대장에 없는 시설 {left['대장에 없는 시설 (주거용 비닐하우스·컨테이너)']:,}건",
-             "now": f"뺀 만큼 발생률이 실제보다 낮음 (1만 동당 {occ['metadata']['mean_rate']:.1f}건 가운데 {occ['metadata']['used_rate']:.1f}건만 반영)",
-             "fix": "표제부 전체 파일에서 같은 분류의 건물 수를 세면 대부분 넣을 수 있음"},
+            {"problem": "대장과 화재 기록이 서로 다름",
+             "why": f"같은 건물을 다르게 적음. 확실히 이어진 {links['pairs']['n']:,}쌍에서 대장의 일반철골구조가 화재 기록에도 철골조인 것은 {same('일반철골구조', '철골조')}, 벽돌구조는 {same('벽돌구조', '벽돌조')}임. 화재 기록의 장소는 불이 난 곳의 쓰임이라 건물의 용도와 다를 때도 많음. 공장·축사 단지의 화재에는 단지 전체의 연면적이, 아파트 화재에는 불이 난 세대의 면적이 적히기도 함. 브이월드에는 지붕이 없음",
+             "now": f"피해율은 화재 기록으로 배우고 지도는 대장으로 매겨서, 이어진 화재로 그 차이를 맞춤. 상위 1% 건물의 예상 ÷ 실제는 {gap}로 줄었지만 아직 1보다 큼. 장소가 다르거나 연면적이 건물 하나의 것이 아닌 화재는 이어 본 비율대로 나눠 셈. 모르는 값은 조건이 같은 과거 화재의 비율로 평균하고 점수 범위를 표시",
+             "fix": "건축HUB 키로 지붕을 채우고, 현장에서 확인한 값을 직접 넣으면 다시 계산됨"},
         ]},
-        {"kind": "방법의 성질", "rows": [
+        {"kind": "오류가 아니라 방법의 성질", "rows": [
             {"problem": "PCY가 A-Priori보다 느림",
              "why": f"자주 나온 항목이 {len(meta['frequent_items'])}개라 가능한 쌍이 {building['possible_pairs']:,}개뿐임. 쌍을 버킷에 세는 시간이 후보를 줄인 이득보다 큼",
              "now": f"시간과 메모리를 그대로 공개 (건축물 화재 A-Priori {building['seconds']['apriori']['mean']:.2f}초, PCY {building['seconds']['pcy']['mean']:.2f}초). 두 결과가 같은지 매번 확인",
@@ -96,7 +89,7 @@ def main() -> None:
              "now": f"재현율 {pct(lsh['chosen']['recall'], 1)}와 시간을 함께 공개. 기록이 적은 용도는 처음부터 모두 비교하고, 화면에서 LSH를 끌 수 있음",
              "fix": "건물 수백만 동끼리 비교하는 문제로 넓히면 이득이 커짐"},
             {"problem": "습도·풍속의 영향이 작음",
-             "why": f"둘을 빼도 재산피해 교차검증 AUC가 {cond['지금']:.3f}에서 {cond['습도·풍속을 뺌']:.3f}로 거의 같음",
+             "why": f"둘을 빼도 재산피해 교차검증 AUC가 거의 같음 ({cond['지금']:.3f} → {cond['습도·풍속을 뺌']:.3f})",
              "now": "조절 단추는 두고, 영향이 작다고 화면에 적음",
              "fix": "건물 화재에서는 날씨보다 시간대를 봄. 날씨를 중심에 두려면 임야 화재까지 넓혀야 함"},
             {"problem": "규칙은 원인이 아님",
@@ -113,7 +106,8 @@ def main() -> None:
              "fix": "2026년 자료가 나오면 고치지 않은 채로 다시 잼"},
         ]},
     ]
-    count = sum(len(g["rows"]) for g in issues)
+    n_method = len(issues[-1]["rows"])
+    n_data = sum(len(g["rows"]) for g in issues) - n_method
     direction = [
         "제목과 방법(A-Priori·PCY, 본페로니, MinHash·LSH, 결정 트리 비교)은 그대로 두기.",
         f"'건물 화재 위험도'를 '1년 동안의 발생률 × 불이 났을 때의 피해율'로 정의하기. 전국 건물 속 인명피해 AUC가 피해율만으로는 {nation['cas']['ranking']['damage']['auc']:.2f}(거의 구별하지 못함), 발생률을 곱하면 {nation['cas']['ranking']['both']['auc']:.2f}.",
@@ -129,8 +123,8 @@ def main() -> None:
         ["공식 안전등급 A", "건축물대장으로 확인할 수 있는 공식 기준 다섯 가지와 대조했다"],
         ["AI가 위험을 분석했다", "규칙과 과거 사례를 근거로 AI가 점검 문장을 썼고, 근거와 어긋난 답은 버렸다"],
     ]
-    fire_data.save_json(ISSUES_NAME, {"n": count, "issues": issues, "direction": direction, "wording": wording})
-    print(f"저장: data/{ISSUES_NAME} ({count}가지)")
+    fire_data.save_json(ISSUES_NAME, {"n_data": n_data, "n_method": n_method, "issues": issues, "direction": direction, "wording": wording})
+    print(f"저장: data/{ISSUES_NAME} (자료 {n_data}가지, 방법의 성질 {n_method}가지)")
 
 
 if __name__ == "__main__":

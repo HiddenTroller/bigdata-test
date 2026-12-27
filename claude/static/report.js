@@ -12,10 +12,11 @@
   const sec = s => `${s.mean.toFixed(2)} ± ${s.sd.toFixed(2)}초`;
   const kb = b => b >= 1e6 ? (b / 1e6).toFixed(2) + "MB" : (b / 1e3).toFixed(1) + "KB";
   const won = v => fmt(Math.floor(v / 10)) + "만 원";
+  const man = v => fmt(Math.round(v / 1e4)) + "만";
 
   async function start() {
-    const files = ["pcy_rules", "validation_report", "mining", "submission_check", "comparison", "sensitivity", "lsh_benchmark", "lsh_check", "small_fires", "audit", "score_model", "pair_checks", "occurrence", "regions", "open_issues", "limits_check"];
-    const [rules, v, m, sub, cmp, sens, lsh, check, small, audit, model, pairs, occ, regions, open, lim] = await Promise.all(files.map(async f => {
+    const files = ["pcy_rules", "validation_report", "mining", "submission_check", "comparison", "sensitivity", "lsh_benchmark", "lsh_check", "small_fires", "audit", "score_model", "pair_checks", "occurrence", "building_links", "regions", "open_issues", "limits_check"];
+    const [rules, v, m, sub, cmp, sens, lsh, check, small, audit, model, pairs, occ, links, regions, open, lim] = await Promise.all(files.map(async f => {
       const r = await fetch(`data/${f}.json`);
       if (!r.ok) throw Error(`data/${f}.json을 읽지 못했습니다. python reproduce.py로 다시 만드세요.`);
       return r.json();
@@ -31,8 +32,8 @@
       `${fmt(meta.n_tests)}번의 검정에 본페로니 보정을 해 ${TARGETS.map(t => `${NAMES[t]} ${meta.tally[t].passed}개`).join(", ")}의 규칙을 남겼다. 2020–2023년에 통과한 재산피해 규칙 ${kept.n}개는 2024–2025년에도 ${kept.lift_above_1 === kept.n ? "모두" : kept.lift_above_1 + "개가"} 평균보다 위험했다.`,
       `재산피해는 물가와 시도마다의 기록 방식을 맞춘 금액으로 쟀다. 조건이 비슷한 화재인데도 시도마다 보통 ${times(was.confirmed_on.gap)}씩 어긋나던 차이가 ${times(matched.confirmed_on.gap)}로 줄었다 (2024–2025년).`,
       `지도 점수의 재산피해 AUC(${T.prop.methods.map.auc.toFixed(3)})는 조건 하나(${T.prop.methods.single.auc.toFixed(3)}), 결정 트리(${T.prop.methods.tree.auc.toFixed(3)}), 예전 배점(${T.prop.methods.team.auc.toFixed(3)})보다 높다. 인명피해는 어느 방법도 잘 맞히지 못한다 (AUC ${T.cas.methods.map.auc.toFixed(3)}).`,
-      `공식 건물 수로 구한 발생률까지 곱하면, 2020–2023년으로 위험이 높다고 본 전국 건물 10%에서 2024–2025년 큰 재산피해의 ${pct(N.prop.ranking.both.capture["10%"], 0)}, 인명피해의 ${pct(N.cas.ranking.both.capture["10%"], 0)}, 확산의 ${pct(N.burn.ranking.both.capture["10%"], 0)}가 났다.`,
-      `점수는 조건이 같은 건물들의 순위다. 건물 한 동에 불이 날 확률이나 공식 안전등급이 아니다. 고쳐도 남는 오류 ${open.n}가지는 9절에 원인과 없애는 방법을 적었다.`
+      `건축물대장의 건물 ${man(links.register.total)} 동을 직접 세어 구한 발생률까지 곱하면, 2020–2023년으로 위험이 높다고 본 전국 건물 10%에서 2024–2025년 큰 재산피해의 ${pct(N.prop.ranking.both.capture["10%"], 0)}, 인명피해의 ${pct(N.cas.ranking.both.capture["10%"], 0)}, 확산의 ${pct(N.burn.ranking.both.capture["10%"], 0)}가 났다.`,
+      `점수는 조건이 같은 건물들의 순위다. 건물 한 동에 불이 날 확률이나 공식 안전등급이 아니다. 고쳐도 남는 오류 ${open.n_data}가지는 9절에 원인과 없애는 방법을 적었다.`
     ].map(s => `<li>${s}</li>`).join(""));
 
     // 1
@@ -97,20 +98,39 @@
       keys.map(k => [VERSION[k], ...["prop_now", "prop_before", "prop_old", "cas", "burn", "burn_before"].map(q => Q[q].rows[k]?.auc.toFixed(3) ?? "없음")]), {now: [keys.length - 1]});
 
     // 5
-    const perMan = occ.metadata, bars = (name, key) => {const rows = occ.direct[key], most = Math.max(...Object.values(occ.direct).flat().map(r => r.rate)); return `<div><h4>${name}</h4>${rows.map(r => `<div class="hbar wide" title="화재 ${fmt(r.fires)}건, 건물 ${fmt(r.buildings)}동, 95% 구간 ${r.ci95[0]}–${r.ci95[1]}"><span>${r.label.replace("이상", " 이상").replace("미만", " 미만")}</span><i style="width:${100 * r.rate / most}%;background:var(--gray)"></i><b>${r.rate.toFixed(0)}</b></div>`).join("")}</div>`;};
+    const F = links.found, O = occ.metadata, G = occ.registered_share;
+    html("year-intro", `4절의 점수는 이미 불이 난 화재끼리 견준 것이다. 그것만으로는 어느 건물에서 불이 자주 나는지 알 수 없다. 그래서 국토교통부 건축물대장의 건물 ${fmt(links.register.total)}동을 한 동씩 세어 발생률을 구하고, 여기에 4절의 피해율을 곱했다.`);
+    html("linking", `화재 기록에는 번지가 없지만 층수·연면적·건축면적이 있다. 소방청의 다른 자료와 이어 2020–2023년 화재의 읍면동을 알아낸 뒤(${pct(links.emd.building_joined / links.emd.building_fires)}), 그 동네의 대장에서 값이 똑같은 건물을 찾았다. 층수와 연면적이 같은 건물이 있는 화재는 ${pct(F.here)}다. 비슷한 크기의 건물이 비슷하게 많은 엉뚱한 동네에서 찾으면 ${pct(F.elsewhere)}로 줄어든다. 건축면적까지 같은 건물이 딱 하나인 화재는 ${pct(F.exact)}이고 엉뚱한 동네에서는 ${pct(F.exact_elsewhere)}뿐이다. 이 차이만큼은 우연이 아니라 정말 그 건물에서 난 불이다.`);
+    const sizes = ["50㎡ 미만", "50–100㎡", "100–200㎡", "200㎡ 이상"], EXAMPLE = {"가설": "컨테이너, 비닐하우스", "그 밖의 건물": "기타 건축물, 작업장"}, [one, two] = ["1층", "2층"].map(f => G.filter(r => r.floors === f || !r.floors));
+    table("registered", ["대장에 있는 건물에서 난 비율", ...[["1층", one], ["2층", two]].flatMap(([f]) => sizes.slice(0, 3).map(x => `${f}<br>${x}`))],
+      one.map((r, i) => [esc(r.group) + (EXAMPLE[r.group] ? `<br><small>${EXAMPLE[r.group]}</small>` : ""), ...[r, two[i]].flatMap(x => x.share.slice(0, 3).map(v => pct(v, 0)))]));
+    html("registered-note", `장소와 층수가 같은 200–1,000㎡ 건물에 견준 값이다. 200㎡ 이상이거나 3층 이상인 건물은 모두 대장에 있다고 봤다. 작은 창고와 점포, 가설 건물의 화재는 대장에 없는 건물에서 난 것이 많다. 이런 화재까지 대장의 건물 수로 나누면 작은 건물이 실제보다 위험해 보인다. 그래서 건축물 화재 ${fmt(O.n_building_fires)}건 가운데 대장의 건물에서 난 몫 ${fmt(O.n_used)}건(${pct(O.n_used / O.n_building_fires, 0)})만 분자로 썼다. 모두 나누면 1만 동에서 해마다 ${O.recorded_rate.toFixed(1)}건, 대장의 건물만 보면 ${O.used_rate.toFixed(1)}건이다. 공장과 축사의 화재에는 단지 전체의 연면적이 적힐 때도 많다. 3,000–10,000㎡로 적힌 화재 가운데 그것이 건물 하나의 연면적인 비율은 점포 등 상업용에서 ${pct(occ.own_size["상업용"][6], 0)}, 공장에서 ${pct(occ.own_size["공장"][6], 0)}, 축사에서 ${pct(occ.own_size["동물및식물관련시설"][6], 0)}다. 나머지는 용도와 층수가 같은 더 작은 건물에 나눠 셌다. 거꾸로 4층 이상인데 100㎡가 안 되게 적힌 화재는 거의 다 불이 난 세대나 점포의 면적이라서 더 큰 건물에 넣었다.`);
+    const plants = [0, 1, 2, 3, 4].map(u => Math.max(0, links.building_use["공장"].reduce((n, floor) => n + floor[3][u], 0)));
+    html("uses-note", `화재 기록의 장소도 건물의 용도와 다를 때가 많다. 불이 난 곳의 쓰임을 적기 때문이다. 300–500㎡ 공장의 화재라고 적힌 것 가운데 대장에도 공장인 건물은 ${pct(plants[2] / plants.reduce((a, b) => a + b), 0)}뿐이고, 나머지는 대부분 근린생활시설이다. 그래서 화재를 대장의 용도에 나눠 셌다. 비율은 장소·층수·연면적마다 이어진 건물에서 구했다.`);
+    const highest = Math.max(...Object.values(occ.direct).flat().map(r => r.rate)), bars = (name, key) => `<div><h4>${name}</h4>${occ.direct[key].map(r => `<div class="hbar wide" title="화재 ${fmt(r.fires)}건, 건물 ${fmt(r.buildings)}동, 95% 구간 ${r.ci95[0]}–${r.ci95[1]}"><span>${r.label.replace("이상", " 이상").replace("미만", " 미만")}</span><i style="width:${100 * r.rate / highest}%;background:var(--gray)"></i><b>${r.rate.toFixed(0)}</b></div>`).join("")}</div>`;
     html("occurrence", bars("용도별", "use") + bars("층수별", "floors") + bars("연면적별", "area"));
-    const smallest = occ.direct.area[0].rate, largest = occ.direct.area.at(-1).rate, homes = Object.fromEntries(occ.homes.map(h => [h.kind, h]));
-    html("occurrence-note", `건물 1만 동에서 해마다 난 화재 수다 (2020–2025년, 세 그림의 눈금은 같다). 화재 수를 공식 건물 수로 바로 나눴고 다른 가정은 없다. 전체 평균은 ${perMan.mean_rate.toFixed(1)}건이다. 큰 건물의 값이 높은 것은 한 동 안에 세대와 시설이 많기 때문이지 관리가 나쁘다는 뜻이 아니다. 면적으로 나누면 오히려 뒤집힌다. 100㎡ 미만 건물은 연면적 100만㎡마다 적어도 ${smallest.toFixed(0)}건, 1만㎡ 이상 건물은 많아야 ${(largest / 100).toFixed(1)}건이다.`);
-    html("raking", `공개된 건물 수는 시도마다 용도별, 층수별, 면적별 표가 따로 있고 셋을 함께 나눈 표가 없다. 그래서 한 시도 안에서 발생률을 용도 × 층수 배수 × 면적 배수로 보고, 화재를 발생률로 나눠 되돌린 건물 수가 세 표의 모든 칸과 맞을 때까지 배수를 번갈아 고쳤다(반복비례조정). 화재 ${fmt(perMan.n_building_fires)}건 가운데 공식 분류와 이을 수 있는 ${fmt(perMan.n_used)}건을 썼다. 맞게 됐는지는 계산에 쓰지 않은 공식 수치로 확인했다. 되돌린 건물 수는 공식 동수와 견줘 단독주택 ${homes["단독주택"].ratio.toFixed(2)}배, 아파트 ${homes["아파트"].ratio.toFixed(2)}배, 연립·다세대 ${homes["연립·다세대"].ratio.toFixed(2)}배였다. 2020–2023년의 발생률로 2024–2025년 화재 수를 예상하면 ${fmt(occ.future.expected)}건으로 실제 ${fmt(occ.future.actual)}건의 ${occ.future.ratio.toFixed(2)}배였다.`);
-    html("nation-intro", `발생률과 피해율을 모두 2020–2023년 화재로 만들고, 전국 건물 약 ${fmt(Math.round(v.nation.buildings / 1e4))}만 동을 위험 순서로 놓았다. 2024–2025년에 피해가 컸던 건물이 그 순서의 얼마나 앞쪽에 있었는지가 아래 표다.`);
+    const smallest = occ.direct.area[0].rate, largest = occ.direct.area.at(-1).rate, off = [...occ.official.floors, ...occ.official.area].map(r => r.ratio);
+    html("occurrence-note", `2020–2025년의 평균이고 세 그림의 눈금은 같다. 큰 건물의 값이 높은 것은 한 동 안에 세대와 시설이 많기 때문이지 관리가 나쁘다는 뜻이 아니다. 면적으로 나누면 오히려 뒤집힌다. 100㎡ 미만 건물은 연면적 100만㎡마다 적어도 ${smallest.toFixed(0)}건, 1만㎡ 이상 건물은 많아야 ${(largest / 100).toFixed(1)}건이다.`);
+    html("occurrence-check", `지도에는 용도·층수·연면적이 만나는 칸마다 전국의 발생률을 구하고 시도 배수를 곱해 쓴다. 연면적이 늘 때 화재가 느는 정도가 용도마다 달라서 배수를 따로 곱하면 1만㎡ 이상 공장이 실제의 ${occ.shapes[0].ratio[0].toFixed(2)}배로, 100㎡ 미만 창고와 축사는 ${occ.shapes[0].ratio[1].toFixed(2)}배로 나오기 때문이다. 계산에 쓰지 않은 값으로 두 가지를 확인했다. 대장에서 센 건물 수는 국토교통부가 따로 공표한 층수별·면적별 동수의 ${Math.min(...off).toFixed(2)}–${Math.max(...off).toFixed(2)}배였다. 2020–2023년의 발생률로 2024–2025년 화재 수를 예상하면 ${fmt(occ.future.expected)}건으로 실제 ${fmt(occ.future.actual)}건의 ${occ.future.ratio.toFixed(2)}배였다.`);
+    const E = links.effects, X = links.looks, near = Object.fromEntries(E.near.era.map(r => [r.label, r])), far = Object.fromEntries(E.far.era.map(r => [r.label, r])), eras = E.near.era.map(r => r.label).filter(l => l !== "모름");
+    html("looks-intro", `같은 동네에 층수·연면적·건축면적이 같은 건물이 없어서, 불이 나면 반드시 하나로 가려지는 건물만 모았다. 2020–2023년에는 ${man(E.near.homes)} 동에서 ${fmt(E.near.fires)}건, 읍면동을 모르는 2024–2025년에는 시군구 안에서 가려지는 ${man(E.far.homes)} 동에서 ${fmt(E.far.fires)}건이 났다. 아래는 시도·용도·층수·면적이 같은 건물의 평균에 견줘 몇 배인지다.`);
+    table("eras", ["지은 때 (사용승인)", ...eras.map(l => l.replace("–", "–<br>"))], [["2020–2023년", near], ["2024–2025년", far]].map(([name, t]) => [name, ...eras.map(l => t[l] ? t[l].ratio.toFixed(2) + "배" : "")]));
+    const laterUse = Object.fromEntries(E.far.use.map(r => [r.label, r])), firstUse = Object.fromEntries(E.near.use.map(r => [r.label, r])), uses = Object.entries(occ.use_averages).filter(([k]) => firstUse[k]?.fires >= 50);
+    const frame = Object.fromEntries(["near", "far"].map(k => [k, Object.fromEntries(E[k].frame.map(r => [r.label, r.ratio.toFixed(2)]))]));
+    html("looks-note", `오래된 건물에서 불이 더 자주 났고, 배우지 않은 2024–2025년에도 순서가 거의 같았다. 구조에서는 경량철골(${frame.near["경량철골"]}배, 뒤의 두 해 ${frame.far["경량철골"]}배)과 블록(${frame.near["블록"]}배, ${frame.far["블록"]}배)이 철근콘크리트보다 잦았다. 용도는 다섯 가지 안에서도 차이가 크다.`);
+    table("looks", ["세부 용도", ...uses.slice(0, 5).map(([k]) => esc(k)), ...uses.slice(-3).map(([k]) => esc(k))], [["2020–2023년", firstUse], ["2024–2025년", laterUse]].map(([name, t]) => [name, ...[...uses.slice(0, 5), ...uses.slice(-3)].map(([k]) => t[k] ? t[k].ratio.toFixed(2) + "배" : "")]));
+    const row = (...names) => X.rows.find(r => r.looks.length === names.length && names.every(n => r.looks.includes(n))), plus = v => (v > 0 ? "+" : "") + v.toFixed(0), chosen = row(...X.chosen), withFrame = row(...X.chosen, "frame"), withRoof = row(...X.chosen, "roof");
+    html("looks-choice", `발생률에는 지은 때와 세부 용도를 넣었다. 넣을지는 2020–2023년에서 한 해씩 빼 보며 정하고, 2024–2025년에도 나아지는지 확인했다. 둘을 넣으면 맞히는 힘(로그 가능도)이 ${plus(chosen.chosen_on)}, 뒤의 두 해에서도 ${plus(chosen.confirmed_on)} 좋아졌다. 구조까지 더하면 앞의 네 해에서는 ${plus(withFrame.chosen_on)}까지 오르지만 뒤의 두 해에서는 거의 그대로였고(${plus(withFrame.confirmed_on)}), 지붕을 더해도 마찬가지였다(${plus(withRoof.confirmed_on)}). 그래서 구조와 지붕은 피해율에만 쓴다.`);
+    html("nation-intro", `발생률과 피해율을 모두 2020–2023년 화재로 만들고, 대장의 건물 ${man(v.nation.buildings)} 동을 위험 순서로 놓았다. 점수는 지도처럼 대장에 적힌 값으로 매겼다. 2024–2025년 화재 ${fmt(v.nation.n_test)}건 가운데 층수·연면적·건축면적이 같은 건물을 찾은 ${fmt(v.nation.n_linked)}건을 그 건물의 자리에 놓고, 피해가 컸던 건물이 순서의 얼마나 앞쪽에 있었는지 쟀다.`);
     const WAYS = [["both", "<b>발생률 × 피해율</b>"], ["rate", "발생률만"], ["damage", "피해율만 (4절의 점수)"]], cells = r => [`${r.auc.toFixed(3)}`, pct(r.capture["10%"], 0)];
     table("nation", ["순서를 정한 방법", ...TARGETS.flatMap(t => [`${NAMES[t]}<br>AUC`, "위쪽 10%의<br>몫"])],
-      [...WAYS.map(([k, label]) => [label, ...TARGETS.flatMap(t => cells(N[t].ranking[k]))]), ["조정 없이 시도 × 면적 표만", ...TARGETS.flatMap(t => cells(v.nation.official_only[t]))]], {now: [0]});
-    html("nation-note", `‘위쪽 10%의 몫’은 위험이 높다고 본 건물 10%에서 난 피해의 비율이다. 인명피해가 가장 크게 달라졌다. 불이 났을 때의 피해율만 쓰면 전국 건물 속에서 거의 구별하지 못하지만(AUC ${N.cas.ranking.damage.auc.toFixed(2)}), 발생률을 곱하면 ${N.cas.ranking.both.auc.toFixed(2)}가 된다. 마지막 줄은 조정이나 가정 없이 공식 표 하나만 쓴 결과다. 방향이 같으니 조정이 만들어 낸 차이가 아니다.`);
+      WAYS.map(([k, label]) => [label, ...TARGETS.flatMap(t => cells(N[t].ranking[k]))]), {now: [0]});
+    html("nation-note", `‘위쪽 10%의 몫’은 위험이 높다고 본 건물 10%에서 난 피해의 비율이다. 인명피해가 가장 크게 달라졌다. 불이 났을 때의 피해율만 쓰면 전국 건물 속에서 전혀 구별하지 못하지만(AUC ${N.cas.ranking.damage.auc.toFixed(3)}), 발생률을 곱하면 ${N.cas.ranking.both.auc.toFixed(3)}까지 오른다. 확산은 덜 맞는다. 건물 전체로 번지는 불은 작은 건물에서 잦은데 작은 건물은 불이 드물게 나서, 두 값이 서로 반대로 움직이기 때문이다.`);
     const LEVEL = {A: "상위 1%", B: "상위 1–5%", C: "상위 5–20%", D: "상위 20–50%", E: "하위 50%"};
     table("year-grades", ["전국 건물 중", ...TARGETS.flatMap(t => [`${NAMES[t]}<br>예상 → 실제`, "피해의 몫"])],
       ["A", "B", "C", "D", "E"].map((g, i) => [LEVEL[g], ...TARGETS.flatMap(t => {const r = N[t].grades[i]; return [`${r.expected.toFixed(1)} → <b>${r.observed.toFixed(1)}</b>`, pct(r.hit_share, 0)];})]));
-    html("year-grades-note", `건물 1만 동에서 해마다 난 건수다. 확산은 예상보다 적게 났다. 2024–2025년에 건축물 화재 자체가 줄었고, 넓게 번진 화재의 비율도 ${pct(T.burn.base_rate_train)}에서 ${pct(T.burn.base_rate_test)}로 낮아졌기 때문이다.`);
+    const over = r => (r.expected / r.observed).toFixed(2) + "배", was1 = t => N[t].correction.before.grades[0];
+    html("year-grades-note", `건물 1만 동에서 해마다 난 건수다. 피해율은 화재 기록의 조건으로 배웠는데 지도는 대장의 조건으로 매긴다. 두 기록이 다르게 적힌 건물이 많아, 그대로 쓰면 상위 1% 건물의 예상이 실제보다 높게 나온다 (${TARGETS.map(t => `${NAMES[t]} ${over(was1(t))}`).join(", ")}). 그래서 2020–2023년에 대장과 이어진 화재로 피해율을 실제 비율에 맞췄고, 뒤의 두 해에서 ${TARGETS.map(t => over(N[t].grades[0])).join(", ")}로 줄었다. 순서는 거의 그대로다 (재산피해 AUC ${N.prop.correction.before.auc.toFixed(3)} → ${N.prop.ranking.both.auc.toFixed(3)}).`);
     table("nation-yearly", ["배운 해", "맞힌 해", ...TARGETS.flatMap(t => [`${NAMES[t]}<br>AUC`, "위쪽 10%의<br>몫"])],
       v.yearly.map(y => [y.train_years.join("–"), y.test_year, ...TARGETS.flatMap(t => {const r = y.targets[t].nation.both; return [r.auc.toFixed(3), pct(r["capture_10%"], 0)];})]));
     const W = k => T.prop.methods[k];
@@ -166,7 +186,7 @@
     html("first-aid-note", `소방대가 오기 전의 초기소화는 ${aid.years[0]}년부터 적혀 있다 (${fmt(aid.n)}건). 소화기를 쓴 화재가 건물 전체나 옆 건물로 번진 비율은 ${pct(ext.wide)}로, 용도와 연면적이 같은 빈칸 화재의 ${pct(ext.wide_alike)}보다 낮다. 불이 작아서 소화기로 끌 수 있었던 것일 수도 있어 소화기의 효과라고 부르지는 않는다. ${pct(none.share, 0)}는 빈칸인데, 하지 않은 것인지 적지 않은 것인지 구별할 수 없다. 불이 난 곳이 실내인지 적는 칸은 없어서, 일찍 꺼진 불을 실내 화재나 자체 진압으로 부르지 않았다.`);
 
     // 9
-    html("issues-intro", `아래 ${open.n}가지는 코드를 고쳐서 없앨 수 없다. 원인이 공개 자료나 방법 자체에 있기 때문이다. 무엇이 있으면 없어지는지를 함께 적었다.`);
+    html("issues-intro", `코드를 고쳐서 없앨 수 없는 것들이다. 자료에서 오는 오류가 ${open.n_data}가지이고, 오류는 아니지만 알고 써야 하는 방법의 성질이 ${open.n_method}가지다. 무엇이 있으면 없어지는지를 함께 적었다.`);
     html("issues", open.issues.map(k => `<h3>${esc(k.kind)}</h3><div class="scroll"><table class="text"><thead><tr><th>남는 오류</th><th>원인</th><th>지금 프로그램의 처리</th><th>없애는 방법</th></tr></thead><tbody>${k.rows.map(r => `<tr><td><b>${esc(r.problem)}</b></td><td>${esc(r.why)}</td><td>${esc(r.now)}</td><td>${esc(r.fix)}</td></tr>`).join("")}</tbody></table></div>`).join(""));
     html("definition", `이 과제의 ‘건물 화재 위험도’는 <b>1년 동안의 발생률 × 불이 났을 때 피해가 큰 비율</b>이다. 한 건물의 미래를 맞히는 값이 아니라 조건이 같은 건물들의 순위다. 믿을 수 있는 범위는 배우지 않은 해의 화재, 피해를 무작위로 섞은 자료, 계산에 쓰지 않은 공식 통계로 확인했다.`);
 

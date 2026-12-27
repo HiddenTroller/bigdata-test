@@ -45,6 +45,10 @@ const levels = Regions.decode(topo);
 assert.deepEqual(["sido", "sgg", "emd"].map(l => levels[l].length), [17, 250, 3504]);
 for (const lv of ["sido", "sgg", "emd"]) for (const {properties: p} of levels[lv]) {
   assert((lv === "sido" ? stats.sido.rows[p.sido] : stats.sgg.rows[p.sgg]).fires > 0);
+  if (lv === "emd") {
+    const row = stats.emd.rows[stats.emd.of[p.index]];
+    assert(row.sgg === p.sgg && S.TARGETS.every(t => row.shown.now[t] >= 0 && row.shown.year[t] >= 0), p.name);
+  }
   const [[s, w], [n, e]] = p.box;
   assert(p.label[0] >= s && p.label[0] <= n && p.label[1] >= w && p.label[1] <= e, p.name);
 }

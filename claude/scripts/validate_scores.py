@@ -6,9 +6,11 @@
 2. 본 검증: 2020-2023년 화재로 피해 기준·규칙·모형·점수표를 만들고 2024-2025년 화재에 그대로 적용한다.
    규칙(derive_rules)과 점수(scoring.Model)는 지도에 쓰는 것과 같은 함수다.
 3. 비교: 조건 하나, 규칙 하나, 결정 트리, 연구팀의 예전 배점, 공식 기준과 같은 화재에서 견준다.
-4. 전국 건물: 불이 난 건물끼리가 아니라 전국 건물 전체에 놓고, 2024-2025년에 피해가 컸던 건물이 얼마나 위쪽에 있는지 본다.
-   불이 났을 때의 피해율만 쓴 순위와, 공식 건물 수로 구한 발생률까지 곱한 순위(지도의 '1년 동안')를 견준다.
-5. 해마다: 2020년부터 전해까지 배워 다음 해를 맞히는 일을 2022~2025년에 되풀이한다. 기준·규칙·모형을 해마다 새로 만들고 C만 1에서 고른 값을 쓴다.
+4. 전국 건물: 건축물대장의 건물 전체를 위험 순서로 놓고, 2024-2025년에 실제로 피해가 컸던 건물이 얼마나 위쪽에 있는지 본다.
+   점수는 화재 기록이 아니라 지도처럼 대장에 적힌 값으로 매긴다. 불이 났을 때의 피해율만 쓴 순위와, 발생률까지 곱한 순위('1년 동안')를 견준다.
+   피해율의 보정(scoring.Annual.learn_correction)은 2020-2023년 화재로만 정하고, 보정하기 전의 결과도 함께 적는다.
+5. 해마다: 2020년부터 전해까지 배워 다음 해를 맞히는 일을 2022~2025년에 되풀이한다. 기준·규칙·모형을 해마다 새로 만든다.
+   C는 1에서 고른 값을, 대장에 있는 건물의 몫과 세부 용도·연대의 배수는 2020-2023년 화재로 정한 값을 그대로 쓴다 (link_buildings.py).
 확산은 번진 범위가 적힌 2021년 이후의 화재로만 배우고 채점한다 (fire_data.labelled).
 
 결과: data/validation_report.json   (문서는 scripts/build_docs.py가 만든다)
@@ -20,9 +22,11 @@ from __future__ import annotations
 import os
 import sys
 import time
+from bisect import bisect_right
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +34,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts import baselines, decision_tree, fire_data, metrics, occurrence as occurrence_model, official_criteria, scoring  # noqa: E402
+from scripts import baselines, decision_tree, fire_data, metrics, occurrence as occurrence_model, official_criteria, register, scoring  # noqa: E402
 from scripts.fire_data import TARGET_DEFS, TARGET_NAMES, TARGETS, TEST_YEARS, TRAIN_YEARS  # noqa: E402
 from scripts.mine_pcy_bonferroni_rules import ALPHA, derive_rules, fisher_greater, passed_rules  # noqa: E402
 
@@ -228,72 +232,73 @@ RANKINGS = {"rate": "발생률만 (불이 얼마나 자주 나나)", "damage": "
 
 
 def nation_wide(train: list[dict[str, Any]], test: list[dict[str, Any]], years: tuple[tuple[int, ...], tuple[int, ...]], models: dict[str, scoring.Model], limits: dict[str, Any]) -> dict[str, Any]:
-    """전국 건물 속에서 시험 기간에 피해가 컸던 건물의 순위.
+    """건축물대장의 건물 전체를 위험 순서로 놓고, 시험 기간에 실제로 피해가 컸던 건물이 어디에 있는지 본다.
 
-    발생률과 피해율은 모두 학습 기간으로 만든 것이다. 시험 기간의 건물 분포는 시험 기간의 공식 건물 수에 맞춰 되돌린다.
+    발생률과 피해율, 보정은 모두 학습 기간으로 만든 것이다. 점수는 지도처럼 대장에 적힌 값으로 매기고, 화재는 대장의 건물에 놓는다 (register.spots).
     """
     annual = scoring.Annual(models, scoring.Combos.from_fires(train), occurrence_model.Occurrence(occurrence_model.estimate(train, years[0])), scoring.env_mix(train))
-    annual.set_cuts(train)
-    recent = occurrence_model.Occurrence(occurrence_model.estimate(test, years[1]))
-    rows = [(f, cell) for f in test if (cell := occurrence_model.cell_of_fire(f))]
-    weight = [1 / recent.exact(f["sido"], cell) for f, cell in rows]
-    rate = [annual.occurrence.exact(f["sido"], cell) for f, cell in rows]
-    region = [(f["sido"], f["sgg"]) for f, _ in rows]
-    whole = sum(weight)
+    annual.learn_correction(train, limits)
+    rates, raw = annual.values()
+    era, found = annual.by_era(), register.load_fire_links()
+    homes = list(scoring.population(era, years[1]))
+    whole = sum(n for _, _, n in homes)
+
+    def rank(cases: list[tuple], value: Callable[[int, float], float]) -> dict[str, Any]:
+        return metrics.population_rank([(value(i, era[col]), w) for _, i, col, w in cases], [(value(i, e), n) for i, e, n in homes], [f["sido"] + f["sgg"] for f, _, _, _ in cases])
+
+    def by_grade(cases: list[tuple], value: Callable[[int, float], float]) -> list[dict[str, Any]]:
+        """전국 건물을 value의 순서로 다섯 등급으로 나눠, 등급마다 예상한 건수와 실제 건수."""
+        cuts = scoring.weighted_cuts((value(i, e), n) for i, e, n in homes)
+        level = lambda v: scoring.annual_grade(bisect_right(cuts, v) * 100 / scoring.N_CUTS)  # noqa: E731
+        inside, expected, hits = Counter(), Counter(), Counter()
+        for i, e, n in homes:
+            v = value(i, e)
+            g = level(v)
+            inside[g] += n
+            expected[g] += v * n
+        for _, i, col, w in cases:
+            hits[level(value(i, era[col]))] += w
+        total = sum(hits.values())
+        return [
+            {"grade": g, "building_share": round(inside[g] / whole, 4), "hits": round(hits[g]), "hit_share": round(hits[g] / total, 4), "expected": round(1e4 * expected[g] / inside[g], 2), "observed": round(1e4 * hits[g] / inside[g], 2)}
+            for g in scoring.GRADES
+        ]
+
+    def yearly(t: str) -> Callable[[int, float], float]:
+        """건물 한 동에서 한 해에 나는, 피해가 큰 화재의 수 (보정한 값)."""
+        return lru_cache(maxsize=None)(lambda i, e: rates[i] * e * annual.correct(t, raw[t][i], rates[i] * e))
+
+    everyone = register.spots(test)
+    is_linked = lambda f: bool(found.get(f["id"], (None, ()))[1])  # noqa: E731
     out: dict[str, Any] = {
         "n_test": len(test),
-        "n_used": len(rows),
+        "n_linked": sum(map(is_linked, test)),
+        "n_registered": round(sum(w for _, _, _, w in everyone)),
         "buildings": round(whole / len(years[1])),
-        "expected_fires": round(sum(r * w for r, w in zip(rate, weight))),
-        "every_fire": metrics.population_rank(rate, list(zip(rate, weight)), region),
+        "expected_fires": round(sum(rates[i] * e * n for i, e, n in homes)),
+        "every_fire": rank(everyone, lambda i, e: rates[i] * e),
         "targets": {},
     }
     for t in models:
-        hit = [bool(y) for y in fire_data.labels([f for f, _ in rows], t, limits)]  # 2021년 이후에도 번진 범위가 빠진 화재가 0.1% 있다
-        damage = [annual.damage_rate(t, scoring.building_items(f["basket"]), False) for f, _ in rows]
-        both = [a * b for a, b in zip(rate, damage)]
-        ranked = {}
-        for key, values in (("rate", rate), ("damage", damage), ("both", both)):
-            ranked[key] = metrics.population_rank([v for v, h in zip(values, hit) if h], list(zip(values, weight)), [r for r, h in zip(region, hit) if h])
-        levels = [scoring.annual_grade(annual.score(t, v)) for v in both]
-        table = []
-        for g in scoring.GRADES:
-            mine = [i for i, level in enumerate(levels) if level == g]
-            homes, hits = sum(weight[i] for i in mine), sum(hit[i] for i in mine)
-            table.append(
-                {
-                    "grade": g,
-                    "building_share": round(homes / whole, 4),
-                    "hits": hits,
-                    "hit_share": round(hits / sum(hit), 4),
-                    "expected": round(1e4 * sum(both[i] * weight[i] for i in mine) / homes, 2) if homes else None,
-                    "observed": round(1e4 * hits / homes, 2) if homes else None,
-                }
-            )
-        out["targets"][t] = {"n_hits": sum(hit), "expected_hits": round(sum(b * w for b, w in zip(both, weight))), "mean": round(1e4 * sum(hit) / whole, 2), "ranking": ranked, "grades": table}
-    out["official_only"] = official_tables_only(train, test, years, limits)
-    return out
-
-
-def official_tables_only(train: list[dict[str, Any]], test: list[dict[str, Any]], years: tuple[tuple[int, ...], tuple[int, ...]], limits: dict[str, Any]) -> dict[str, Any]:
-    """시도 × 면적 구간 하나만으로 같은 일을 한다. 화재 수를 공식 표의 건물 수로 바로 나누므로 조정이나 가정이 없다."""
-    stock = occurrence_model.read_stock("area")
-    sidos = sorted({s for _, s in stock if s != "합계"})
-
-    def homes(ys: Iterable[int]) -> dict[tuple[str, int], float]:
-        return {(s, k): v for s in sidos for k, v in enumerate(occurrence_model.building_years(stock, s, ys))}
-
-    def place(f: dict[str, Any]) -> tuple[str, int] | None:
-        k = occurrence_model.area_class(f["area"])
-        return (f["sido"], k) if f["sido"] and k is not None else None
-
-    out, now = {}, homes(years[1])
-    for t in TARGETS:
-        known = fire_data.labelled(train, t)
-        past = Counter(p for f, h in zip(known, fire_data.labels(known, t, limits)) if h and (p := place(f)))
-        score = {p: past[p] / n for p, n in homes(sorted({f["year"] for f in known})).items()}
-        cases = [(score[p], (f["sido"], f["sgg"])) for f, h in zip(test, fire_data.labels(test, t, limits)) if h and (p := place(f))]
-        out[t] = metrics.population_rank([s for s, _ in cases], [(score[p], n) for p, n in now.items()], [r for _, r in cases])
+        known = fire_data.labelled(test, t)
+        hits = [f for f, y in zip(known, fire_data.labels(known, t, limits)) if y]
+        cases, both, plain = register.spots(hits), yearly(t), (lambda i, e: rates[i] * e * raw[t][i])  # noqa: B023
+        ranked = {"rate": rank(cases, lambda i, e: rates[i] * e), "damage": rank(cases, lambda i, e: raw[t][i]), "both": rank(cases, both)}  # noqa: B023
+        total = sum(w for _, _, _, w in cases)
+        out["targets"][t] = {
+            "n_hits": len(hits),
+            "n_linked": sum(map(is_linked, hits)),
+            "registered_hits": round(total),
+            "expected_hits": round(sum(both(i, e) * n for i, e, n in homes)),
+            "mean": round(1e4 * total / whole, 2),
+            "ranking": ranked,
+            "grades": by_grade(cases, both),
+            "linked_only": {k: r[k] for r in (rank(register.spots(hits, alike=False), both),) for k in ("auc", "capture")},
+            "correction": {
+                "weights": annual.correction[t],
+                "before": {"auc": rank(cases, plain)["auc"], "expected_hits": round(sum(plain(i, e) * n for i, e, n in homes)), "grades": by_grade(cases, plain)},
+            },
+        }
     return out
 
 
@@ -411,8 +416,9 @@ def evaluate(train: list[dict[str, Any]], test: list[dict[str, Any]], chosen: di
         report["targets"][t]["hidden"] = rows
         print(f"      [{TARGET_NAMES[t]}] 속성을 가렸을 때 AUC (없음으로 두기 → 비율 평균): " + "  ".join(f"{k} {r['empty']['auc']:.3f}→{r['average']['auc']:.3f}" for k, r in rows.items()))
     report["nation"] = nation = nation_wide(everyone, every_test, (TRAIN_YEARS, TEST_YEARS), models, limits)
+    print(f"      건축물대장 {nation['buildings']:,}동 속의 순위. 모든 화재: AUC {nation['every_fire']['auc']:.4f}, 상위 10% 건물이 담은 화재 {nation['every_fire']['capture']['10%']:.1%}")
     for t, row in nation["targets"].items():
-        print(f"      [{TARGET_NAMES[t]}] 전국 건물 AUC / 상위 10% 건물이 담은 피해: " + "  ".join(f"{RANKINGS[k].split(' (')[0]} {r['auc']:.4f} / {r['capture']['10%']:.1%}" for k, r in row["ranking"].items()) + f"  (면적 표만 {nation['official_only'][t]['auc']:.4f})")
+        print(f"      [{TARGET_NAMES[t]}] 전국 건물 AUC / 상위 10% 건물이 담은 피해: " + "  ".join(f"{RANKINGS[k].split(' (')[0]} {r['auc']:.4f} / {r['capture']['10%']:.1%}" for k, r in row["ranking"].items()) + f"  (대장에 이어진 화재 {row['n_linked']:,}/{row['n_hits']:,}건)")
         print("        1만 동당 연간 예상 → 실제: " + "  ".join(f"{g['grade']} {g['expected']} → {g['observed']} (피해의 {g['hit_share']:.0%})" for g in row["grades"]))
     return report
 

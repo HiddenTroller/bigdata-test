@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from scripts import build_regions, fire_data, logistic, occurrence, scoring, similar_fire_lsh
+from scripts import build_regions, fire_data, logistic, regions, register, scoring, similar_fire_lsh
 from scripts.fire_data import TARGETS, TEST_YEARS, TRAIN_YEARS, load_json
 
 
@@ -13,7 +13,7 @@ class Results(unittest.TestCase):
         cls.total, cls.fires = fire_data.load_building_fires()
         cls.rules = load_json("pcy_rules.json")
         cls.meta, cls.pairs = cls.rules["metadata"], cls.rules["pairs"]
-        cls.report = load_json("validation_report.json")
+        cls.report, cls.regions = load_json("validation_report.json"), load_json("regions.json")
 
     def test_limits_and_counts_match_the_source(self):
         """규칙의 건수와 피해 기준을 원자료에서 다시 세어 맞춘다"""
@@ -103,13 +103,13 @@ class Results(unittest.TestCase):
         """1년 위험이 검증한 방법 그대로이고, 전국 건물에서 더하면 실제 화재 수와 맞는다"""
         model, nation = load_json(scoring.MODEL_NAME), self.report["nation"]
         annual = scoring.load_annual()
-        used = [f for f in self.fires if occurrence.cell_of_fire(f)]
-        self.assertEqual(load_json("occurrence.json")["metadata"]["n_used"], len(used))
+        links = register.load_links()
+        self.assertAlmostEqual(load_json("occurrence.json")["metadata"]["n_used"], math.fsum(links.registered_share(f) for f in self.fires if f["sido"]), delta=1)
         for t in TARGETS:
-            some = fire_data.labelled(used, t)[::25]
+            some = fire_data.labelled(self.fires, t)[::25]
             self.assertEqual(model["annual"]["checked_grades"][t], nation["targets"][t]["grades"])
             observed = sum(fire_data.labels(some, t, self.meta["limits"])) / len(some)
-            predicted = math.fsum(annual.damage_rate(t, scoring.building_items(f["basket"]), False) for f in some) / len(some)
+            predicted = math.fsum(annual.average_rate(t, scoring.building_items(f["basket"]), False) for f in some) / len(some)
             self.assertAlmostEqual(predicted / observed, 1, delta=0.12)
             expected = [g["expected"] for g in nation["targets"][t]["grades"]]
             self.assertEqual(expected, sorted(expected, reverse=True))
@@ -145,12 +145,8 @@ class Results(unittest.TestCase):
         bench = load_json("lsh_benchmark.json")
         self.assertEqual(bench["n_fires"], len(self.fires))
         self.assertEqual((bench["chosen"]["bands"], bench["chosen"]["rows"]), (similar_fire_lsh.NUM_BANDS, similar_fire_lsh.ROWS))  # 기준으로 고른 구성을 실제로 쓴다
-        regions, stock = load_json("regions.json"), build_regions.read_stock()
         for level in ("sido", "sgg"):
-            self.assertEqual(sum(r["fires"] for r in regions[level]["rows"].values()) + regions["no_region"], len(self.fires))
-            for name, r in regions[level]["rows"].items():
-                self.assertAlmostEqual(r["year"]["fires"], r["fires"] / 6 / (stock[name]["연면적"] / 1e6), places=2)
-        self.assertAlmostEqual(sum(stock[s]["인구"] for s in regions["sido"]["rows"]), stock[""]["인구"])
+            self.assertEqual(sum(r["fires"] for r in self.regions[level]["rows"].values()) + self.regions["no_region"], len(self.fires))
         audit = load_json("audit.json")
         self.assertEqual((audit["repeated_ids"], audit["ids_in_train_and_test"], audit["after_fire_columns_used"]), (0, 0, []))
         self.assertEqual(audit["second_source"]["matched"], sum(bool(f["reach"]) for f in self.fires))
@@ -162,8 +158,42 @@ class Results(unittest.TestCase):
         self.assertEqual(scenes["n"] + scenes["left_out"], len(self.fires))
         self.assertTrue(all(r["n"] >= scenes["min_count"] and abs(r["share"] - r["n"] / scenes["n"]) < 1e-4 for r in scenes["rows"]))
         issues = load_json("open_issues.json")
-        self.assertEqual(issues["n"], sum(len(g["rows"]) for g in issues["issues"]))
+        self.assertEqual(issues["n_data"] + issues["n_method"], sum(len(g["rows"]) for g in issues["issues"]))
         self.assertTrue(all(all(r.values()) for g in issues["issues"] for r in g["rows"]))  # 원인·처리·해결 가운데 빈칸이 없다
+
+    def test_places_add_up(self):
+        """시도·시군구·읍면동의 건수와 건물 수가 원자료와 맞고, 건물 1만 동당 값이 바로 나눈 값과 같다"""
+        stock, links = build_regions.read_stock(), register.load_links()
+        used = {}
+        for f in self.fires:
+            region = regions.record_region(f["sido"], f["sgg"])
+            for name in {region[0], " ".join(region).strip()} if region else ():
+                used[name] = used.get(name, 0.0) + links.registered_share(f)
+        for level in ("sido", "sgg"):
+            rows = self.regions[level]["rows"]
+            self.assertEqual(sum(r["homes"] for r in rows.values()), self.regions["nation"]["homes"])
+            for name, r in rows.items():
+                self.assertAlmostEqual(r["year"]["fires"], 1e4 * used[name] / 6 / stock[name]["건물"], places=2)
+                self.assertAlmostEqual(r["per_million"], r["fires"] / 6 / (stock[name]["연면적"] / 1e6), places=2)
+        self.assertAlmostEqual(sum(stock[s]["인구"] for s in self.regions["sido"]["rows"]), stock[""]["인구"])
+        units = self.regions["emd"]
+        found = register.load_fire_links()
+        self.assertEqual(sum(r["fires"] for r in units["rows"]), sum(found.get(f["id"], (None, ()))[0] is not None for f in self.fires))
+        self.assertEqual(sum(r["homes"] for r in units["rows"]), self.regions["nation"]["homes"])
+        self.assertEqual(set(units["of"]), set(range(len(units["rows"]))))
+
+    def test_sparse_places_are_pulled_to_their_district(self):
+        """읍면동에 칠하는 값은 그곳의 비율과 시군구의 비율 사이에 있고, 화재가 적을수록 시군구에 가깝다"""
+        units, districts = self.regions["emd"], self.regions["sgg"]["rows"]
+        for t in TARGETS:
+            for r in units["rows"]:
+                own, usual = r[t]["rate"], districts[r["sgg"]][t]["rate"]
+                if own is None:
+                    self.assertAlmostEqual(r["shown"]["now"][t], usual, places=4)
+                else:
+                    self.assertTrue(min(own, usual) - 1e-3 <= r["shown"]["now"][t] <= max(own, usual) + 1e-3)
+                    weight = r[t]["n"] / (r[t]["n"] + units["strength"]["now"][t])
+                    self.assertAlmostEqual(r["shown"]["now"][t], usual + weight * (own - usual), places=3)
 
     def test_prediction_helper(self):
         """회귀의 예측 함수가 식과 같다"""
