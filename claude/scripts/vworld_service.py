@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any
 
-from scripts import bldg_hub_service, building_codes, config, official_criteria, regions, register, scoring
+from scripts import annual, arrival, bldg_hub_service, building_codes, config, official_criteria, regions, register, scoring
 from scripts.fire_data import area_item, scale_item, season_item, time_item
 
 M_PER_DEG_LAT = 110968.0
@@ -143,8 +143,10 @@ def fetch_live_weather(lat: float, lon: float) -> dict[str, Any]:
             "time_item": time_item(int(observed[11:13])),
             "season_item": season_item(int(observed[5:7])),
         }
+        if not (0 < result["humidity"] <= 100 and 0 <= result["wind_ms"] < 100 and -60 < result["temperature_c"] < 60):
+            raise ValueError("있을 수 없는 값")
     except (KeyError, TypeError, ValueError) as exc:
-        raise NoData("Open-Meteo 응답에 현재 기상값이 없습니다.") from exc
+        raise NoData("Open-Meteo 응답에 쓸 수 있는 기상값이 없습니다.") from exc
     _remember(_WEATHER_CACHE, key, (time.time(), result))
     return dict(result)
 
@@ -258,19 +260,22 @@ def _point_to_seg_dist_sq(px: float, py: float, ax: float, ay: float, bx: float,
     return (px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2
 
 
-def _rings_within(a: list[list[tuple[float, float]]], b: list[list[tuple[float, float]]], rad_sq: float) -> bool:
+def _rings_distance_sq(a: list[list[tuple[float, float]]], b: list[list[tuple[float, float]]], enough: float = 0.0) -> float:
+    """두 외곽선 사이의 거리의 제곱. enough 이하인 것을 찾으면 더 찾지 않는다."""
+    best = math.inf
     for one, other in ((a, b), (b, a)):
         for ring in other:
             for (ax, ay), (bx, by) in zip(ring, ring[1:]):
                 for pts in one:
                     for px, py in pts:
-                        if _point_to_seg_dist_sq(px, py, ax, ay, bx, by) <= rad_sq:
-                            return True
-    return False
+                        best = min(best, _point_to_seg_dist_sq(px, py, ax, ay, bx, by))
+                        if best <= enough:
+                            return best
+    return best
 
 
-def compute_polygon_neighbor_counts(records: list[dict[str, Any]], radius_m: float = 20.0) -> list[int]:
-    """건물 외곽선끼리의 거리가 radius_m 이하인 다른 건물 수."""
+def measure_neighbors(records: list[dict[str, Any]], radius_m: float = 20.0) -> list[tuple[int, float | None]]:
+    """건물마다 (외곽선끼리의 거리가 radius_m 이하인 다른 건물 수, 가장 가까운 건물까지의 거리). 그 안에 다른 건물이 없으면 거리는 None."""
     if not records:
         return []
     m_per_lon = 111320.0 * max(0.2, math.cos(math.radians(records[0]["lat"])))
@@ -286,7 +291,16 @@ def compute_polygon_neighbor_counts(records: list[dict[str, Any]], radius_m: flo
         for gx in range(int(box[0] // size), int(box[2] // size) + 1):
             for gy in range(int(box[1] // size), int(box[3] // size) + 1):
                 cells.setdefault((gx, gy), []).append(i)
+    exact: dict[tuple[int, int], float] = {}
+
+    def apart(i: int, j: int) -> float:
+        key = (min(i, j), max(i, j))
+        if key not in exact:
+            exact[key] = math.sqrt(_rings_distance_sq(shapes[i], shapes[j]))
+        return exact[key]
+
     counts = [0] * len(records)
+    around: list[list[tuple[float, int]]] = [[] for _ in records]  # (감싸는 네모끼리의 거리, 다른 건물)
     for i, (x0, y0, x1, y1) in enumerate(boxes):
         near: set[int] = set()
         for gx in range(int((x0 - radius_m) // size), int((x1 + radius_m) // size) + 1):
@@ -294,12 +308,22 @@ def compute_polygon_neighbor_counts(records: list[dict[str, Any]], radius_m: flo
                 near.update(j for j in cells.get((gx, gy), ()) if j > i)
         for j in near:
             bx0, by0, bx1, by1 = boxes[j]
-            if bx0 - x1 > radius_m or x0 - bx1 > radius_m or by0 - y1 > radius_m or y0 - by1 > radius_m:
-                continue
-            if _rings_within(shapes[i], shapes[j], radius_m * radius_m):
-                counts[i] += 1
-                counts[j] += 1
-    return counts
+            gap = math.hypot(max(0.0, bx0 - x1, x0 - bx1), max(0.0, by0 - y1, y0 - by1))
+            if gap <= radius_m:
+                around[i].append((gap, j))
+                around[j].append((gap, i))
+                if _rings_distance_sq(shapes[i], shapes[j], radius_m * radius_m) <= radius_m * radius_m:
+                    counts[i] += 1
+                    counts[j] += 1
+    out: list[tuple[int, float | None]] = []
+    for i, n in enumerate(counts):
+        nearest = math.inf
+        for gap, j in sorted(around[i]) if n else ():
+            if gap >= nearest:
+                break
+            nearest = min(nearest, apart(i, j))
+        out.append((n, round(nearest, 1) if n else None))
+    return out
 
 
 # ───────────── 브이월드 조회 ─────────────
@@ -390,7 +414,7 @@ def _point(item: dict[str, Any]) -> tuple[float, float] | None:
 
 
 def search_vworld_places(query: str, size: int = 8) -> list[dict[str, Any]]:
-    """장소 → 도로명주소 → 지번주소 순으로 찾는다. 셋 다 실패하면 '결과 없음'이 아니라 오류로 알린다."""
+    """장소 → 도로명주소 → 지번주소 순으로 찾고, 이름이 찾는 말과 똑같은 곳을 먼저 놓는다. 셋 다 실패하면 '결과 없음'이 아니라 오류로 알린다."""
     key = vworld_key()
     results: list[dict[str, Any]] = []
     seen: set[tuple[str, Any]] = set()
@@ -418,7 +442,7 @@ def search_vworld_places(query: str, size: int = 8) -> list[dict[str, Any]]:
             results.append({"title": title, "address": addr, "category": _plain(it.get("category")) or label, "lat": point[0], "lon": point[1]})
     if len(errors) == len(kinds):
         raise errors[0]
-    return results[:size]
+    return sorted(results, key=lambda r: bldg_hub_service.norm(r["title"]) != bldg_hub_service.norm(query))[:size]
 
 
 def fetch_fire_stations(bounds: tuple[float, float, float, float], key: str) -> list[dict[str, Any]]:
@@ -475,9 +499,8 @@ def _positive(value: Any) -> float | None:
 
 def assess(basket: list[str], sido: str, use_class: int | None, use_name: str, floors: float | None, area: float | None, built_year: int | None) -> dict[str, Any]:
     """확인된 속성으로 계산하는 것들: 공식 기준 대조와 '1년 동안'의 위험. 시간·날씨에 따라 달라지는 '불이 났을 때' 점수는 화면이 계산한다."""
-    annual = scoring.load_annual()
     cell = (use_class, register.floor_class(floors), register.area_class(area))
-    result = annual.result(basket, sido, cell, annual.occurrence.look(use_name, built_year=built_year, cell=cell))
+    result = annual.load().result(basket, sido, cell, use_name, built_year)
     return {"static_basket": basket, "use_class": use_class, "use_name": use_name, "official": official_criteria.check(basket, floors, area, built_year), "annual": result}
 
 
@@ -501,13 +524,14 @@ def fill_attributes(building: dict[str, Any], given: dict[str, Any]) -> dict[str
     return {"filled": filled, **assess(basket, building["sido"], use_class, use_name, floors, area, building["built_year"])}
 
 
-def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, Any] | None, sido: str = "") -> dict[str, Any]:
-    """대장 값을 한곳에 모은다. 브이월드 값이 먼저이고 비었을 때만 건축HUB 값을 쓴다. 둘 다 없으면 None."""
+def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, Any] | None, sido: str = "", crew: dict[str, Any] | None = None) -> dict[str, Any]:
+    """대장 값을 한곳에 모은다. 브이월드 값이 먼저이고 비었을 때만 건축HUB 값을 쓴다. 둘 다 없으면 None. crew는 동네의 소방대 도착 시간(arrival.find)이다."""
     hub = hub or {}
     by_code, by_name = building_codes.use_from_code(bp.get("usability")), building_codes.use_from_name(hub.get("use"))
-    use = by_code or by_name
-    # 두 자료의 용도가 다른 분류를 가리키면 숨기지 않고 화면에 함께 보여 준다 (근린생활시설 1종·2종처럼 항목이 같으면 같은 것으로 본다).
-    conflict = by_name if by_code and by_name and building_codes.use_items(by_code) != building_codes.use_items(by_name) else None
+    # 두 자료가 같은 대장을 가리키는데 용도가 다른 분류이면(link_ledgers는 그럴 때만 용도가 다른 대장을 잇는다) 그사이 용도가 바뀐 것이다.
+    # 건축HUB의 값이 지금 대장이므로 그것을 쓰고, 브이월드에 적힌 용도도 숨기지 않고 화면에 보여 준다 (근린생활시설 1종·2종처럼 항목이 같으면 같은 것으로 본다).
+    changed = bool(by_code and by_name) and building_codes.use_items(by_code) != building_codes.use_items(by_name)
+    use, conflict, code = (by_name, by_code, None) if changed else (by_code or by_name, None, bp.get("usability"))
     structure = building_codes.structure_from_code(bp.get("strct_cd"))
     if structure in (None, "기타구조") and hub.get("structure"):
         structure = hub["structure"]
@@ -516,7 +540,7 @@ def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, An
     built_year = bldg_hub_service.parse_year(bp.get("useapr_day")) or hub.get("built_year")
     wall = building_codes.wall_item(structure, hub.get("structure_detail"))
     roof = building_codes.roof_item(hub.get("roof"), hub.get("roof_detail"))
-    basket = [i for i in (*building_codes.use_items(use, hub.get("use_detail")), wall, roof, scale_item(floors), area_item(area)) if i]
+    basket = [i for i in (*building_codes.use_items(use, hub.get("use_detail")), wall, roof, scale_item(floors), area_item(area), crew and crew["item"]) if i]
     return {
         "usage": use,
         "usage_detail": hub.get("use_detail"),
@@ -527,13 +551,31 @@ def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, An
         "floors": floors,
         "total_area_m2": area,
         "sido": sido,
-        **assess(basket, sido, register.use_of_building(use, bp.get("usability")), register.use_name(use or "", register.detail_of(use, bp.get("usability"), hub.get("use_detail"))), floors, area, built_year),
+        "arrival_min": crew and crew["minutes"],
+        **assess(basket, sido, register.use_of_building(use, code), register.use_name(use or "", register.detail_of(use, code, hub.get("use_detail"))), floors, area, built_year),
     }
 
 
 def _contains(geom: dict[str, Any], lon: float, lat: float) -> bool:
     polygons = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
     return any(point_in_polygon(lon, lat, p[0]) and not any(point_in_polygon(lon, lat, hole) for hole in p[1:]) for p in polygons)
+
+
+def _spans(geom: dict[str, Any], lat: float) -> list[tuple[float, float]]:
+    """같은 위도에서 도형 안에 드는 경도의 구간들. 도형의 구멍은 뺀다."""
+    polygons = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+    cuts = sorted(x1 + (lat - y1) * (x2 - x1) / (y2 - y1) for polygon in polygons for ring in polygon for (x1, y1), (x2, y2) in zip(ring, ring[1:]) if (y1 > lat) != (y2 > lat))
+    return list(zip(cuts[::2], cuts[1::2]))
+
+
+def _shared_area(a: dict[str, Any], b: dict[str, Any], lines: int = 24) -> float:
+    """두 도형이 겹친 넓이. 가로줄마다 겹친 길이를 더해 어림한다. 크기만 견주므로 단위는 좌표 그대로다."""
+    ys = [[y for ring in outer_rings(g) for _, y in ring] for g in (a, b)]
+    low, high = max(map(min, ys)), min(map(max, ys))
+    if low >= high:
+        return 0.0
+    step = (high - low) / lines
+    return step * sum(max(0.0, min(e1, e2) - max(s1, s2)) for k in range(lines) for lat in (low + (k + 0.5) * step,) for s1, e1 in _spans(a, lat) for s2, e2 in _spans(b, lat))
 
 
 def _parse_features(raw: list[dict[str, Any]], min_area: float) -> list[dict[str, Any]]:
@@ -566,8 +608,9 @@ class _Grid:
 def merge_layers(spbd_raw: list[dict[str, Any]], bldg_raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """도로명건물 도형에 GIS건물통합정보(대장)를 붙인다.
 
-    두 도형이 실제로 겹칠 때(한쪽 중심이 다른 쪽 안에 있을 때)만 같은 건물로 본다.
-    중심끼리 가깝다는 이유로 옆 건물의 대장을 붙이지 않는다.
+    두 도형이 실제로 겹칠 때(한쪽 중심이 다른 쪽 안에 있을 때)만 같은 건물로 본다. 중심끼리 가깝다는 이유로 옆 건물의 대장을 붙이지 않는다.
+    대장 하나에 도로명건물이 여럿 걸리면 가장 넓게 겹친 건물에만 붙인다. 안채와 창고가 한 도형으로 그려진 곳에서 창고까지 안채의 연면적과
+    용도를 갖게 하지 않으려는 것이다. 거꾸로 건물 하나에 대장이 여럿이면 가장 넓게 겹친 것을 쓴다.
     """
     roads = _parse_features(spbd_raw, 10.0)
     ledgers = _parse_features(bldg_raw, 8.0)
@@ -582,11 +625,21 @@ def merge_layers(spbd_raw: list[dict[str, Any]], bldg_raw: list[dict[str, Any]])
             if _contains(roads[r]["geom"], led["lon"], led["lat"]):
                 links.setdefault(r, set()).add(i)
 
-    merged, used = [], set()
+    claims: dict[int, list[int]] = {}
+    for r, found in links.items():
+        for i in found:
+            claims.setdefault(i, []).append(r)
+
+    def widest(pairs: list[tuple[int, int]]) -> tuple[int, int]:
+        """(도로명건물, 대장) 가운데 가장 넓게 겹친 것."""
+        return pairs[0] if len(pairs) == 1 else max(pairs, key=lambda p: (_shared_area(roads[p[0]]["geom"], ledgers[p[1]]["geom"]), -p[0], -p[1]))
+
+    mine: dict[int, list[int]] = {}
+    for i, wanted in claims.items():
+        mine.setdefault(widest([(r, i) for r in wanted])[0], []).append(i)
+    used, merged = set(claims), []
     for r, road in enumerate(roads):
-        cands = links.get(r, set())
-        used |= cands
-        best = min(cands, key=lambda i: to_meters(road["lat"], road["lon"], ledgers[i]["lat"], ledgers[i]["lon"]), default=None)
+        best = widest([(r, i) for i in mine[r]])[1] if r in mine else None
         merged.append({**road, "sp": road["props"], "bp": ledgers[best]["props"] if best is not None else {}})
     for i, led in enumerate(ledgers):
         if i not in used and led["area"] >= 35.0:
@@ -598,10 +651,7 @@ def _inner_point(geom: dict[str, Any], lon: float, lat: float) -> tuple[float, f
     """도형 안의 한 점. ㄷ자 건물처럼 중심이 밖에 있으면 같은 위도에서 가장 넓은 부분의 가운데를 쓴다."""
     if _contains(geom, lon, lat):
         return lon, lat
-    spans = []
-    for ring in outer_rings(geom):
-        cuts = sorted(x1 + (lat - y1) * (x2 - x1) / (y2 - y1) for (x1, y1), (x2, y2) in zip(ring, ring[1:]) if (y1 > lat) != (y2 > lat))
-        spans += [(right - left, (left + right) / 2) for left, right in zip(cuts[::2], cuts[1::2])]
+    spans = [(right - left, (left + right) / 2) for left, right in _spans(geom, lat)]
     return (max(spans)[1], lat) if spans else (lon, lat)
 
 
@@ -643,6 +693,7 @@ def ledger_queries(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "road": " ".join(x for x in _road_number(rec) if x) if all(_road_number(rec)) else "",
                 "name": name,
                 "dong": dong,
+                "use": building_codes.use_items(building_codes.use_from_code(rec["bp"].get("usability"))),
                 "day": re.sub(r"\D", "", str(rec["bp"].get("useapr_day") or "")),
                 "area": _positive(rec["bp"].get("totalarea")),
                 "footprint": rec["area"],
@@ -679,10 +730,10 @@ def build_features(
     stations: list[dict[str, Any]],
     pois: list[dict[str, Any]] | None,
     dongs: dict[Any, Any],
-    sido: str = "",
+    town: tuple[str, str] = ("", ""),
 ) -> list[dict[str, Any]]:
-    """화면 안 건물마다 확인된 사실을 모은다. pois가 None이면 업소를 조회하지 못한 것이고, 빈 목록이면 없는 것이다. sido는 주소에 시도가 없는 시연 건물에만 쓴다."""
-    neighbors = compute_polygon_neighbor_counts(records, radius_m=20.0)
+    """화면 안 건물마다 확인된 사실을 모은다. pois가 None이면 업소를 조회하지 못한 것이고, 빈 목록이면 없는 것이다. town(시도, 읍면동)은 주소가 가짜인 시연 건물에만 쓴다."""
+    neighbors = measure_neighbors(records, radius_m=20.0)
     shops = assign_pois(records, pois or [])
     ledgers = bldg_hub_service.link_ledgers(ledger_queries(records), dongs)
     this_year = date.today().year
@@ -698,7 +749,9 @@ def build_features(
         lot = str(rec.get("parcel", {}).get("addr") or "").strip() or (hub or {}).get("lot_address")
         region = [str(sp.get(k) or "").strip() for k in ("sido", "sigungu", "gu")]
         address = " ".join(x for x in (*region, road, number) if x)
-        attrs = resolve_attributes(sp, bp, hub, sido or regions.address_sido(address) or regions.address_sido(lot, next(iter(_numbers(rec)), "")))
+        sido = town[0] or regions.address_sido(address) or regions.address_sido(lot, next(iter(_numbers(rec)), ""))
+        crew = arrival.find((), *town[:1], town=town[1]) if town[1] else arrival.find(_numbers(rec), region[0], region[1], region[2])
+        attrs = resolve_attributes(sp, bp, hub, sido, crew)
         area_name = next((x for x in reversed(region) if x), "")
         name = f"{base} {dong}".strip() if dong and dong not in base else base
         if not name:
@@ -720,7 +773,8 @@ def build_features(
                     "ledger": linked_by or None,
                     "age": this_year - attrs["built_year"] if attrs["built_year"] else None,
                     "footprint_area_m2": round(rec["area"], 1),
-                    "neighbor_count_20m": neighbors[i],
+                    "neighbor_count_20m": neighbors[i][0],
+                    "nearest_building_m": neighbors[i][1],
                     "nearest_fire_station": nearest["name"] if nearest else None,
                     "dist_fire_station_m": round(to_meters(lat, lon, nearest["lat"], nearest["lon"])) if nearest else None,
                     "fire_poi_count": None if pois is None else len(found),

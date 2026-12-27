@@ -30,11 +30,11 @@ for _dir in (ROOT_DIR, BUNDLE_DIR):
     if str(_dir) not in sys.path:
         sys.path.insert(0, str(_dir))
 
-from scripts import building_codes, config, demo, fire_data, scoring, similar_fire_lsh, solar, vworld_service  # noqa: E402
+from scripts import annual, arrival, building_codes, config, demo, fire_data, similar_fire_lsh, solar, vworld_service  # noqa: E402
 
 START_PAGE = "/index_lsh.html"
 # 화면이 직접 받는 파일만 내보낸다. 그 밖의 파일(.env, 코드, 원자료, 캐시, 폴더 목록)은 404.
-RESULT_FILES = ("score_model.json", "pcy_rules.json", "pair_checks.json", "validation_report.json", "sensitivity.json", "mining.json", "lsh_benchmark.json", "lsh_check.json", "small_fires.json", "comparison.json", "submission_check.json", "audit.json", "regions.json", "occurrence.json", "open_issues.json", "limits_check.json", "building_links.json")
+RESULT_FILES = ("score_model.json", "pcy_rules.json", "pair_checks.json", "validation_report.json", "sensitivity.json", "mining.json", "lsh_benchmark.json", "lsh_check.json", "small_fires.json", "comparison.json", "submission_check.json", "audit.json", "regions.json", "occurrence.json", "scope.json", "limits_check.json", "building_links.json", "more_conditions.json", "outside_check.json")
 PUBLIC_FILES = frozenset(
     {
         START_PAGE,
@@ -45,11 +45,15 @@ PUBLIC_FILES = frozenset(
         "/static/regions.js",
         "/static/geo/regions.topo.json",
         "/static/style.css",
+        "/static/report.css",
         "/static/leaflet/leaflet.min.js",
         "/static/leaflet/leaflet.css",
+        *(f"/static/fonts/GothicA1-{weight}.woff2" for weight in ("Regular", "Bold", "Black")),
         *(f"/data/{name}" for name in RESULT_FILES),
     }
 )
+# 서버만 읽는 파일. 실행파일에 함께 넣는다
+SERVER_FILES = (f"data/{annual.ANNUAL_NAME}", *(f"data/stock/{name}" for name in arrival.NAMES))
 # 다른 이름으로 이 서버를 부르는 것(DNS 리바인딩)을 막는다.
 ALLOWED_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "[::1]"})
 TILE_LAYERS = {"Base": "png", "white": "png", "midnight": "png", "Hybrid": "png", "Satellite": "jpeg"}
@@ -86,6 +90,7 @@ class FireRiskRequestHandler(SimpleHTTPRequestHandler):
         ".css": "text/css; charset=utf-8",
         ".js": "application/javascript; charset=utf-8",
         ".json": "application/json; charset=utf-8",
+        ".woff2": "font/woff2",
     }
     _cache_control = "no-store"
 
@@ -337,7 +342,7 @@ def main() -> None:
         print("  → 키가 없어 가상 건물 35동으로 된 시연 모드로 엽니다.")
     print("  끝내려면 이 창을 닫거나 Ctrl+C를 누르세요.", flush=True)
 
-    threading.Thread(target=lambda: (scoring.load_annual(), similar_fire_lsh.get_lsh_index()), daemon=True).start()  # 첫 질의를 기다리지 않게 미리 만든다
+    threading.Thread(target=lambda: (annual.load(), similar_fire_lsh.get_lsh_index()), daemon=True).start()  # 첫 질의를 기다리지 않게 미리 만든다
     def stop(*_: Any) -> None:
         raise KeyboardInterrupt
 

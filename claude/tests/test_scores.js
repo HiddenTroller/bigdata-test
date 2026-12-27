@@ -31,12 +31,19 @@ assert.equal(S.evaluate(ready, "prop", [], night), null);
 for (let n = 1; n <= steel.length; n++) for (const t of S.TARGETS) {
   const r = S.evaluate(ready, t, steel.slice(0, n), night);
   assert(r.low <= r.score && r.score <= r.high && r.probability > 0 && r.probability < 1);
-  assert.equal(r.missing.length === 0, r.low === r.high);
+  assert.equal(r.missing.length, S.BUILDING.length - new Set(steel.slice(0, n).map(i => S.BUILDING.find(g => S.GROUPS[g].includes(S.dimension(i))))).size);
 }
 assert(S.evaluate(ready, "prop", steel, night).probability > S.evaluate(ready, "prop", steel, day).probability);
 
+// 소방대가 얼마나 빨리 오는 동네인지는 건물의 속성이 아니다. 그것만으로는 점수를 만들지 않고, 모르면 다섯 구간을 똑같이 섞는다
+const [quick, late] = ["소방대 도착 매우 빠름", "소방대 도착 매우 늦음"].map(v => "동네:" + v);
+for (const t of S.TARGETS) assert.equal(S.evaluate(ready, t, [late], night), null);
+const [fast, unknown, slow] = [[...steel, quick], steel, [...steel, late]].map(b => S.evaluate(ready, "burn", b, night));
+assert(fast.probability < unknown.probability && unknown.probability < slow.probability);
+assert(unknown.low < unknown.high && !unknown.missing.length && fast.low === fast.high);
+
 // 설명: 알고 있는 조건마다 하나씩, 크기 순으로
-const why = S.contributions(ready, "prop", steel, night);
+const why = S.contributions(ready, "prop", [...steel, late], night);
 assert.deepEqual(new Set(why.map(c => c.name)), new Set(Object.keys(S.GROUPS)));
 assert(why.every((c, i) => !i || Math.abs(why[i - 1].change) >= Math.abs(c.change)));
 

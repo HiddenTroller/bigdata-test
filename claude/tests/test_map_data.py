@@ -2,11 +2,13 @@
 
 import io
 import json
+import re
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
-from scripts import bldg_hub_service, building_codes, config, demo, fire_data, regions, vworld_service
+from scripts import bldg_hub_service, building_codes, config, demo, fire_data, get_register, regions, register, scoring, vworld_service
 from tests import fake_upstream as fake
 
 VIEW = (fake.LON - 0.002, fake.LAT - 0.002, fake.LON + 0.002, fake.LAT + 0.002)
@@ -46,11 +48,24 @@ class Codes(unittest.TestCase):
         self.assertEqual(known, 360)
 
     def test_restaurant_needs_ledger_evidence(self):
-        """대장에 음식점이라고 적혀 있을 때만 음식점으로 본다"""
+        """대장의 세부 용도에 음식점이 적혀 있을 때만 음식점으로 본다"""
         items = building_codes.use_items
-        self.assertIn("장소중:음식점", items("제2종근린생활시설", "제2종근린생활시설(일반음식점)"))
-        for detail in (None, "근린생활시설", "일반음식점, 사무소"):
+        for detail in ("제2종근린생활시설(일반음식점)", "일반음식점, 사무소"):
+            self.assertIn("장소중:음식점", items("제2종근린생활시설", detail))
+        for detail in (None, "근린생활시설", "사무소"):
             self.assertNotIn("장소중:음식점", items("제2종근린생활시설", detail))
+        self.assertNotIn("장소중:음식점", items("업무시설", "일반음식점"))
+
+    def test_the_map_reads_the_register_as_the_model_did(self):
+        """대장의 설명 글을 가중치를 배운 자료와 똑같이 읽는다"""
+        for text in ("경량철골조/샌드위치판넬", "시멘트블록조, 목조", "조적조(연와)", "철골철근콘크리트조", "비닐하우스 파이프", "철근콘크리트조", "컨테이너", ""):
+            short = get_register.word(text, get_register.WALL_WORDS)
+            learned = register.describe("01001", "", "99", short, "", "")[2]
+            self.assertEqual((building_codes.wall_item("기타구조", text) or ":").split(":", 1)[1], learned, text)
+        for text in ("샌드위치판넬", "칼라강판", "스레트", "시멘트기와", "평슬라브", "컨테이너", "비닐", ""):
+            short = get_register.word(text, get_register.ROOF_WORDS)
+            learned = register.describe("01001", "", "21", "", "90", short)[3]
+            self.assertEqual((building_codes.roof_item("기타지붕", text) or ":").split(":", 1)[1], learned, text)
 
 
 class Hub(unittest.TestCase):
@@ -59,7 +74,7 @@ class Hub(unittest.TestCase):
         """대장 목록과 건물 목록을 이어 본다. 적지 않은 칸은 비어 있는 것으로 둔다."""
         site = {"sigunguCd": "99999", "bjdongCd": "12300", "bun": "0009", "ji": "0000"}
         dongs = {("99999", "12300"): bldg_hub_service.index_dong([bldg_hub_service.simplify({**site, **r}) for r in ledgers], True)}
-        blank = {"numbers": ["9999912300100090000"], "road": "", "name": "", "dong": "", "day": "", "area": None, "footprint": 100.0}
+        blank = {"numbers": ["9999912300100090000"], "road": "", "name": "", "dong": "", "use": (), "day": "", "area": None, "footprint": 100.0}
         return bldg_hub_service.link_ledgers([{**blank, **b} for b in buildings], dongs)
 
     def test_ambiguous_lot_keeps_only_shared_values(self):
@@ -90,8 +105,34 @@ class Hub(unittest.TestCase):
         (main, _), (shed, why) = self.linked(house, {"footprint": 102.0}, {"footprint": 14.0})
         self.assertEqual((main["use"], shed), ("단독주택", None))
         self.assertIn("다른 건물", why)
-        ((alone, _),) = self.linked(house, {"footprint": 14.0})
-        self.assertEqual(alone["use"], "단독주택")
+        self.assertIsNone(self.linked(house, {"footprint": 14.0})[0][0])  # 화면에 창고만 보여도 안채의 대장을 붙이지 않는다
+
+    def test_the_surest_match_comes_first(self):
+        """같은 날 승인된 공장과 부속동이 있으면, 연면적까지 같은 공장에만 공장의 대장을 붙인다. 건물을 어떤 차례로 넣어도 같다"""
+        rows = [{"mainPurpsCdNm": "공장", "useAprDay": "20050301", "totArea": 800, "archArea": 780, "etcRoof": "가"}]
+        factory, shed = {"day": "20050301", "area": 800.0, "footprint": 790.0}, {"day": "20050301", "footprint": 35.0}
+        for order in ((factory, shed), (shed, factory)):
+            found = dict(zip((b["footprint"] for b in order), self.linked(rows, *order)))
+            self.assertEqual((found[790.0][0]["use"], found[35.0][0]), ("공장", None))
+        rows.append({"mainPurpsCdNm": "창고시설", "useAprDay": "20050301", "totArea": 36, "archArea": 36, "etcRoof": "나"})
+        for order in ((factory, shed), (shed, factory)):  # 부속동의 대장이 따로 있으면 그것이 붙는다
+            found = dict(zip((b["footprint"] for b in order), self.linked(rows, *order)))
+            self.assertEqual((found[790.0][0]["roof_detail"], found[35.0][0]["roof_detail"]), ("가", "나"))
+
+    def test_equal_ledgers_are_told_apart_by_name(self):
+        """사용승인일과 연면적이 같은 동이 여럿이면 동 이름으로 고르고, 이름을 모르면 같은 값만 쓴다"""
+        rows = [{"dongNm": f"{k}동", "useAprDay": "19990101", "totArea": 9000, "grndFlrCnt": 15, "etcRoof": f"{k}"} for k in (101, 102)]
+        (named, _), (unnamed, why) = self.linked(rows, {"day": "19990101", "area": 9000.0, "dong": "102동"}, {"day": "19990101", "area": 9000.0})
+        self.assertEqual((named["roof_detail"], unnamed["roof_detail"], unnamed["floors"]), ("102", None, 15))
+        self.assertIn("2건에서 같은 값만", why)
+
+    def test_a_contradicting_use_is_another_building(self):
+        """브이월드에 창고라고 적힌 건물에 같은 대지의 공장 대장을 붙이지 않는다. 사용승인일과 연면적이 모두 같으면 용도만 바뀐 것이다"""
+        rows = [{"mainPurpsCdNm": "공장", "useAprDay": "20050301", "totArea": 800, "archArea": 100}]
+        warehouse = {"use": building_codes.use_items("창고시설")}
+        self.assertIsNone(self.linked(rows, {**warehouse, "day": "20050301"})[0][0])
+        self.assertIsNone(self.linked(rows, warehouse)[0][0])
+        self.assertEqual(self.linked(rows, {**warehouse, "day": "20050301", "area": 800.0})[0][0]["use"], "공장")
 
     def test_ledger_of_another_building_is_not_used(self):
         """사용승인일과 연면적이 모두 다르거나 도로명주소가 다른 대장은 쓰지 않는다"""
@@ -119,6 +160,9 @@ class Hub(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, words):
                 bldg_hub_service._parse(xml(code))
         self.assertEqual(bldg_hub_service._parse(json.dumps({"response": {"header": {"resultCode": "00"}, "body": {"totalCount": 0}}})), {"totalCount": 0})
+        for odd in ("", "Unexpected errors", "[]", "{}", '{"response": null}', '{"OpenAPI_ServiceResponse": {"cmmMsgHeader": {"returnReasonCode": "23"}}}', '{"response": {"header": {"resultCode": "99", "resultMsg": "SERVICE ERROR"}}}'):
+            with self.subTest(odd), self.assertRaisesRegex(bldg_hub_service.TryAgain, "^건축HUB 응답 오류: .{5,}"):  # 처음 보는 모양의 답도 까닭을 적고 다시 묻는다
+                bldg_hub_service._parse(odd)
         config._PAUSED.clear()
         self.addCleanup(config._PAUSED.clear)
         with self.assertRaisesRegex(RuntimeError, "요청 수를 넘었습니다"):
@@ -127,21 +171,44 @@ class Hub(unittest.TestCase):
             config.check_pause("building_hub")
 
     def test_either_portal_key_works_and_bursts_are_retried(self):
-        """Encoding·Decoding 키가 모두 되고, 너무 빠르다는 답이 오면 다시 묻는다"""
+        """Encoding·Decoding 키가 모두 되고, 포털이 잠깐 답하지 못하면 쉬었다가 다시 묻는다"""
         def reply(code, **body):
-            return io.BytesIO(json.dumps({"response": {"header": {"resultCode": code}, "body": body}}).encode())
+            return json.dumps({"response": {"header": {"resultCode": code}, "body": body}})
 
-        asked = []
+        def ask(key, *answers):
+            """answers를 차례로 받는다. (결과, 물은 횟수). 예외도 답이 될 수 있다."""
+            asked = []
 
-        def opener(req, timeout):
-            asked.append(req.full_url)
-            return reply("23") if len(asked) == 1 else reply("00", totalCount=0)
+            def opener(req, timeout):
+                self.assertIn("serviceKey=ab%2Bc%3D%3D&", req.full_url)
+                asked.append(answers[len(asked)])
+                if isinstance(asked[-1], Exception):
+                    raise asked[-1]
+                return io.BytesIO(asked[-1].encode())
 
-        with mock.patch.object(bldg_hub_service.urllib.request, "urlopen", opener), mock.patch.object(bldg_hub_service.time, "sleep"):
-            self.assertEqual(bldg_hub_service.fetch_dong(("11110", "10100"), "ab%2Bc%3D%3D"), ([], True))
-            self.assertEqual(bldg_hub_service.fetch_dong(("11110", "10100"), "ab+c=="), ([], True))
-        self.assertEqual(len(asked), 3)
-        self.assertTrue(all("serviceKey=ab%2Bc%3D%3D&" in url for url in asked))
+            with mock.patch.object(bldg_hub_service.urllib.request, "urlopen", opener), mock.patch.object(bldg_hub_service.time, "sleep"):
+                try:
+                    return bldg_hub_service.fetch_dong(("11110", "10100"), key), len(asked)
+                except RuntimeError as exc:
+                    return str(exc), len(asked)
+
+        fine, busy = reply("00", totalCount=0), '{"cmmMsgHeader": {"errMsg": "SERVICE ERROR"}}'  # 실제로 'response'가 없는 답이 온 적이 있다
+        denied = lambda code: urllib.error.HTTPError("https://x", code, "", {}, io.BytesIO(b"Unauthorized"))  # noqa: E731
+        for key in ("ab%2Bc%3D%3D", "ab+c=="):
+            self.assertEqual(ask(key, fine), (([], True), 1))
+        for bad in (reply("23"), busy, "", denied(502), TimeoutError()):
+            with self.subTest(bad):
+                self.assertEqual(ask("ab+c==", bad, fine), (([], True), 2))
+        self.assertEqual(ask("ab+c==", *[busy] * 4), ("건축HUB 응답 오류: SERVICE ERROR", 4))  # 계속 실패하면 까닭을 알린다
+        rows = [{"sigunguCd": "11110", "bjdongCd": "10100", "bun": f"{k}"} for k in range(1, 251)]  # 여러 쪽이면 전체 건수를 보고 끝까지 받는다
+        with mock.patch.object(bldg_hub_service, "_ask", lambda url: {"totalCount": len(rows), "items": {"item": rows[100 * (k - 1) : 100 * k]}} if (k := int(re.search(r"pageNo=(\d+)", url)[1])) else {}):
+            records, complete = bldg_hub_service.fetch_dong(("11110", "10100"), "ab+c==")
+        self.assertEqual([int(r["lot"][-8:-4]) for r in records], list(range(1, 251)))
+        self.assertTrue(complete)
+        for lasting in (reply("30"), denied(401)):
+            message, times = ask("ab+c==", lasting)
+            self.assertIn("등록되지 않은 키", message)
+            self.assertEqual(times, 1)  # 다시 물어도 같은 답이 올 오류는 되묻지 않는다
 
 
 class Viewport(unittest.TestCase):
@@ -192,11 +259,24 @@ class Viewport(unittest.TestCase):
         self.assertTrue(any("지적도" in n for n in data["meta"]["notices"]))
 
     def test_disagreeing_uses_are_shown(self):
-        """두 자료의 용도가 다르면 알려 준다"""
+        """같은 대장인데 두 자료의 용도가 다르면 건축HUB의 지금 값을 쓰고 알려 준다"""
         same = vworld_service.resolve_attributes({}, {"usability": "04000"}, {"use": "제1종근린생활시설"})
-        other = vworld_service.resolve_attributes({}, {"usability": "17000"}, {"use": "창고시설"})
+        other = vworld_service.resolve_attributes({}, {"usability": "14100"}, {"use": "제2종근린생활시설", "use_detail": "일반음식점"})
         self.assertIsNone(same["usage_conflict"])
-        self.assertEqual((other["usage"], other["usage_conflict"]), ("공장", "창고시설"))
+        self.assertEqual((other["usage"], other["usage_conflict"], other["use_class"]), ("제2종근린생활시설", "업무시설", register.use_of_building("제2종근린생활시설")))
+        self.assertIn("장소중:음식점", other["static_basket"])  # 세부 용도도 바뀐 용도의 것이다
+
+    def test_one_shape_goes_to_one_building(self):
+        """대장 도형 하나에 안채와 창고가 함께 그려져 있으면 넓게 겹친 안채에만 대장을 붙인다"""
+        def box(x0, y0, x1, y1, **properties):
+            ring = [[127 + x / 1e5, 37 + y / 1e5] for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0))]
+            return {"geometry": {"type": "Polygon", "coordinates": [ring]}, "properties": properties}
+
+        roads = [box(16, 0, 20, 4, buld_nm="창고"), box(0, 0, 15, 10, buld_nm="안채"), box(40, 0, 60, 10, buld_nm="상가")]
+        ledgers = [box(0, 0, 20, 10, pnu="집"), box(41, 1, 43, 9, pnu="계단실"), box(44, 0, 60, 10, pnu="상가")]
+        for rows in (roads, roads[::-1]):
+            merged = {m["sp"]["buld_nm"]: m["bp"].get("pnu") for m in vworld_service.merge_layers(rows, ledgers)}
+            self.assertEqual(merged, {"창고": None, "안채": "집", "상가": "상가"})
 
     def test_unknown_stays_unknown(self):
         """모르는 속성에 기본값을 넣지 않는다"""
@@ -247,11 +327,20 @@ class Upstream(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, words):
                     vworld_service.search_vworld_places("시험역")
 
+    def test_exact_names_come_first(self):
+        """이름에 찾는 말이 들어 있을 뿐인 가게보다, 이름이 똑같은 곳을 먼저 보여 준다"""
+        names = [f"국제시장 분식 {k}호점" for k in range(12)] + ["국제 시장"]
+        found = [{"title": f"<b>{n}</b>", "category": "", "address": {"road": f"부산광역시 중구 시험로 {k}"}, "point": {"x": f"{129 + k / 100}", "y": "35.1"}} for k, n in enumerate(names)]
+        with fake.installed(), mock.patch.object(vworld_service, "_search", lambda *a, **k: found):
+            self.assertEqual([r["title"] for r in vworld_service.search_vworld_places("국제시장")][:3], ["국제 시장", *names[:2]])
+
     def test_missing_weather_is_an_error_not_a_default(self):
         """날씨가 없으면 기본값을 넣지 않고 오류로 다룬다"""
-        with fake.installed(), mock.patch.object(vworld_service, "_fetch_json", lambda *a, **k: {"current": {"time": "2026-12-25T02:15"}}):
-            with self.assertRaises(vworld_service.NoData):
-                vworld_service.fetch_live_weather(37, 127)
+        full = {"time": "2026-12-25T02:15", "temperature_2m": 1, "relative_humidity_2m": 40, "wind_speed_10m": 2}
+        for broken in ({"time": full["time"]}, {**full, "relative_humidity_2m": 0}, {**full, "relative_humidity_2m": 140}, {**full, "wind_speed_10m": -1}, {**full, "temperature_2m": None}):
+            with self.subTest(broken), fake.installed(), mock.patch.object(vworld_service, "_fetch_json", lambda *a, broken=broken, **k: {"current": broken}):
+                with self.assertRaises(vworld_service.NoData):
+                    vworld_service.fetch_live_weather(37, 127)
 
     def test_example_values_are_not_keys(self):
         """.env.example의 보기 값을 키로 여기지 않는다"""
@@ -275,7 +364,8 @@ class Demo(unittest.TestCase):
         self.assertTrue(all(p["demo"] and "가상" in p["address"] for p in rows))
         station = next(p for p in rows if p["id"] == data["station"])
         self.assertIn("장소중:운수시설", station["static_basket"])
-        self.assertEqual(sum(not p["static_basket"] for p in rows), 2)
+        self.assertEqual(sum(not any(scoring.split_groups(p["static_basket"])) for p in rows), 2)  # 대장이 없는 건물
+        self.assertTrue(all(p["arrival_min"] for p in rows))
 
 
 class Regions(unittest.TestCase):

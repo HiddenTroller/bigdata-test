@@ -162,7 +162,7 @@ def main() -> None:
     everything = [fire_pipeline.build_basket(r) for r in rows]
     common = {i for i, c in Counter(i for b in everything for i in b).items() if c / len(rows) > 0.85}
     _, all_fires = mining.encode_baskets(b - common for b in everything)
-    _, fires = mining.encode_baskets(fire_data.build_basket(r) for r in building)
+    _, fires = mining.encode_baskets(f["basket"] for f in fire_data.load_building_fires()[1])  # 규칙을 만들 때와 같은 장바구니
     min_count = math.ceil(len(fires) * MIN_SUPPORT)
     out: dict[str, Any] = {"environment": f"Python {platform.python_version()} / {platform.system()} {platform.machine()}", "min_support": MIN_SUPPORT, "scans": {"apriori": 2, "pcy": 2}}
 

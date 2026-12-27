@@ -13,7 +13,7 @@ from scripts import bldg_hub_service, vworld_service
 
 CENTER = (36.6, 127.3)
 DONG = "9999900001"  # 실제로 없는 법정동 번호
-SIDO = "세종특별자치시"  # 가상 건물의 발생률은 세종의 것으로 계산한다
+TOWN = ("세종특별자치시", "조치원읍")  # 가상 건물의 발생률과 소방대 도착 시간은 세종시 조치원읍의 것으로 계산한다
 STATION = 17  # 가운데 건물
 
 # (이름, 용도 코드, 구조 코드, 지붕, 층수, 층당 면적, 세부 용도)
@@ -66,7 +66,7 @@ def demo_data() -> dict[str, Any]:
     view = (CENTER[1] - 0.01, CENTER[0] - 0.01, CENTER[1] + 0.01, CENTER[0] + 0.01)
     shops = [{"title": "시연 식당", "type_label": "일반 음식점", "road_addr": f"가상도시 시연로 {n}", "lat": 0.0, "lon": 0.0} for n in (3, 12)]
     stations = [{"name": "시연119안전센터", "address": "가상도시 시연로 40 (가상 주소)", "lat": CENTER[0] - 0.00145, "lon": CENTER[1] + 0.0007}]
-    features = vworld_service.build_features(records, view, stations, shops, dongs, SIDO)
+    features = vworld_service.build_features(records, view, stations, shops, dongs, TOWN)
     for f in features:
         f["properties"] |= {"demo": True, "address": f["properties"]["address"] + " (가상 주소)"}
     return {

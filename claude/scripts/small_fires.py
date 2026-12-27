@@ -5,11 +5,13 @@
 - 조기 진압: 소규모 가운데 신고 접수부터 완진까지 10분 이하.
 - 큰 피해:   재산피해 상위 5% (규칙·점수와 같은 기준).
 - 초기소화:  소방대가 오기 전에 무엇으로 끄려 했나 (두 번째 원자료의 초기소화활동, 2021년부터).
+- 자체진화:  소방대가 끄기 전에 꺼진 화재 (세 번째 원자료의 진압결과, 2021년부터). 전에는 '도착한 시각과 완진 시각이 같은 화재'로 어림했는데,
+             진압결과와 맞춰 보니 자체진화의 3분의 1만 여기에 들어 그 어림을 버렸다 (out["self_out"]["guess"]).
 
 원자료의 한계
 - 불이 난 곳이 실내인지 실외인지 적은 칸이 없다. 발화층은 모든 건물 화재에 적혀 있어 실내의 근거가 되지 못한다.
 - 초기소화활동은 60%가 빈칸이다. 하지 않은 것인지 적지 않은 것인지 구별할 수 없어, 빈칸을 '하지 않음'으로 부르지 않는다.
-- 누가 불을 껐는지(자체 진압 여부) 적은 칸은 없다. 소방대가 도착한 시각과 완진 시각이 같은 화재는 '도착했을 때 이미 꺼졌거나 곧 꺼진' 화재라고만 말할 수 있다.
+- 자체진화가 저절로 꺼진 것인지 사람이 끈 것인지는 적혀 있지 않다. 적는 비율이 시도마다 달라서(out["self_out"]["by_sido"]) 시도끼리 견주지 않는다.
 
 실행: python scripts/small_fires.py   →  data/small_fires.json
 """
@@ -20,6 +22,7 @@ import math
 import statistics
 import sys
 from collections import Counter
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +53,7 @@ def read() -> list[dict[str, Any]]:
     """건축물 화재에 불이 난 뒤의 값들을 붙인다. large는 재산피해가 규칙·점수와 같은 기준을 넘었는지다."""
     building = fire_data.load_building_fires()[1]
     large = fire_data.labels(building, "prop", fire_data.load_json(RULES_NAME)["metadata"]["limits"])
-    first = fire_data.read_detail("초기소화활동")
+    first, self_out = fire_data.read_detail("초기소화활동"), fire_data.read_self_out()
     fires = []
     for f, big, row in zip(building, large, filter(fire_data.is_building_fire, fire_data.iter_rows(COLUMNS)), strict=True):
         assert f["id"] == cell(row, "WRINV_NO")
@@ -59,6 +62,7 @@ def read() -> list[dict[str, Any]]:
                 **f,
                 "large": big,
                 "first": first.get(f["id"]),
+                "self": self_out.get(f["id"]),
                 "after": {f"{name}:{cell(row, column) or '기록 없음'}" for name, column in CAUSES},
                 "kitchen": cell(row, "IGTN_ISTR_LCLSF_NM") == "주방기기" or cell(row, "IGTN_DMNT_SCLSF_NM") == "음식물 조리중",
                 "electric": known(row, "IGTN_DMNT_LCLSF_NM") == "전기적 요인",
@@ -126,23 +130,74 @@ def scenes(fires: list[dict[str, Any]]) -> dict[str, Any]:
     return {"n": n, "left_out": len(fires) - n, "min_count": minimum, "prop": round(prop.total() / n, 4), "cas": round(hurt.total() / n, 4), "pair_candidates": [how_one["c2_candidates"], how_two["c2_candidates"]], "rows": rows}
 
 
+def kind(f: dict[str, Any]) -> tuple[Any, ...]:
+    return f["place"][1], fire_data.area_item(f["area"])
+
+
+def share_of(fires: Iterable[dict[str, Any]], name: str) -> float:
+    """name이 참인 비율. 모르는 것(None)은 빼고 센다."""
+    known = [f[name] for f in fires if f[name] is not None]
+    return round(sum(known) / len(known), 4)
+
+
+def ended_early(fires: list[dict[str, Any]]) -> dict[str, Any]:
+    """소방대가 끄기 전에 꺼진 화재는 얼마나 되고, 피해는 얼마나 작은가."""
+    recent = [f for f in fires if f["reach"]]  # 두 원자료가 있는 2021년부터
+    recorded = [f for f in recent if f["self"] is not None]
+    part = {name: [f for f in recorded if f["self"] == v] for name, v in (("self", True), ("crew", False))}
+    n, k = Counter(map(kind, recorded)), Counter(kind(f) for f in part["self"])
+    damage = {}
+    for name, mine in part.items():
+        # 용도와 연면적이 같은 화재로 예상한 것의 몇 배인지. 자체진화가 작은 불이 많은 용도에 몰려 있는 만큼을 뺀다
+        row: dict[str, Any] = {"n": len(mine), "median_damage_thousand_krw": statistics.median(f["prop"] for f in mine), "median_total_minutes": statistics.median(f["total"] for f in mine if f["total"] is not None)}
+        for t, hit in (("prop", lambda f: f["large"]), ("cas", lambda f: f["cas"] > 0), ("burn", lambda f: f["reach"] in WIDE)):
+            hits = Counter(kind(f) for f in recorded if hit(f))
+            row[t] = {"rate": round(sum(map(hit, mine)) / len(mine), 4), "ratio": round(sum(map(hit, mine)) / math.fsum(hits[kind(f)] / n[kind(f)] for f in mine), 2)}
+        damage[name] = row
+
+    def table(key: Callable[[dict[str, Any]], str | None], least: int) -> list[dict[str, Any]]:
+        """key마다의 비율과, 용도와 연면적이 같은 화재로 예상한 것의 몇 배인지."""
+        groups: dict[str, list[dict[str, Any]]] = {}
+        for f in recorded:
+            if name := key(f):
+                groups.setdefault(name, []).append(f)
+        return [
+            {"name": name, "n": len(g), "share": share_of(g, "self"), "ratio": round(sum(f["self"] for f in g) / math.fsum(k[kind(f)] / n[kind(f)] for f in g), 2)}
+            for name, g in groups.items() if len(g) >= least
+        ]
+
+    zero = [f for f in recorded if f["fight"] is not None]
+    guess = {"found": round(sum(f["fight"] == 0 for f in zero if f["self"]) / sum(f["self"] for f in zero), 4), "right": round(sum(f["self"] for f in zero if f["fight"] == 0) / sum(f["fight"] == 0 for f in zero), 4)}
+    return {
+        "years": [min(f["year"] for f in recent), max(f["year"] for f in recent)],
+        "n": len(recorded),
+        "share": share_of(recorded, "self"),
+        "blank": round(1 - len(recorded) / len(recent), 4),
+        "guess": guess,
+        "damage": damage,
+        "by_use": sorted(table(lambda f: None if f["place"][1].startswith("기타") else f["place"][1], 1_500), key=lambda r: -r["share"]),
+        "by_arrival": sorted(table(lambda f: next((i for i in f["basket"] if i in fire_data.ARRIVAL_ITEMS), None), 1), key=lambda r: fire_data.ARRIVAL_ITEMS.index(r["name"])),
+        "by_sido": sorted(table(lambda f: f["sido"] or None, 1), key=lambda r: -r["ratio"]),
+    }
+
+
 def first_aid(fires: list[dict[str, Any]]) -> dict[str, Any]:
-    """초기소화의 종류마다: 도착했을 때 이미 꺼져 있던 비율과 넓게 번진 비율. 용도·연면적이 같은 빈칸 화재와도 견준다.
+    """초기소화의 종류마다: 소방대가 끄기 전에 꺼진 비율과 넓게 번진 비율. 용도·연면적이 같은 빈칸 화재와도 견준다.
 
     불이 작아서 소화기로 끌 수 있었던 것일 수도 있으므로 효과라고 부르지 않는다.
     """
-    recorded = [f for f in fires if f["first"] is not None and f["reach"] and f["fight"] is not None]
+    recorded = [f for f in fires if f["first"] is not None and f["reach"] and f["self"] is not None]
     blank: dict[Any, list[int]] = {}
     for f in recorded:
         if not f["first"]:
-            n = blank.setdefault((f["place"][1], fire_data.area_item(f["area"])), [0, 0, 0])
+            n = blank.setdefault(kind(f), [0, 0, 0])
             n[0] += 1
             n[1] += f["reach"] in WIDE
-            n[2] += f["fight"] == 0
+            n[2] += f["self"]
     rows = []
     for value, name in (*FIRST_AID.items(), ("", "빈칸")):
         mine = [f for f in recorded if f["first"] == value]
-        alike = [blank[c] for f in mine if (c := (f["place"][1], fire_data.area_item(f["area"]))) in blank]
+        alike = [blank[c] for f in mine if (c := kind(f)) in blank]
         rows.append(
             {
                 "name": name,
@@ -150,8 +205,8 @@ def first_aid(fires: list[dict[str, Any]]) -> dict[str, Any]:
                 "share": round(len(mine) / len(recorded), 4),
                 "wide": round(sum(f["reach"] in WIDE for f in mine) / len(mine), 4),
                 "wide_alike": round(math.fsum(b[1] / b[0] for b in alike) / len(alike), 4),
-                "out_on_arrival": round(sum(f["fight"] == 0 for f in mine) / len(mine), 4),
-                "out_alike": round(math.fsum(b[2] / b[0] for b in alike) / len(alike), 4),
+                "self_out": share_of(mine, "self"),
+                "self_alike": round(math.fsum(b[2] / b[0] for b in alike) / len(alike), 4),
             }
         )
     return {"n": len(recorded), "years": [min(f["year"] for f in recorded), max(f["year"] for f in recorded)], "rows": rows}
@@ -171,18 +226,17 @@ def main() -> None:
     }
     for key, (label, members) in groups.items():
         n = len(members)
-        fights = [f["fight"] for f in members if f["fight"] is not None]
         out["groups"][key] = {
             "label": label,
             "n": n,
             "share": round(n / len(fires), 4),
             "kitchen": round(sum(f["kitchen"] for f in members) / n, 4),
             "electric": round(sum(f["electric"] for f in members) / n, 4),
-            "out_on_arrival": round(sum(v == 0 for v in fights) / n, 4),
+            "self_out": share_of(members, "self"),
             "median_arrival_minutes": statistics.median(f["arrive"] for f in members if f["arrive"] is not None),
             "median_total_minutes": statistics.median(f["total"] for f in members if f["total"] is not None),
         }
-        print(f"{label}: {n:,}건 ({n / len(fires):.1%}), 주방 {out['groups'][key]['kitchen']:.1%}, 전기 {out['groups'][key]['electric']:.1%}, 도착 때 꺼짐 {out['groups'][key]['out_on_arrival']:.1%}, 접수→완진 {out['groups'][key]['median_total_minutes']:.0f}분")
+        print(f"{label}: {n:,}건 ({n / len(fires):.1%}), 주방 {out['groups'][key]['kitchen']:.1%}, 전기 {out['groups'][key]['electric']:.1%}, 소방대가 끄기 전에 꺼짐 {out['groups'][key]['self_out']:.1%}, 접수→완진 {out['groups'][key]['median_total_minutes']:.0f}분")
     for name, _ in CAUSES:
         big = dict(shares(large, name, 1000))
         little = dict(shares(small, name, 1000))
@@ -195,7 +249,14 @@ def main() -> None:
             print(f"   {' + '.join(r['items'])}: {r['share']:.1%} 대 {r['other_share']:.1%} ({r['ratio']}배)")
 
     out["first_aid"] = a = first_aid(fires)
-    print(f"초기소화활동 ({a['n']:,}건): " + ", ".join(f"{r['name']} {r['share']:.1%} (넓게 번짐 {r['wide']:.1%}, 조건이 같은 빈칸 화재 {r['wide_alike']:.1%}; 도착 때 꺼짐 {r['out_on_arrival']:.1%}, {r['out_alike']:.1%})" for r in a["rows"]))
+    print(f"초기소화활동 ({a['n']:,}건): " + ", ".join(f"{r['name']} {r['share']:.1%} (넓게 번짐 {r['wide']:.1%}, 조건이 같은 빈칸 화재 {r['wide_alike']:.1%}; 소방대가 끄기 전에 꺼짐 {r['self_out']:.1%}, {r['self_alike']:.1%})" for r in a["rows"]))
+
+    out["self_out"] = e = ended_early(fires)
+    print(f"자체진화: {e['n']:,}건 가운데 {e['share']:.1%} (빈칸 {e['blank']:.1%}). 도착=완진으로 어림하면 그 가운데 {e['guess']['found']:.1%}만 찾고, 찾은 것의 {e['guess']['right']:.1%}가 맞음")
+    for name, r in e["damage"].items():
+        print(f"   {name}: 재산피해 중앙값 {r['median_damage_thousand_krw']:,.0f}천원, 완진까지 {r['median_total_minutes']:.0f}분, " + ", ".join(f"{fire_data.TARGET_NAMES[t]} {r[t]['rate']:.1%} (같은 건물의 {r[t]['ratio']}배)" for t in fire_data.TARGETS))
+    for part in ("by_use", "by_arrival", "by_sido"):
+        print("   " + ", ".join(f"{r['name']} {r['share']:.1%} ({r['ratio']}배)" for r in e[part]))
 
     out["scenes"] = s = scenes(fires)
     print(f"잦은 장면 {len(s['rows'])}가지 (셋을 모두 아는 화재 {s['n']:,}건, 평균 재산피해 {s['prop']:.1%}, 인명피해 {s['cas']:.1%}), PCY 후보 쌍 {s['pair_candidates']}")
@@ -203,7 +264,7 @@ def main() -> None:
         print(f"   {' + '.join(i.split(':', 1)[1] for i in r['items'])}: {r['n']:,}건 ({r['share']:.1%}), 재산피해 {r['prop']:.1%}, 인명피해 {r['cas']:.1%}")
 
     # 도착이 늦을수록 큰 피해가 많았나. 건물·시간·날씨가 달라서 생기는 차이는 점수 모형의 예측값으로 덜어낸다.
-    model = scoring.load_models()[0]["prop"]
+    model = scoring.load_record_models()["prop"]
     timed = sorted((f for f in fires if f["arrive"] is not None), key=lambda f: f["arrive"])
     out["arrival"] = []
     edges = [timed[len(timed) * k // 5]["arrive"] for k in range(1, 5)]

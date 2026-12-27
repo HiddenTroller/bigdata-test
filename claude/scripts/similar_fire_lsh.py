@@ -38,16 +38,17 @@ NUM_BANDS, ROWS = 15, 4
 EXACT_LIMIT = 1_000  # LSH와 전수 비교의 시간이 같아지는 집합 수는 재 보면 700~1,500개쯤이다 (benchmark.py)
 HASH_SEED = 20261208
 MAX_TOP_K = 10
-SCOPES = ("major", "all", "small", "quick")
+SCOPES = ("major", "all", "small", "quick", "self")
 REACH_ORDER = {"발화지점만 연소": 1, "발화층만 연소": 2, "다수층 연소": 3, "발화건물 전체 연소": 4, "인근 건물로 연소": 5}
 SMALL_DAMAGE, QUICK_MINUTES = 1_000, 10  # 소규모: 사상자 없음 + 재산피해 100만 원 미만. 조기 진압: 그중 접수부터 완진까지 10분 이하
+ENOUGH = 300  # 소방대가 끄기 전에 꺼진 비율은 가장 비슷한 화재부터 이만큼 모아서 낸다 (우연히 흔들리는 폭 ±2.5%p쯤)
 
 COLUMNS = (
     *fire_data.BASKET_COLUMNS, "FCLT_PLC_SCLSF_NM", "PRPT_DAM_AMT", "DTH_CNT", "INJPSN_CNT", "SO_AREA", "IGTN_DMNT_LCLSF_NM", "IGTN_DMNT_SCLSF_NM",
     "CMBS_EXPOBJ_LCLSF_NM", "CTPV_NM", "SGG_NM", "FRSTN_NM", "CNTR_NM", "PRFECT_POTFR_DT", "WRINV_NO",
 )
-# 화재 한 건을 담는 튜플의 칸 번호. LARGE는 피해가 컸던 종류들("prop", "cas", "burn")
-PID, WHEN, REGION, CENTER, PLACE, STRUCTURE, CAUSE, CAUSE_TEXT, SPREAD, PROP, DEAD, HURT, BURN, MINUTES, REACH, LARGE = range(16)
+# 화재 한 건을 담는 튜플의 칸 번호. LARGE는 피해가 컸던 종류들("prop", "cas", "burn"), SELF는 소방대가 끄기 전에 꺼졌는지(모르면 None)
+PID, WHEN, REGION, CENTER, PLACE, STRUCTURE, CAUSE, CAUSE_TEXT, SPREAD, PROP, DEAD, HURT, BURN, MINUTES, REACH, LARGE, SELF = range(17)
 
 
 def format_damage(thousand_krw: int) -> str:
@@ -91,7 +92,7 @@ class SimilarFireLSHIndex:
         use_ids = {i for t, i in self.token_id.items() if fire_data.dimension(t) in fire_data.USE_DIMENSIONS}
         seen: dict[frozenset[str], int] = {}
         texts: dict[Any, Any] = {}  # 같은 글자·지역은 한 벌만 둔다
-        reach = fire_data.read_detail("연소확대범위")
+        reach, self_out = fire_data.read_detail("연소확대범위"), fire_data.read_self_out()
         for row in fire_data.iter_rows(COLUMNS):
             if not fire_data.is_building_fire(row):
                 continue
@@ -106,7 +107,7 @@ class SimilarFireLSHIndex:
                 for use in tokens & use_ids:
                     self.by_use[use].add(pid)
             fid = len(self.fires)
-            fire = self._compact(pid, row, reach.get(row["WRINV_NO"].strip(), ""))
+            fire = self._compact(pid, row, reach.get(row["WRINV_NO"].strip(), ""), self_out.get(row["WRINV_NO"].strip()))
             self.fires.append(tuple(texts.setdefault(v, v) if isinstance(v, (str, tuple)) else v for v in fire))
             self.members[pid].append(fid)
             if fire[REGION]:
@@ -152,7 +153,7 @@ class SimilarFireLSHIndex:
         return out
 
     # ───────────── 화재 기록 ─────────────
-    def _compact(self, pid: int, row: dict[str, str], reach: str) -> tuple[Any, ...]:
+    def _compact(self, pid: int, row: dict[str, str], reach: str, self_out: bool | None) -> tuple[Any, ...]:
         known, number = fire_data.known, fire_data.to_float
         when, done = fire_data.parse_dt(row["RCPT_DT"]), fire_data.parse_dt(row["PRFECT_POTFR_DT"])
         structure = " / ".join(x for x in (known(row, "BLDG_STRCTR_NM"), known(row, "BLDG_SRTRF_NM")) if x)
@@ -179,6 +180,7 @@ class SimilarFireLSHIndex:
             round((done - when).total_seconds() / 60) if when and done and done >= when else None,
             reach,
             tuple(t for t in fire_data.TARGETS if fire_data.labels([damage], t, self.limits)[0]),
+            self_out,
         )
 
     def in_scope(self, fid: int, target: str, scope: str) -> bool:
@@ -187,6 +189,8 @@ class SimilarFireLSHIndex:
             return True
         if scope == "major":
             return target in f[LARGE]
+        if scope == "self":
+            return f[SELF] is True
         small = f[DEAD] + f[HURT] == 0 and f[PROP] < SMALL_DAMAGE
         return small if scope == "small" else small and f[MINUTES] is not None and 0 < f[MINUTES] <= QUICK_MINUTES
 
@@ -211,6 +215,7 @@ class SimilarFireLSHIndex:
             "casualties": f"사망 {f[DEAD]}명 · 부상 {f[HURT]}명" if f[DEAD] or f[HURT] else "인명피해 없음",
             "has_casualty": f[DEAD] + f[HURT] > 0,
             "minutes": f[MINUTES],
+            "self_out": f[SELF],
             "jaccard": round(similarity, 3),
             "conditions_matched": len(self.sets[f[PID]] & tokens),
             "conditions_total": len(tokens),
@@ -272,6 +277,16 @@ class SimilarFireLSHIndex:
         counts = Counter(self.fires[f][CAUSE] or "미상·기타" for f in alike)
         return {"n": len(alike), "least": round(least, 3), "causes": [{"cause": c, "count": n, "share": round(n / len(alike), 3)} for c, n in counts.most_common(top)]}
 
+    def ended_early(self, tokens: frozenset[int], use: int | None) -> dict[str, Any]:
+        """가장 비슷한 화재부터 ENOUGH건을 모아, 소방대가 끄기 전에 꺼진 비율을 구한다. 피해가 컸는지는 가리지 않는다."""
+        by_score = self._by_similarity(tokens, self.by_use[use] if use is not None else range(len(self.sets)))
+        known: list[bool] = []
+        for score in sorted(by_score, reverse=True):
+            known += [v for pid in by_score[score] for f in self.members[pid] if (v := self.fires[f][SELF]) is not None]
+            if len(known) >= ENOUGH:
+                break
+        return {"n": len(known), "share": round(sum(known) / len(known), 3) if known else None}
+
     def query(
         self, static_basket: Iterable[str], env_items: Iterable[str], address: str = "", top_k: int = 3, target: str = "prop", scope: str = "major", exact: bool = False
     ) -> dict[str, Any]:
@@ -299,7 +314,7 @@ class SimilarFireLSHIndex:
         t1 = time.perf_counter()
         found, how = self.search(tokens, use, target, scope, top_k, exact=exact, skip={f for f, _ in local}, home=set(keys))
         t2 = time.perf_counter()
-        return {
+        answer = {
             "purpose_label": purpose.split(":", 1)[1] if purpose else None,
             "target": target,
             "scope": scope,
@@ -311,16 +326,17 @@ class SimilarFireLSHIndex:
                 "cases": [self._describe(f, s, tokens, True) for f, s in local],
             },
             "similar_cases": [self._describe(f, s, tokens, self.fires[f][REGION] in keys) for f, s in found],
-            "peers": self.causes_of_alike(tokens, use, target, scope, found[-1][1]) if found else {"n": 0, "least": 0.0, "causes": []},
+            "peers": {**(self.causes_of_alike(tokens, use, target, scope, found[-1][1]) if found else {"n": 0, "least": 0.0, "causes": []}), "self_out": self.ended_early(tokens, use)},
             "stats": {
                 **how,
                 "indexed_fires": len(self.fires),
                 "distinct_sets": len(self.sets),
                 "skipped_pct": round(100 * (1 - how["compared_fires"] / len(self.fires)), 2),
                 "search_ms": round(1000 * (t2 - t1), 2),
-                "total_ms": round(1000 * (t2 - t0), 2),
             },
         }
+        answer["stats"]["total_ms"] = round(1000 * (time.perf_counter() - t0), 2)  # 발화요인과 자체진화를 세는 시간까지
+        return answer
 
 
 _LOCK = threading.Lock()

@@ -1,11 +1,13 @@
 """비슷한 화재 찾기(LSH)와 AI 체크리스트."""
 
 import json
+import re
 import unittest
 from collections import Counter
 from unittest import mock
 
-from scripts import config, fire_data, similar_fire_lsh, solar
+import fire_pipeline
+from scripts import building_codes, config, fire_data, similar_fire_lsh, solar
 from scripts.scoring import MIN_MATCH
 
 
@@ -45,6 +47,18 @@ class Similar(unittest.TestCase):
         ten = self.query(house, top_k=10)["similar_cases"]
         self.assertEqual(len(ten), 10)
         self.assertEqual([c["jaccard"] for c in ten], sorted((c["jaccard"] for c in ten), reverse=True))
+
+    def test_early_out_comes_from_the_record(self):
+        """'소방대가 끄기 전에 꺼짐'은 진압결과 칸에 적힌 것만 쓰고, 비율은 가장 비슷한 화재들에서 바로 센 값과 같다"""
+        ended, flats = fire_data.read_self_out(), ("장소대:주거", "장소중:공동주택")
+        for c in self.query(flats, scope="self", top_k=10)["similar_cases"]:
+            self.assertIs(c["self_out"], True)
+            self.assertGreaterEqual(c["date"][:4], "2021")  # 그 전에는 기록이 없다. 일찍 꺼졌어도 어림하지 않는다
+        got = self.query(flats, env=())["peers"]["self_out"]
+        other = {fire_data.WIND_ITEM, fire_data.NEIGHBORHOOD_ITEM}  # 이 조건이 더 있으면 똑같이 비슷한 화재가 아니다
+        same = [ended[f["id"]] for f in fire_data.load_building_fires()[1] if set(flats) <= f["basket"] and other.isdisjoint(f["basket"]) and f["id"] in ended]
+        self.assertEqual(got, {"n": len(same), "share": round(sum(same) / len(same), 3)})
+        self.assertGreater(got["share"], self.query(("장소대:산업시설", "장소중:창고시설"), env=())["peers"]["self_out"]["share"] * 3)
 
     def test_lsh_finds_what_the_full_scan_finds(self):
         """LSH가 더 적게 비교하고도 전수 비교와 같은 유사도를 찾는다"""
@@ -92,7 +106,7 @@ BUILDING = {"usage": "운수시설", "structure": "일반철골구조", "roof": 
 RULE = {"items": ["구조(기둥벽):철골조", "시간대:심야(00-06)"], "total_fires": 3218, "count": 912, "rate": 0.2834, "lift": 5.6684, "top_cause": "전기적 요인 (39%)"}
 CASE = {"place": "운수자동차시설 > 역사,터미널", "structure": "철골조", "cause": "부주의(담배꽁초)", "property_display": "3.3억원", "casualties": "인명피해 없음", "region": "비밀시"}
 PAYLOAD = {"target": "prop", "building": BUILDING, "result": {"score": 97.9, "grade": "A"}, "environment": ["시간대:심야(00-06)"], "rules": [RULE], "cases": [CASE]}
-GOOD = {"summary": "운수시설의 재산피해 위험을 점검합니다.", "items": [{"priority": "긴급", "title": "분전반 점검", "detail": "전기적 요인이 39%입니다. 점검 기록을 확인하세요.", "source": "R1"}] * 4}
+GOOD = {"order": [2, 1, 3]}
 
 
 def answering(*answers):
@@ -115,57 +129,82 @@ class Checklist(unittest.TestCase):
         self.assertNotIn("비밀", sent)
         self.assertIn("미확인", sent)  # 지붕
 
+    def test_ai_only_chooses_among_our_sentences(self):
+        """AI가 무엇을 답하든 화면에 나오는 문장은 우리가 자료의 값으로 만든 후보뿐이다"""
+        found = solar.candidates(solar.evidence(PAYLOAD), PAYLOAD["building"]["static_basket"])
+        self.assertGreater(len(found), 3)
+        for answer in (GOOD, {"order": [3, 2, 1], "summary": "불이 날 확률은 87%입니다.", "items": [{"title": "스프링클러가 없습니다"}]}):
+            solar._CACHE.clear()
+            with answering(answer):
+                r = solar.generate_checklist(PAYLOAD)
+            self.assertEqual(r["source"], "solar")
+            self.assertEqual(r["items"], [found[k - 1] for k in answer["order"]])
+            self.assertNotIn("87", json.dumps(r, ensure_ascii=False))
+
+    def test_sentences_hold_only_known_facts(self):
+        """점검 문장의 숫자가 모두 보낸 자료에 있고, 소방시설이 있다거나 없다고 말하지 않는다"""
+        peers = {"n": 1487, "causes": [{"cause": "미상·기타", "share": 0.4}, {"cause": "부주의", "share": 0.3}, {"cause": "전기적 요인", "share": 0.27}], "self_out": {"n": 1312, "share": 0.284}}
+        for use, items in building_codes.USE_ITEMS.items():
+            building = {**BUILDING, "usage": use, "static_basket": [*items, "구조(기둥벽):목조", "구조(지붕):샌드위치패널", "건물규모:고층(6+)", fire_data.ARRIVAL_ITEMS[4]], "arrival_min": 9.4, "built_year": 1981}
+            sent = solar.evidence({**PAYLOAD, "building": building, "peers": peers, "environment": [fire_data.TIME_NIGHT]})
+            found = solar.candidates(sent, building["static_basket"])
+            self.assertEqual(len({i["title"] for i in found}), len(found))
+            for i in found:
+                self.assertIn(i["source"], sent["근거"])
+                self.assertLessEqual(set(re.findall(r"\d+(?:\.\d+)?", i["detail"].replace(",", ""))), set(re.findall(r"\d+(?:\.\d+)?", json.dumps(sent, ensure_ascii=False))) | {"6"})  # '6층 이상'은 항목의 이름이다
+                self.assertNotRegex(i["detail"], r"(스프링클러|소화기|감지기|경보기|소화전)[^.]*(있습니다|없습니다)")
+                self.assertTrue(i["detail"].endswith(("확인하세요.", "좁아집니다.")), i)
+        self.assertNotIn("동네", " ".join(i["detail"] for i in solar.candidates(solar.evidence(PAYLOAD), [*PAYLOAD["building"]["static_basket"], fire_data.ARRIVAL_ITEMS[4]])))  # 도착 시간을 받지 못했으면 말하지 않는다
+
     def test_good_answer_is_kept_and_not_asked_again(self):
-        """검사를 통과한 답은 저장해 다시 묻지 않는다"""
+        """쓸 수 있는 답은 저장해 다시 묻지 않는다"""
         with answering(GOOD) as chat:
             first, second = solar.generate_checklist(PAYLOAD), solar.generate_checklist(PAYLOAD)
         self.assertEqual((first["source"], first["attempts"], chat.call_count), ("solar", 1, 1))
         self.assertIs(first, second)
 
-    def test_unfounded_answers_are_rejected(self):
-        """다른 용도, 다른 피해, 없는 숫자, 시설 단정, 없는 근거 번호가 든 답을 버린다"""
-        change = lambda **kw: {**GOOD, "items": [{**GOOD["items"][0], **kw}] * 4}
-        for bad, why in (
-            ({**GOOD, "summary": "학교의 재산피해"}, "다른 용도"),
-            ({**GOOD, "summary": "운수시설의 인명피해"}, "다른 피해"),
-            (change(detail="위험은 87%입니다."), "없는 숫자"),
-            (change(detail="스프링클러가 설치되어 있습니다."), "단정"),
-            (change(detail="소화기가 없습니다."), "단정"),
-            (change(source="R9"), "근거 번호"),
-            ({"summary": "요약", "items": []}, "항목"),
-            ("JSON이 아님", "JSON"),
-        ):
+    def test_wrong_choices_are_rejected(self):
+        """후보에 없는 번호, 모자라거나 넘치는 답, 모양이 다른 답을 버리고 정해진 순서로 보여 준다"""
+        for bad, why in (({"order": [1, 2, 99]}, "없는 번호"), ({"order": [1, "2", 3]}, "없는 번호"), ({"order": [True, 2, 3]}, "없는 번호"), ({"order": [1, 1, 1]}, "골라야"), ({"order": "1,2,3"}, "없는 번호"), ({"items": []}, "JSON"), ([1, 2, 3], "JSON"), ("JSON이 아님", "JSON")):
             solar._CACHE.clear()
-            with self.subTest(why), answering(bad, bad):
+            with self.subTest(bad), answering(bad, bad):
                 r = solar.generate_checklist(PAYLOAD)
                 self.assertEqual(r["source"], "basic")
                 self.assertIn(why, r["reason"])
 
     def test_one_retry_with_the_reason(self):
         """버린 까닭을 알려 주고 한 번만 다시 묻는다"""
-        with answering({**GOOD, "summary": "학교"}, GOOD) as chat:
+        with answering({"order": [99, 1, 2]}, GOOD) as chat:
             r = solar.generate_checklist(PAYLOAD)
         self.assertEqual((r["source"], r["attempts"]), ("solar", 2))
-        self.assertIn("학교", chat.call_args.args[1])
+        self.assertIn("후보에 없는 번호", chat.call_args.args[1])
 
     def test_failure_keeps_the_basic_checklist(self):
-        """AI가 실패하면 규칙과 사례로 만든 기본 체크리스트를 보여 준다"""
+        """AI가 실패해도 규칙, 비슷한 화재, 건물의 속성으로 만든 목록을 보여 준다"""
         with answering(solar.SolarError("연결 실패")):
             r = solar.generate_checklist(PAYLOAD)
         self.assertEqual((r["source"], r["reason"]), ("basic", "연결 실패"))
-        self.assertEqual([i["source"] for i in r["items"]], ["R1", "C1", "B"])
+        self.assertEqual([i["source"] for i in r["items"]][:2], ["R1", "C1"])
+        self.assertIn("모르는 속성", r["items"][-1]["title"])
         peers = {"n": 1487, "causes": [{"cause": "미상·기타", "share": 0.4}, {"cause": "부주의", "share": 0.3}, {"cause": "전기적 요인", "share": 0.27}]}
-        payload = {**PAYLOAD, "peers": peers}
         with answering(solar.SolarError("연결 실패")):
-            r = solar.generate_checklist(payload)
-        self.assertEqual([i["source"] for i in r["items"]], ["R1", "S", "B"])  # 사례 한 건보다 비슷한 화재 전체가 먼저다
+            r = solar.generate_checklist({**PAYLOAD, "peers": peers})
+        self.assertEqual([i["source"] for i in r["items"]][:2], ["R1", "S"])  # 사례 한 건보다 비슷한 화재 전체가 먼저다
         self.assertIn("1,487건에서 원인이 적힌 것 가운데 가장 많은 발화요인은 부주의 (30%)", r["items"][1]["detail"])
         self.assertNotIn("S", solar.evidence({**PAYLOAD, "peers": {**peers, "n": MIN_MATCH - 1}})["근거"])  # 몇 건으로 비율을 말하지 않는다
-        sent = solar.evidence(payload)
-        for item in r["items"]:
-            self.assertLessEqual(solar._numbers(item["detail"]), solar._numbers(json.dumps(sent, ensure_ascii=False)))
+        for n, share, said in ((312, 0.28, True), (MIN_MATCH - 1, 0.28, False), (312, None, False), (312, 0.0, False)):
+            sent = solar.evidence({**PAYLOAD, "peers": {**peers, "self_out": {"n": n, "share": share}}})
+            early = [i for i in solar.candidates(sent, PAYLOAD["building"]["static_basket"]) if i["source"] == "E"]
+            self.assertEqual([i["detail"] for i in early], ["조건이 비슷한 화재 312건 가운데 28%는 소방대가 불을 끄기 전에 꺼졌습니다. 소화기가 어디에 있는지, 쓰는 법을 아는 사람이 있는지 확인하세요."] * said)
         with mock.patch.object(config, "api_key", lambda name: ""):
             self.assertIn("UPSTAGE_API_KEY", solar.generate_checklist(PAYLOAD)["reason"])
+
+    def test_pattern_labels_are_numbers_only(self):
+        """강의용 파이프라인의 조합 분류도 번호로만 받는다"""
+        self.assertEqual(fire_pipeline.read_labels('답: {"자명": [2], "실질": [1, 4], "설명": "87%"}', 4), ["실질", "자명", "답 없음", "실질"])
+        for bad in ("없음", "[1]", '{"자명": []}', '{"자명": [5]}', '{"자명": [1], "실질": [1]}', '{"자명": "1"}', '{"자명": [[1]]}'):
+            with self.subTest(bad):
+                self.assertRaises(solar.RejectedAnswer, fire_pipeline.read_labels, bad, 4)
 
     def test_wrong_payload(self):
         """형식이 틀린 요청을 거절한다"""

@@ -6,6 +6,7 @@
 
 import argparse
 import csv
+import math
 import os
 import shutil
 import sys
@@ -18,7 +19,7 @@ from playwright.sync_api import Error, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import server  # noqa: E402
-from scripts import config  # noqa: E402
+from scripts import config, demo as demo_data  # noqa: E402
 from tests import fake_upstream as fake  # noqa: E402
 
 WAIT = 60_000
@@ -38,85 +39,128 @@ def launch(pw):
 
 
 def ready(page):
-    page.wait_for_function("document.querySelectorAll('#ic-cases .lsh-case-card').length > 0", timeout=WAIT)
+    page.wait_for_function("document.querySelectorAll('#ic-cases .case').length > 0", timeout=WAIT)
+
+
+def click_building(page, n, zoom=18, press=None):
+    """시연 건물 n번을 누른다. 건물은 캔버스에 그려져 있어서, 화면 가운데(시연역)에서 떨어진 거리로 자리를 구한다."""
+    box, (row, col), k = page.locator("#map").bounding_box(), divmod(n, 7), 256 * 2**zoom / 360
+    (press or page.mouse.click)(box["x"] + box["width"] / 2 + (col - 3) * 0.00078 * k, box["y"] + box["height"] / 2 - (row - 2) * 0.00057 * k / math.cos(math.radians(demo_data.CENTER[0])))
+
+
+def score(page):
+    """'93점 / 100점'이나 '상위 7%'에서 숫자만."""
+    return int("".join(c for c in page.inner_text("#ic-score").split("점")[0].split("%")[0] if c.isdigit()))
+
+
+def number(text):
+    return float("".join(c for c in text.replace(",", "") if c.isdigit() or c == "."))
 
 
 def demo(browser, url, shot, errors):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.on("pageerror", lambda e: errors.append(f"시연: {e}"))
+    page.on("console", lambda m: m.type == "error" and errors.append(f"시연: {m.text}"))
     page.goto(url)
     expect(page.locator("#status-text")).to_contain_text("가상 건물 35동")
-    page.mouse.click(720, 450)
+    expect(page.locator("#guide-nation")).to_contain_text("건물 1만 동에서 해마다 나는 불")
+    shot(page, "0_첫 화면")
+    click_building(page, demo_data.STATION)
     expect(page.locator("#ic-name")).to_have_text("시연역")
     ready(page)
     expect(page.locator("#ic-cases")).to_contain_text("역사,터미널")
+
+    # 처음에는 1년 동안을 보여 준다. 영수증을 위에서부터 곱하면 맨 아래 값이 된다
+    expect(page.locator("[data-basis=year]")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#ic-score")).to_contain_text("상위")
+    expect(page.locator("#map-legend .scale-head b")).to_contain_text("1년 재산피해 위험")
+    expect(page.locator("#here")).to_have_text("시연역")
+    rows = [number(v) for v in page.locator("#ic-year .sum td").all_inner_texts()]
+    product = rows[0] * math.prod(rows[1:-3])
+    assert abs(product / rows[-3] - 1) < 0.1, f"발생률의 계산이 맞지 않음: {rows}"
+    last = number(page.locator("#ic-year .sum .last td").inner_text().split("에")[1])
+    assert abs(rows[-3] * rows[-2] / 100 / last - 1) < 0.1, f"발생률 × 피해율이 맞지 않음: {rows}"
+    expect(page.locator("#ic-list")).to_contain_text("이 동네 평균")
+    expect(page.locator("#ic-list")).to_contain_text("가장 가까운 것까지")
     shot(page, "1_건물")
-    before = int(page.inner_text("#ic-score"))
+
+    # 불이 났을 때: 시간과 날씨를 바꾸면 달라지고, 되돌리면 처음과 같다
+    page.click("[data-basis=now]")
+    expect(page.locator("#weather-text")).to_contain_text("예시 조건")
+    before = score(page)
     page.click("#btn-toggle-env")
-    page.locator(".preset-btn", has_text="건조·강풍").click()
-    assert int(page.inner_text("#ic-score")) > before, "겨울 심야·건조·강풍인데 점수가 오르지 않음"
-    expect(page.locator("#weather-text")).to_contain_text("시뮬레이션 중")
+    page.locator(".preset-btn", has_text="건조, 강풍").click()
+    assert score(page) > before, "겨울 심야·건조·강풍인데 점수가 오르지 않음"
+    expect(page.locator("#weather-text")).to_contain_text("바꾼 조건")
     ready(page)
     shot(page, "2_조건 바꾸기")
+    page.click("[data-basis=year]")
+    shown = page.inner_text("#ic-score")
+    page.click("[data-basis=now]")
     page.click("#btn-reset-live")
     expect(page.locator("#weather-text")).to_contain_text("예시 조건")
-    assert int(page.inner_text("#ic-score")) == before, "되돌렸는데 점수가 처음과 다름"
+    assert score(page) == before, "되돌렸는데 점수가 처음과 다름"
     page.click("#btn-toggle-env")
-
-    # 1년 동안: 시간·날씨를 바꿔도 그대로이고, ① × ② = 결과
     page.click("[data-basis=year]")
-    expect(page.locator("#ic-grade")).to_contain_text("상위")
-    expect(page.locator("#map-legend h2")).to_contain_text("1년 위험")
-    shown = page.inner_text("#ic-score")
-    steps = [float(b.strip("건%").replace(",", "")) for b in page.locator("#ic-year .year-steps b").all_inner_texts()]
-    assert abs(steps[0] * steps[1] / 100 / steps[2] - 1) < 0.1, f"발생률 × 피해율이 맞지 않음: {steps}"
-    page.click("#btn-toggle-env")
-    page.locator(".preset-btn", has_text="건조·강풍").click()
     assert page.inner_text("#ic-score") == shown, "1년 위험이 지금 날씨에 따라 달라짐"
-    shot(page, "3_1년 동안")
-    page.click("#btn-reset-live")
-    page.click("#btn-toggle-env")
     page.click("[data-basis=now]")
 
-    page.click("#btn-toggle-score-detail")
     assert page.locator("#ic-score-detail .why").count() >= 8
+    expect(page.locator("#ic-score-detail")).to_contain_text("소방대 도착")
     for mode, name in (("cas", "인명피해"), ("burn", "확산")):
         page.click(f"[data-mode={mode}]")
-        expect(page.locator("#ic-grade")).to_contain_text(name)
-        expect(page.locator("#map-legend h2")).to_contain_text(name)
+        expect(page.locator("#ic-score-unit")).to_contain_text(name)
+        expect(page.locator("#map-legend .scale-head b")).to_contain_text(name)
+        expect(page.locator(f"#ic-bars [data-pick={mode}]")).to_have_attribute("aria-pressed", "true")
         ready(page)
+    page.click("#ic-bars [data-pick=cas]")  # 세 줄 가운데 하나를 눌러도 바뀐다
+    expect(page.locator("[data-mode=cas]")).to_have_attribute("aria-pressed", "true")
+    ready(page)
+    page.evaluate("document.querySelectorAll('details.part').forEach(d => {d.open = true;})")
     page.select_option("#scope", "quick")
     ready(page)
-    expect(page.locator("#ic-cases .lsh-case-card").first).to_contain_text("인명피해 없음")
+    expect(page.locator("#ic-cases .case").first).to_contain_text("인명피해 없음")
+    expect(page.locator("#ic-cases")).to_contain_text("소방대가 끄기 전에 꺼졌습니다")
+    page.select_option("#scope", "self")
+    page.wait_for_function("document.getElementById('ic-cases').textContent.includes('자체진화')", timeout=WAIT)
     page.check("#exact")
-    page.wait_for_function("document.getElementById('ic-cases').textContent.includes('전수:')", timeout=WAIT)
+    page.wait_for_function("document.getElementById('ic-cases').textContent.includes('전수')", timeout=WAIT)
     page.click("#btn-ai")
-    expect(page.locator("#ic-ai")).to_contain_text("기본 체크리스트")
-    assert page.locator("#ic-ai .ai-check-item").count() >= 1
+    expect(page.locator("#ic-ai")).to_contain_text("정해진 순서로 보여 주는 목록")
+    assert page.locator("#ic-ai .check").count() >= 3
     page.locator("#btn-ai").scroll_into_view_if_needed()
-    shot(page, "4_체크리스트")
+    shot(page, "4_점검 목록")
     if shot.folder:
         page.pdf(path=str(shot.folder / "건물 보고서.pdf"), format="A4", print_background=True)
     page.keyboard.press("Escape")
     expect(page.locator("#info-card")).to_be_hidden()
+    expect(page.locator("#guide")).to_be_visible()
+
+    # 눈금자의 칸을 누르면 그 등급만 진하게 남고, 다시 누르면 풀린다
+    page.click("#map-legend [data-only=A]")
+    expect(page.locator("#map-legend [data-only=A]")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#map-legend [data-only=E]")).to_have_class("off")
+    shot(page, "5_한 등급만")
+    page.click("#map-legend [data-only=A]")
+    expect(page.locator("#map-legend .off")).to_have_count(0)
 
     # 모르는 속성 채우기: 다시 계산되고, 되돌리면 처음과 같다
     page.click("[data-mode=prop]")
-    page.mouse.click(720, 715)
+    click_building(page, 3)
     expect(page.locator("#ic-fill")).to_contain_text("지붕")
-    before = page.inner_text("#ic-score")
+    before = score(page)
     page.click("#ic-fill summary")
     page.click("#btn-fill")
     expect(page.locator("#fill-note")).to_contain_text("하나 이상")
     page.select_option("#ic-fill select", "샌드위치패널")
     page.click("#btn-fill")
     expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값")
-    assert int(page.inner_text("#ic-score")) > int(before), "샌드위치패널 지붕을 넣었는데 재산피해 점수가 오르지 않음"
+    assert score(page) > before, "샌드위치패널 지붕을 넣었는데 재산피해 점수가 오르지 않음"
     ready(page)
     with page.expect_download() as got:
         page.click("#btn-csv")
     table = Path(got.value.path()).read_text(encoding="utf-8-sig").splitlines()
-    assert len(table) == 36 and "재산피해 점수" in table[0] and "1년: 1만 동당 화재" in table[0], table[0]
+    assert len(table) == 36 and "재산피해 점수" in table[0] and "1년: 1만 동당 화재" in table[0] and "소방대 도착(분)" in table[0], table[0]
     rows = list(csv.DictReader(table))
     assert [r["이름"] for r in rows if r["직접 넣은 속성"]] == ["시연 단독주택 4동"]
     for row in rows:
@@ -124,42 +168,39 @@ def demo(browser, url, shot, errors):
             if row[f"{name} 점수"]:
                 assert row[f"{name} 등급"] == "EDCBA"[min(4, int(float(row[f"{name} 점수"]) // 20))], f"점수와 등급이 어긋남: {row}"
     page.click("#btn-undo")
-    expect(page.locator("#ic-score")).to_have_text(before)
+    assert score(page) == before, "되돌렸는데 점수가 처음과 다름"
     page.keyboard.press("Escape")
-    page.mouse.click(575, 320)  # 대장이 없는 건물
-    expect(page.locator("#ic-score")).to_have_text("—")
+    click_building(page, 23)  # 대장이 없는 건물
+    expect(page.locator("#ic-score")).to_have_text("자료 부족")
     expect(page.locator("#ic-summary")).to_contain_text("위험이 낮다는 뜻이 아닙니다")
     page.click("#ic-fill summary")
     page.select_option("#ic-fill select[data-fill=usage]", "공장")
     page.fill("#ic-fill input[data-fill=total_area_m2]", "1500")
     page.click("#btn-fill")
-    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도·연면적")
-    assert page.inner_text("#ic-score").isdigit()
+    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도, 연면적")
+    assert score(page) > 0
     expect(page.locator("#ic-year")).to_contain_text("층수 자료가 없어")
-    expect(page.locator("#ic-year .year-parts")).not_to_contain_text("층")
+    expect(page.locator("#ic-year .sum th").first).not_to_contain_text("층")
     page.click("#ic-fill summary")  # 나머지를 이어서 넣어도 먼저 넣은 값이 남는다
     page.fill("#ic-fill input[data-fill=floors]", "2")
     page.click("#btn-fill")
-    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도·층수·연면적")
-    expect(page.locator("#ic-year .year-parts")).to_contain_text("공업용 · 2-4층 · 1000-3000㎡")
+    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도, 층수, 연면적")
+    expect(page.locator("#ic-year .sum th").first).to_contain_text("공업용, 2-4층, 1000-3000㎡")
     expect(page.locator("#ic-year")).not_to_contain_text("자료가 없어")
     page.keyboard.press("Escape")
 
-    page.check("#shades")
-    shot(page, "5_진하기로 구분")
-    page.uncheck("#shades")
     page.click("[data-basis=year]")
     for level, name in (("emd", "6_읍면동"), ("sgg", "7_시군구"), ("sido", "8_시도")):
         page.click(f"[data-level={level}]")
         page.wait_for_timeout(500)
         shot(page, name)
     expect(page.locator("#map-legend")).to_contain_text("1만 동")
-    page.mouse.click(810, 365)
+    page.locator("#map").click()
     expect(page.locator("#region-card")).to_be_visible()
     expect(page.locator("#rg-table")).to_contain_text("95% 구간")
-    expect(page.locator("#rg-year")).to_contain_text("인구 10만 명당 화재")
+    expect(page.locator("#rg-year")).to_contain_text("인구 10만 명당")
     page.click("[data-basis=now]")
-    expect(page.locator("#map-legend")).to_contain_text("건축물 화재 가운데")
+    expect(page.locator("#map-legend")).to_contain_text("불이 난 건물 가운데")
     page.click("#rg-zoom")
     page.wait_for_timeout(700)
     assert page.locator("[data-level=sido].active").count() == 0
@@ -167,22 +208,23 @@ def demo(browser, url, shot, errors):
     page.press("#search-input", "Enter")
     page.locator(".sr-item").first.click()
     expect(page.locator("#rg-name")).to_have_text("세종특별자치시 조치원읍")
-    expect(page.locator("#rg-sub")).to_contain_text("2020–2023년 건축물 화재")
-    expect(page.locator("#rg-note")).to_contain_text("시군구 값에 가깝게 당긴 값")
+    expect(page.locator("#rg-sub")).to_contain_text("2020–2025년 건축물 화재")
+    expect(page.locator("#rg-note")).to_contain_text("시군구 값에 가깝게 당겼고")
     expect(page.locator("#rg-year")).to_contain_text("시군구")
+    expect(page.locator("#rg-year")).to_contain_text("소방대 도착")
     shot(page, "8_읍면동 카드")
     page.fill("#search-input", "공장")
     page.click("#btn-search")
     page.locator(".sr-item", has_text="시연 공장").first.click()
     expect(page.locator("#ic-name")).to_contain_text("시연 공장")
-    expect(page.locator("#ic-rules .pcy-rule-card").first).to_contain_text("만 맞으면")
+    expect(page.locator("#ic-rules .rule").first).to_contain_text("만 맞으면")
     page.select_option("#scope", "major")
     ready(page)
     expect(page.locator("#ic-cases .peers")).to_contain_text("발화요인은")
-    page.route("**/api/ai/checklist", lambda r: r.fulfill(json={"summary": "시험", "source": "basic", "reason": "시험", "items": [{"priority": "중요", "title": "점검", "detail": "확인하세요.", "source": x} for x in ("B", "R1", "C1", "S")]}))
+    page.route("**/api/ai/checklist", lambda r: r.fulfill(json={"summary": "시험", "source": "basic", "reason": "시험", "items": [{"title": "점검", "detail": "확인하세요.", "source": x} for x in ("B", "R1", "C1", "S", "E")]}))
     page.click("#btn-ai")
-    expect(page.locator("#ic-ai .ai-check-item")).to_have_count(4)
-    for link in page.locator("#ic-ai .ai-check-item a").all():
+    expect(page.locator("#ic-ai .check")).to_have_count(5)
+    for link in page.locator("#ic-ai .check a").all():
         assert page.locator(link.get_attribute("href")).count() == 1, "근거를 누르면 갈 곳이 없음"
     page.unroute("**/api/ai/checklist")
     page.locator("#ic-rules").scroll_into_view_if_needed()
@@ -219,27 +261,32 @@ def report(browser, url, shot, errors):
 
 
 def small_screen_and_missing_files(browser, url, shot, errors):
-    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True).new_page()
     page.on("pageerror", lambda e: errors.append(f"좁은 화면: {e}"))
     page.goto(url)
     expect(page.locator("#status-text")).to_contain_text("가상 건물")
-    page.mouse.click(195, 422)
-    expect(page.locator("#info-card")).to_be_visible()
-    ready(page)
+    assert page.locator("#map").bounding_box()["height"] > 240, "지도가 너무 작음"
+    shot(page, "10_휴대전화 첫 화면")
+    for n in (demo_data.STATION, demo_data.STATION - 1):  # 카드를 아래까지 읽다가 다른 건물을 눌러도 맨 위의 값부터 보인다
+        click_building(page, n, 17, page.touchscreen.tap)
+        expect(page.locator("#info-card")).to_be_visible()
+        ready(page)
+        box = page.locator("#ic-score").bounding_box()
+        assert page.locator(".choose").bounding_box()["y"] < box["y"] < 844 - box["height"], "고른 건물의 값이 화면에 보이지 않음"
+        assert page.locator(".leaflet-tooltip").count() == 0, "손가락으로 눌렀는데 말풍선이 뜸"
+        page.evaluate("document.getElementById('board').scrollTop = 900")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "가로로 넘침"
     assert page.locator("#info-card").evaluate("e => e.scrollWidth <= e.clientWidth"), "카드가 가로로 넘침"
+    assert page.locator("#ruler").evaluate("e => e.scrollWidth <= e.clientWidth"), "눈금자가 가로로 넘침"
     shot(page, "11_휴대전화")
     page.click("#info-card [data-close]")
-    expect(page.locator("#map-legend")).to_be_hidden()
-    page.click("#btn-legend")
-    expect(page.locator("#map-legend")).to_be_visible()
-    page.click("#btn-legend")
+    expect(page.locator("#map-legend .scale")).to_be_visible()
     page.route("**/score_model.json", lambda r: r.fulfill(json={}))
     page.route("**/regions.json", lambda r: r.abort())
     page.reload()
     expect(page.locator("#warning")).to_contain_text("점수 자료를 읽지 못했습니다")
-    page.mouse.click(195, 422)
-    expect(page.locator("#ic-score")).to_have_text("—")
+    click_building(page, demo_data.STATION, 17, page.touchscreen.tap)
+    expect(page.locator("#ic-score")).to_have_text("자료 부족")
     expect(page.locator("#ic-summary")).to_contain_text("계산하지 않았습니다")
     page.unroute("**/regions.json")
     page.route("**/regions.json", lambda r: r.fulfill(json={}))  # 비어 있는 통계 파일
@@ -249,7 +296,7 @@ def small_screen_and_missing_files(browser, url, shot, errors):
     expect(page.locator("#btn-csv")).to_be_disabled()
     page.click("[data-level=building]")
     expect(page.locator("#status-text")).to_contain_text("가상 건물")
-    page.close()
+    page.context.close()
 
 
 def early_clicks(browser, url, shot, errors):
@@ -278,28 +325,28 @@ def live(browser, url, shot, errors):
     page.route("**/api/vworld/wmts/**", lambda r: r.fulfill(content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg"/>'))
     page.goto(url)
     expect(page.locator("#weather-text")).to_contain_text("-3.4℃")
-    expect(page.locator("#weather-text")).to_contain_text("심야·겨울")
+    expect(page.locator("#weather-text")).to_contain_text("겨울 심야")
     page.fill("#search-input", "시험역")
     page.press("#search-input", "Enter")
     page.locator(".sr-item", has_text="시험역").click()
     expect(page.locator("#status-text")).to_contain_text("4동")
     page.wait_for_timeout(600)
-    page.mouse.click(640, 420)
+    page.locator("#map").click(position={k: page.locator("#map").bounding_box()[v] / 2 - d for k, v, d in (("x", "width", 0), ("y", "height", 5))})
     expect(page.locator("#info-card")).to_be_visible()
     ready(page)
-    expect(page.locator("#ic-list")).to_contain_text("대장 연결")
+    expect(page.locator("#ic-list")).to_contain_text("이어진 대장")
     shot(page, "12_키가 있을 때")
 
     def drag(dx, dy):
-        page.mouse.move(500, 600)
+        page.mouse.move(900, 600)
         page.mouse.down()
-        page.mouse.move(500 + dx, 600 + dy, steps=5)
+        page.mouse.move(900 + dx, 600 + dy, steps=5)
         page.mouse.up()
         page.wait_for_timeout(700)
 
     drag(-40, -30)  # 조금 옮겨 그 건물이 화면에 남아 있으면 카드도 그대로다
     expect(page.locator("#info-card")).to_be_visible()
-    expect(page.locator("#ic-cases .lsh-case-card").first).to_be_visible()
+    expect(page.locator("#ic-cases .case").first).to_be_attached()
     expect(page.locator("#btn-csv")).to_be_enabled()
     page.route("**/api/vworld/buildings?*", lambda r: r.fulfill(status=502, json={"error": "브이월드 오류: 시험"}))
     drag(-160, -200)  # 조회에 실패하면 앞 화면의 카드도 표도 남지 않는다
@@ -317,6 +364,26 @@ def live(browser, url, shot, errors):
     page.locator(".sr-item", has_text="시험역").click()
     expect(page.locator("#status-text")).to_contain_text("4동")
     expect(page.locator("#btn-csv")).to_be_enabled()
+
+    # 멀리 옮기면 앞 자리의 날씨를 이곳의 것처럼 두지 않는다
+    page.click("[data-basis=now]")
+    expect(page.locator("#weather-text")).to_contain_text("실시간: -3.4℃")
+    waiting = []
+    page.route("**/api/weather?*", lambda route: waiting.append(route))
+    page.route("**/api/vworld/search?*", lambda r: r.fulfill(json={"items": [{"title": "먼 곳", "address": "부산", "category": "", "lat": 35.1, "lon": 129.03}]}))
+    page.fill("#search-input", "먼 곳")
+    page.press("#search-input", "Enter")
+    page.locator(".sr-item", has_text="먼 곳").click()
+    expect(page.locator("#weather-text")).to_contain_text("날씨를 받는 중, 그동안 예시 조건: 봄 주간")
+    while not waiting:
+        page.wait_for_timeout(50)
+    waiting[0].fulfill(status=502, json={"error": "시험"})
+    expect(page.locator("#weather-text")).to_contain_text("날씨를 받지 못해 예시 조건")
+    page.unroute("**/api/weather?*")
+    expect(page.locator("#btn-reset-live")).to_have_text("날씨 다시 받기")
+    page.click("#btn-reset-live")
+    expect(page.locator("#weather-text")).to_contain_text("실시간: -3.4℃")
+    expect(page.locator("#btn-reset-live")).to_be_hidden()
     page.close()
 
 

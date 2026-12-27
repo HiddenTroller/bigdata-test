@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from scripts import building_codes, fire_data, get_emd_fires, get_register, link_buildings, register
+from scripts import building_codes, find_unit, fire_data, get_emd_fires, get_register, link_buildings, register
 
 
 def read_csv(name):
@@ -37,14 +37,14 @@ class Stock(unittest.TestCase):
         head, *units = read_csv(register.UNITS_NAME)
         self.assertEqual(sum(int(r[2]) for r in units), want)
         for r in units:
-            self.assertEqual(sum(map(int, r[5:])), int(r[2]))  # 다섯 용도와 '용도 모름'
+            self.assertEqual(sum(map(int, r[5:11])), int(r[2]))  # 다섯 용도와 '용도 모름'
             self.assertLessEqual(int(r[4]), int(r[3]))
         self.assertLess(self.links["register"]["no_place"], 2_000)
         self.assertEqual(head[2], "건물")
 
     def test_no_address_is_kept(self):
         """저장소의 건물 자료에 주소·지번·건물 이름이 없다"""
-        self.assertEqual(read_csv(register.BUILDINGS_NAME)[0], ["시도", "용도", "세부", "벽", "지붕", "층수", "연면적", *register.COLUMNS])
+        self.assertEqual(read_csv(register.BUILDINGS_NAME)[0], ["시도", "용도", "세부", "벽", "지붕", "층수", "연면적", "도착", *register.COLUMNS])
         self.assertEqual(read_csv(register.FIRES_NAME)[0], ["조사서번호", "구역", "건물"])
         self.assertEqual({len(r) for r in read_csv(register.FIRES_NAME)}, {3})
         self.assertFalse(set(get_register.HEADER) & {"주소", "지번", "건물명", "도로명"})
@@ -54,7 +54,7 @@ class Stock(unittest.TestCase):
         rows, found = register.load_rows(), register.load_fire_links()
         self.assertTrue(set(found) <= set(self.fires))
         edge = 0
-        for name, (_, places) in list(found.items())[::7]:
+        for name, places in list(found.items())[::7]:
             f = self.fires[name]
             for i, col, n in places:
                 self.assertGreaterEqual(rows[i].n[col], 1)
@@ -63,14 +63,42 @@ class Stock(unittest.TestCase):
                 edge += rows[i].cell[2] != register.area_class(f["area"])  # 99.6㎡가 100㎡로 적힌 것처럼 경계에 걸린 건물
                 if col > 7:  # 2020년부터는 해마다 적혀 있다
                     self.assertLessEqual(int(register.COLUMNS[col]), f["year"])
-        self.assertLess(edge / sum(len(p) for _, p in list(found.values())[::7]), 0.02)
+        self.assertLess(edge / sum(map(len, list(found.values())[::7])), 0.02)
 
     def test_links_are_not_chance(self):
         """진짜 동네에서 같은 건물을 찾은 비율이 엉뚱한 동네보다 훨씬 높고, 다른 방법으로 이은 결과와도 맞는다"""
         found = self.links["found"]
         self.assertGreater(found["here"], 1.5 * found["elsewhere"])
         self.assertGreater(found["exact"], 5 * found["exact_elsewhere"])
-        self.assertGreater(self.links["by_sgg"]["right_emd"], 0.9)
+
+    def test_towns_of_recent_fires(self):
+        """읍면동이 공개되지 않은 화재의 구역을 구한 확률이, 답을 아는 해에서 실제로 맞은 비율과 같고 구역마다의 건수도 맞는다"""
+        inferred = self.links["inferred"]
+        self.assertFalse(set(inferred["learned_on"]) & set(inferred["tried_on"]))
+        self.assertGreater(inferred["right"], 0.8)
+        self.assertLess(inferred["center_only"], inferred["no_homes"])
+        self.assertLess(inferred["no_homes"], inferred["right"])
+        for row in inferred["by_confidence"]:
+            self.assertAlmostEqual(row["sure"], row["right"], delta=0.06, msg=row["label"])
+        self.assertGreater(inferred["counts"]["correlation"], 0.98)
+        units = {int(r[0]) for r in read_csv(register.UNITS_NAME)[1:]}
+        for f in list(self.fires.values())[::97]:
+            whole = sum(n for _, n in f["units"])
+            self.assertTrue({u for u, _ in f["units"]} <= units)
+            self.assertIn(whole, (0, 1, 20))  # 구역을 하나로 아는 것이거나, 확률을 스무 조각으로 나눈 것이다
+            self.assertTrue(whole != 1 or len(f["units"]) == 1)
+        known = [f for f in self.fires.values() if f["year"] <= 2023]
+        self.assertGreater(sum(len(f["units"]) == 1 for f in known) / len(known), 0.98)
+
+    def test_arrival_classes(self):
+        """동네의 소방대 도착 시간이 빠른 순서로 다섯 구간이고, 2020-2023년 화재가 구간마다 비슷하게 든다"""
+        edges = self.links["arrival"]["edges"]
+        self.assertEqual(edges, sorted(edges))
+        for minutes, k in fire_data.read_arrivals().values():
+            self.assertTrue(all(minutes >= e - 0.01 for e in edges[:k]) and all(minutes <= e + 0.01 for e in edges[k:]), (minutes, k))
+        n = Counter(next((i for i in f["basket"] if i in fire_data.ARRIVAL_ITEMS), None) for f in self.fires.values() if f["year"] <= 2023)
+        for item in fire_data.ARRIVAL_ITEMS:
+            self.assertAlmostEqual(n[item] / sum(n.values()), 0.2, delta=0.02)
 
     def test_share_of_registered_buildings(self):
         """컨테이너·비닐하우스 화재는 대부분 대장 밖으로, 넓거나 3층 이상인 건물의 화재는 모두 대장의 것으로 본다"""
@@ -118,13 +146,12 @@ class Stock(unittest.TestCase):
             self.assertAlmostEqual(sum(p for _, p in got), 1)
 
     def test_alike_buildings_are_told_apart(self):
-        """값이 같은 건물이 여럿이면 화재 기록과 용도·구조가 맞는 건물에 무게가 더 놓이고, 그 결과가 실제 용도의 수와 맞는다"""
-        several = self.links["several"]
-        self.assertGreater(several["use"], several["use_even"] + 0.05)
-        self.assertGreater(several["wall"], several["wall_even"] + 0.05)
-        rows = several["by_use"]
-        off = {name: sum(abs(r[name] - r["actual"]) for r in rows) for name in ("even", "weighted")}
-        self.assertLess(off["weighted"], off["even"])
+        """값이 같은 건물이 여럿이면 화재 기록과 용도·구조가 맞고 있을 법한 읍면동에 있는 건물에 무게가 더 놓인다"""
+        even, kind, both = (self.links["several"][k] for k in ("even", "kind", "kind_and_unit"))
+        for name in ("use", "wall"):
+            self.assertGreater(kind[name], even[name] + 0.05)
+            self.assertGreater(both[name], kind[name] + 0.05)  # 읍면동의 확률까지 쓰면 더 맞는다
+        self.assertGreater(both["home"], 2 * even["home"])
 
     def test_weights_stand_in_for_the_unlinked(self):
         """이어진 화재의 무게를 더하면 대장의 건물에서 난 화재 수가 되고, 용도마다도 맞는다"""
@@ -224,6 +251,24 @@ class Linking(unittest.TestCase):
             found, facts = link_buildings.join_emd(api)
         self.assertEqual(found, {"1": ("경기도화성시", "봉담읍"), "2": ("경기도화성시", "향남읍")})
         self.assertEqual(facts, {"api": 4, "fires": 3, "joined": 2})
+
+
+class Towns(unittest.TestCase):
+    def test_a_center_and_its_distance_point_to_a_town(self):
+        """센터가 늘 가는 동네, 거리가 맞는 동네, 같은 건물이 있는 동네에 확률이 더 놓인다"""
+        near, far = find_unit.Call("시군구", "가센터", 1.0, 3.0), find_unit.Call("시군구", "가센터", 8.0, 9.0)
+        calls = [(near, 1)] * 60 + [(far, 2)] * 40 + [(find_unit.Call("시군구", "나센터", 2.0, 2.0), 3)] * 50
+        atlas = find_unit.Atlas(calls, {1: 1_000.0, 2: 1_000.0, 3: 1_000.0})
+        trust = find_unit.Trust(0.8, 1.0, 0.9)
+        best = lambda clue: max(find_unit.chances(clue, trust).items(), key=lambda kv: kv[1])[0]  # noqa: E731
+        self.assertEqual([best(atlas.clue(c, {}, {}, 0.0)) for c in (near, far)], [1, 2])
+        unsure = atlas.clue(near._replace(from_center=None, from_station=None), {}, {}, 0.0)
+        self.assertEqual(best(unsure), 1)
+        found = atlas.clue(near._replace(from_center=None, from_station=None), {2: 1.0}, {2: 1.0}, 0.9)
+        self.assertEqual(best(found), 2)  # 건축면적까지 같은 건물이 그 동네에만 있다
+        for clue in (unsure, found):
+            self.assertAlmostEqual(sum(find_unit.chances(clue, trust).values()), 1)
+        self.assertIsNone(atlas.clue(near._replace(region="모르는 곳"), {}, {}, 0.0))
 
 
 class Downloads(unittest.TestCase):

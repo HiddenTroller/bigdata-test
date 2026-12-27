@@ -4,7 +4,7 @@ import math
 import random
 import unittest
 
-from scripts import building_codes, fire_data, logistic, metrics, occurrence, regions, register, scoring, vworld_service
+from scripts import annual, building_codes, fire_data, metrics, occurrence, regions, register, vworld_service
 from scripts.fire_data import TARGETS
 from scripts.occurrence import AREAS, FLOORS, TABLES, USES, YEARS
 
@@ -191,52 +191,67 @@ class Rates(unittest.TestCase):
 class Year(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.annual = scoring.load_annual()
+        cls.annual = annual.load()
         cls.cell = (2, 0, 4)
 
     def test_risk_is_rate_times_damage(self):
         """1년 위험 = 발생률 × 지은 때와 세부 용도의 배수 × 피해율이고, 점수는 전국 건물 가운데의 백분위다"""
-        look = self.annual.occurrence.look("공장", built_year=1985)
-        r = self.annual.result(STEEL, "경기도", self.cell, look)
+        crew = fire_data.ARRIVAL_ITEMS[3]
+        r = self.annual.result([*STEEL, crew], "경기도", self.cell, "공장", 1985)
         rate = self.annual.occurrence.exact("경기도", self.cell) * self.annual.occurrence.looks["era"]["1980년대"]
         self.assertEqual(r["looks"], [["1980년대", self.annual.occurrence.looks["era"]["1980년대"]]])
         self.assertAlmostEqual(r["fires"], 1e4 * rate, places=1)
         for t in TARGETS:
-            model = self.annual.models[t]
-            average = math.fsum(share * model.probability([*STEEL, *items]) for items, share in self.annual.mix)
-            shift, by_damage, by_rate = self.annual.correction[t]
-            by_hand = scoring.sigmoid(shift + by_damage * math.log(average / (1 - average)) + by_rate * math.log(1e4 * rate))
-            self.assertAlmostEqual(r[t]["share"], by_hand, places=5)
-            self.assertAlmostEqual(r[t]["count"], 1e4 * rate * by_hand, places=2)
-            self.assertEqual(r[t]["grade"], scoring.annual_grade(r[t]["score"]))
+            share, (times, power) = self.annual.models[t].probability([*STEEL, crew, "세부용도:공장", "다섯용도:공업용", "지은때:1980년대"]), self.annual.pulls[t]
+            by_hand = times * (rate * share) ** power
+            self.assertAlmostEqual(r[t]["count"], 1e4 * by_hand, places=2)
+            self.assertAlmostEqual(r[t]["share"], by_hand / rate, places=5)
+            self.assertEqual(r[t]["grade"], annual.grade_of(r[t]["score"]))
         self.assertEqual(r["unknown"], [])
-        self.assertEqual(self.annual.result(STEEL, "경기도", (2, None, 4))["unknown"], ["층수"])
-        self.assertIsNone(self.annual.result([], "경기도", self.cell))
+        self.assertEqual(self.annual.result(STEEL, "경기도", (2, None, 4), "공장")["unknown"], ["층수"])
+        for nothing in ([], [crew]):  # 동네만 알고 건물을 모르면 점수를 내지 않는다
+            self.assertIsNone(self.annual.result(nothing, "경기도", self.cell))
         self.assertIsNone(self.annual.result(STEEL, "", self.cell))
 
-    def test_correction_keeps_the_average(self):
-        """대장의 조건으로 매긴 피해율을 이어진 화재에 맞추면, 그 화재들의 평균이 실제 비율과 같아진다"""
-        limits, (rates, raw), era = fire_data.load_json("pcy_rules.json")["metadata"]["limits"], self.annual.values(), self.annual.by_era()
-        fires = fire_data.load_building_fires()[1]
+    def test_unknown_parts_are_averaged_over_real_buildings(self):
+        """받지 못한 속성은 대장에서 나머지 조건이 같은 건물들의 비율대로 평균한다. 도착 시간을 모르면 다섯 구간을 섞는다"""
+        known = [*STEEL, "세부용도:공장", "다섯용도:공업용", "지은때:1980년대"]
+        no_roof = [i for i in known if not i.startswith("구조(지붕)")] + [fire_data.ARRIVAL_ITEMS[2]]
+        options = self.annual.combos.options(no_roof)
+        self.assertGreater(len(options), 3)
+        self.assertIn((), [extra for extra, _ in options])  # 대장에도 지붕이 적혀 있지 않은 건물이 실제로 있다
+        self.assertAlmostEqual(sum(share for _, share in options), 1)
         for t in TARGETS:
-            known = fire_data.labelled(fires, t)
-            hurt = fire_data.labels(known, t, limits)
-            hits, rest = (register.spots([f for f, y in zip(known, hurt) if y == side]) for side in (True, False))
-            actual = math.fsum(w for *_, w in hits)
-            predicted = math.fsum(w * self.annual.correct(t, raw[t][i], rates[i] * era[col]) for _, i, col, w in (*hits, *rest))
-            self.assertAlmostEqual(predicted / actual, 1, places=3)
-        points = [(1.0, x, z) for x in (-3.0, -1.0, 0.5) for z in (0.0, 1.0, 4.0)]
-        for got, want in zip(logistic.recalibrate([(p, 1000.0, 1000 * scoring.sigmoid(-0.5 + 0.8 * p[1] - 0.2 * p[2])) for p in points]), (-0.5, 0.8, -0.2)):
-            self.assertAlmostEqual(got, want)
+            m = self.annual.models[t]
+            self.assertAlmostEqual(self.annual.share(t, no_roof), math.fsum(share * m.probability([*no_roof, *extra]) for extra, share in options), places=6)
+            self.assertAlmostEqual(self.annual.share(t, known), sum(m.probability([*known, i]) for i in fire_data.ARRIVAL_ITEMS) / 5, places=6)
 
-    def test_time_and_weather_shares_add_up(self):
-        """1년 평균에 쓰는 시간·날씨 조합의 비율을 더하면 1이다"""
-        self.assertAlmostEqual(sum(share for _, share in self.annual.mix), 1, places=6)
+    def test_damage_shares_match_the_fires_they_were_learned_from(self):
+        """대장의 조건으로 배운 피해율을 배운 화재에서 평균하면 실제 비율과 같다"""
+        limits, fires = fire_data.load_json("pcy_rules.json")["metadata"]["limits"], fire_data.load_building_fires()[1]
+        values = annual.Values(self.annual.models, self.annual.occurrence)
+        for t in TARGETS:
+            placed = annual.place(fires, t, limits)
+            actual = math.fsum(w for (_, _, hurt), w in placed.items() if hurt)
+            self.assertAlmostEqual(math.fsum(w * values.share(t, i, k) for (i, k, _), w in placed.items()) / actual, 1, places=3)
+
+    def test_large_values_are_pulled_to_the_average(self):
+        """부풀려진 정도를 정해 놓고 만든 자료에서 그 값을 되찾고, 당겨도 전국의 건수는 그대로다"""
+        rng = random.Random(3)
+        folds = [{k: (1.0, n * math.exp(k / annual.STEP), n * level * math.exp(0.9 * k / annual.STEP)) for k in range(-160, -40) for n in (rng.uniform(1e3, 1e6),)} for level in (0.5, 0.7)]
+        self.assertAlmostEqual(annual.slope(folds), 0.9, places=6)
+        values, homes = annual.Values(self.annual.models, self.annual.occurrence), list(annual.population())
+        for t in TARGETS:
+            before = math.fsum(n * values.yearly(t, i, k) for i, k, n in homes)
+            values.set_pulls({t: self.annual.pulls[t][1]}, homes)
+            self.assertAlmostEqual(math.fsum(n * values.yearly(t, i, k) for i, k, n in homes) / before, 1, places=6)
+            self.assertAlmostEqual(values.pulls[t][0] / self.annual.pulls[t][0], 1, places=4)
+            self.assertTrue(0.8 < self.annual.pulls[t][1] < 1.05)
 
     def test_levels(self):
         """1년 기준 등급은 전국 건물의 상위 1·5·20·50%에서 나뉜다"""
-        self.assertEqual([scoring.annual_grade(s) for s in (100, 99, 98.9, 95, 80, 79.9, 50, 49.9, 0)], list("AABBCDDEE"))
-        cuts = scoring.weighted_cuts([(1.0, 900.0), (2.0, 90.0), (3.0, 10.0)])
+        self.assertEqual([annual.grade_of(s) for s in (100, 99, 98.9, 95, 80, 79.9, 50, 49.9, 0)], list("AABBCDDEE"))
+        cuts = annual.weighted_cuts([(1.0, 900.0), (2.0, 90.0), (3.0, 10.0)])
         self.assertEqual((cuts[499], cuts[898], cuts[900], cuts[988], cuts[990]), (1.0, 1.0, 2.0, 2.0, 3.0))
 
     def test_filling_in_what_the_register_lacks(self):
@@ -245,7 +260,7 @@ class Year(unittest.TestCase):
         done = vworld_service.fill_attributes(base, {"usage": "단독주택", "structure": "철골조", "roof": "샌드위치패널", "floors": 1, "total_area_m2": 700})
         self.assertEqual(done["filled"], ["구조", "지붕", "층수", "연면적"])  # 용도는 이미 알고 있어 바꾸지 않는다
         self.assertEqual(sorted(done["static_basket"]), sorted(STEEL))
-        self.assertEqual(done["annual"], self.annual.result(STEEL, "경기도", self.cell))
+        self.assertEqual(done["annual"], self.annual.result(STEEL, "경기도", self.cell, "공장"))
         empty = vworld_service.fill_attributes({**base, "static_basket": [], "use_class": None}, {"usage": "공장"})
         self.assertEqual((empty["filled"], empty["static_basket"], empty["use_class"]), (["용도"], STEEL[:2], 2))
 

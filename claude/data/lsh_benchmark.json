@@ -1,7 +1,7 @@
 {
  "n_fires": 148338,
  "distinct_sets": 42110,
- "build_seconds": 8.75,
+ "build_seconds": 10.12,
  "n_queries": 330,
  "uses": [
   "근린생활시설",
@@ -17,10 +17,10 @@
   "판매시설"
  ],
  "exact": {
-  "median_ms": 1.655,
-  "mean_ms": 2.015
+  "median_ms": 2.989,
+  "mean_ms": 4.235
  },
- "exact_without_use_ms": 13.58,
+ "exact_without_use_ms": 29.35,
  "grid": [
   {
    "bands": 20,
@@ -30,30 +30,30 @@
    "recall": 1.0,
    "same_id": 1.0,
    "candidate_share": 0.8429,
-   "median_ms": 2.595,
-   "mean_ms": 2.796
+   "median_ms": 5.279,
+   "mean_ms": 6.313
   },
   {
    "bands": 10,
    "rows": 3,
    "hashes": 30,
    "threshold": 0.464,
-   "recall": 0.9929,
+   "recall": 0.9939,
    "same_id": 0.9727,
    "candidate_share": 0.3807,
-   "median_ms": 0.994,
-   "mean_ms": 1.189
+   "median_ms": 1.845,
+   "mean_ms": 2.604
   },
   {
    "bands": 13,
    "rows": 3,
    "hashes": 39,
    "threshold": 0.425,
-   "recall": 0.9949,
+   "recall": 0.996,
    "same_id": 0.9818,
    "candidate_share": 0.4226,
-   "median_ms": 1.157,
-   "mean_ms": 1.318
+   "median_ms": 2.318,
+   "mean_ms": 2.961
   },
   {
    "bands": 20,
@@ -63,19 +63,19 @@
    "recall": 0.999,
    "same_id": 0.997,
    "candidate_share": 0.5415,
-   "median_ms": 1.494,
-   "mean_ms": 1.682
+   "median_ms": 2.386,
+   "mean_ms": 3.018
   },
   {
    "bands": 10,
    "rows": 4,
    "hashes": 40,
    "threshold": 0.562,
-   "recall": 0.9515,
-   "same_id": 0.8949,
+   "recall": 0.9535,
+   "same_id": 0.898,
    "candidate_share": 0.174,
-   "median_ms": 0.333,
-   "mean_ms": 0.488
+   "median_ms": 0.523,
+   "mean_ms": 0.881
   },
   {
    "bands": 15,
@@ -83,21 +83,21 @@
    "hashes": 60,
    "threshold": 0.508,
    "recall": 0.9848,
-   "same_id": 0.9495,
+   "same_id": 0.9505,
    "candidate_share": 0.2461,
-   "median_ms": 0.509,
-   "mean_ms": 0.652
+   "median_ms": 0.645,
+   "mean_ms": 0.905
   },
   {
    "bands": 20,
    "rows": 4,
    "hashes": 80,
    "threshold": 0.473,
-   "recall": 0.9939,
-   "same_id": 0.9737,
+   "recall": 0.9949,
+   "same_id": 0.9747,
    "candidate_share": 0.2761,
-   "median_ms": 0.629,
-   "mean_ms": 0.764
+   "median_ms": 0.952,
+   "mean_ms": 1.346
   },
   {
    "bands": 25,
@@ -107,8 +107,8 @@
    "recall": 0.998,
    "same_id": 0.9859,
    "candidate_share": 0.3353,
-   "median_ms": 0.819,
-   "mean_ms": 0.934
+   "median_ms": 1.111,
+   "mean_ms": 1.325
   },
   {
    "bands": 15,
@@ -116,10 +116,10 @@
    "hashes": 75,
    "threshold": 0.582,
    "recall": 0.9495,
-   "same_id": 0.8939,
+   "same_id": 0.896,
    "candidate_share": 0.1228,
-   "median_ms": 0.223,
-   "mean_ms": 0.296
+   "median_ms": 0.237,
+   "mean_ms": 0.356
   },
   {
    "bands": 20,
@@ -127,10 +127,10 @@
    "hashes": 100,
    "threshold": 0.549,
    "recall": 0.9737,
-   "same_id": 0.9354,
+   "same_id": 0.9364,
    "candidate_share": 0.1575,
-   "median_ms": 0.318,
-   "mean_ms": 0.397
+   "median_ms": 0.357,
+   "mean_ms": 0.488
   }
  ],
  "chosen": {
@@ -139,10 +139,10 @@
   "hashes": 60,
   "threshold": 0.508,
   "recall": 0.9848,
-  "same_id": 0.9495,
+  "same_id": 0.9505,
   "candidate_share": 0.2461,
-  "median_ms": 0.509,
-  "mean_ms": 0.652
+  "median_ms": 0.645,
+  "mean_ms": 0.905
  },
  "rule": "같은 용도 안 후보 비율 25% 이하 가운데 재현율이 가장 높은 조합",
  "rule_choice": [
@@ -158,22 +158,22 @@
    "recall": 1.0,
    "same_id": 1.0,
    "candidate_share": 0.8429,
-   "median_ms": 2.595,
-   "mean_ms": 2.796
+   "median_ms": 5.279,
+   "mean_ms": 6.313
   },
   {
    "bands": 10,
    "rows": 4,
    "hashes": 40,
    "threshold": 0.562,
-   "recall": 0.9515,
-   "same_id": 0.8949,
+   "recall": 0.9535,
+   "same_id": 0.898,
    "candidate_share": 0.174,
-   "median_ms": 0.333,
-   "mean_ms": 0.488
+   "median_ms": 0.523,
+   "mean_ms": 0.881
   }
  ],
- "break_even_sets": 874,
+ "break_even_sets": 527,
  "exact_limit": 1000,
  "environment": "Python 3.13.18 / Linux x86_64"
 }

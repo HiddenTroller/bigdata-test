@@ -35,7 +35,7 @@ LARGE = {"주거", "생활서비스", "판매,업무시설", "산업시설", "�
 MIDDLE = {"단독주택", "공동주택", "음식점", "판매시설", "일반업무", "공장시설", "창고시설", "교육시설"}
 WALLS = {"철근콘크리트조", "벽돌조", "철골조", "샌드위치패널조", "목조"}
 ROOFS = {"슬라브가": "슬라브가", "샌드위치패널": "샌드위치패널", "스레트가": "스레트가", "와가": "기와", "한식기와": "기와", "시멘트기와": "기와"}
-COLUMNS = (*fire_data.FIRE_COLUMNS, "GRNDS_ARVL_DT")
+COLUMNS = fire_data.FIRE_COLUMNS
 REPORTED = {"n_train": 101_220, "limit": 48_492, "pairs": 477, "above": 176, "passed": 130, "passed_train": 2.72, "passed_test": 2.68, "passed_kept": 130, "rejected": 46, "rejected_train": 1.68, "rejected_test": 1.56, "rejected_kept": 34}
 
 
@@ -130,7 +130,7 @@ def main() -> None:
         "submitted": ("제출 실험 그대로", experiment(fires(loose, submitted_basket, least=2), submitted_pair)),
         "no_arrival": ("불이 난 뒤에 생기는 '출동도착' 제외", experiment(fires(loose, submitted_basket, "출동도착", 2), submitted_pair)),
         "building_only": ("화재유형이 '건축,구조물'인 화재만", experiment(fires(strict, submitted_basket, "출동도착"), submitted_pair)),
-        "now": ("지금의 항목(누락·표기 차이 수정)과 쌍 조건", experiment(fires(strict, fire_data.build_basket), fire_data.is_valid_pair)),
+        "now": ("지금의 항목(누락·표기 차이 수정, 소방대 도착은 빼고)과 쌍 조건", experiment(fires(strict, fire_data.build_basket), fire_data.is_valid_pair)),
     }
     out = {"reported": REPORTED, "steps": {k: {"label": label, **r} for k, (label, r) in steps.items()}}
     first = out["steps"]["submitted"]

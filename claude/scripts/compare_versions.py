@@ -3,13 +3,13 @@
 판마다 검증 문서에 적힌 숫자를 그냥 나란히 놓으면 안 된다. 큰 피해의 기준과 건물 화재의 정의가 달라 문제의 난이도 자체가 다르다.
 여기서는 각 판의 코드로 2020-2023년 화재를 배우고 2024-2025년 건축물 화재 48,865건에 점수를 매기게 한 뒤, 같은 정답으로 채점한다.
 정답을 지금 기준 하나로만 두면 지금 판에 유리하다. 그래서 예전 판들의 기준으로도 똑같이 채점한다.
-- 재산피해: 물가와 기록 방식을 맞춘 기준(지금), 기록된 금액의 건축물 화재 상위 5%(직전 판), 기록된 금액의 전체 화재 상위 5%(처음 두 판)
-- 확산: 번진 범위(지금), 소실면적 상위 5%(직전 판까지)
+- 재산피해: 물가와 기록 방식을 맞춘 기준(지금), 기록된 금액의 건축물 화재 상위 5%(4차 판), 기록된 금액의 전체 화재 상위 5%(처음 두 판)
+- 확산: 번진 범위(지금), 소실면적 상위 5%(4차 판까지)
 
 - 앞선 판의 코드는 이 저장소의 git 기록에서 꺼내 임시 폴더에서 그대로 돌린다. 고치지 않는다.
 - 예전 판의 물리 배점 30점(노후도·밀집도·업소)은 화재 기록에 값이 없어 계산할 수 없다.
 
-실행: python scripts/compare_versions.py [--main <minkipper 저장소의 final 폴더>]   →  data/comparison.json   (약 3분)
+실행: python scripts/compare_versions.py [--main <minkipper 저장소의 final 폴더>]   →  data/comparison.json   (약 4분)
 --main을 주지 않으면 팀 원본과의 비교는 저장된 결과를 그대로 둔다.
 """
 
@@ -90,6 +90,7 @@ VERSIONS = {
     "claude": ("claude 폴더 첫 판 (79b015a)", ("79b015a", "claude"), CLAUDE_FOLDER),
     "revised": ("chat-gpt 폴더 재수정판 (79b015a)", ("79b015a", "chat-gpt"), REVISED_FOLDER),
     "before": ("물가·시도를 맞추기 전 (6ad940c)", ("6ad940c", "claude"), REVISED_FOLDER),
+    "linked": ("동네를 넣기 전 (4a2acbd)", ("4a2acbd", "claude"), REVISED_FOLDER),
 }
 
 
@@ -110,7 +111,7 @@ def from_git(commit: str, folder: str, where: Path) -> Path:
 
 
 def own_report(folder: Path) -> dict[str, Any]:
-    """직전 판이 자기 기준으로 적어 둔 검증 결과에서, 기준을 고치면 달라져야 할 것만 옮긴다: 시도를 넣었을 때의 AUC와 예측 평균."""
+    """4차 판이 자기 기준으로 적어 둔 검증 결과에서, 기준을 고치면 달라져야 할 것만 옮긴다: 시도를 넣었을 때의 AUC와 예측 평균."""
     targets = json.loads((folder / "data" / "validation_report.json").read_text(encoding="utf-8"))["targets"]
     return {t: {**{k: r["methods"][k]["auc"] for k in ("map", "with_region")}, **{k: r["methods"]["map"][k] for k in ("mean_predicted", "observed")}} for t, r in targets.items()}
 
@@ -159,11 +160,11 @@ def main() -> None:
     area = fire_data.top_share_limit(f["burn"] for f in fire_data.by_years(fires, TRAIN_YEARS))
     questions = {
         "prop_now": ("prop", f"재산피해 상위 5%, 물가와 시도마다의 기록 방식을 맞춘 금액 ({limits['prop']:,.0f}천원 이상, 지금 기준)", fire_data.labels(test, "prop", limits)),
-        "prop_before": ("prop", f"재산피해 상위 5%, 기록된 금액 ({before:,.0f}천원 이상, 직전 판의 기준)", [f["prop"] >= before for f in test]),
+        "prop_before": ("prop", f"재산피해 상위 5%, 기록된 금액 ({before:,.0f}천원 이상, 4차 판의 기준)", [f["prop"] >= before for f in test]),
         "prop_old": ("prop", f"재산피해 전체 화재의 상위 5%, 기록된 금액 ({oldest:,.0f}천원 이상, 처음 두 판의 기준)", [f["prop"] >= oldest for f in test]),
         "cas": ("cas", "사상자 1명 이상", fire_data.labels(test, "cas", limits)),
         "burn": ("burn", "건물 전체·여러 층·옆 건물까지 번짐 (지금 기준)", fire_data.labels(test, "burn", limits)),
-        "burn_before": ("burn", f"소실면적 {area:,.0f}㎡ 이상 (상위 5%, 직전 판까지의 기준)", [f["burn"] >= area for f in test]),
+        "burn_before": ("burn", f"소실면적 {area:,.0f}㎡ 이상 (상위 5%, 4차 판까지의 기준)", [f["burn"] >= area for f in test]),
     }
     out: dict[str, Any] = {"train_years": list(TRAIN_YEARS), "test_years": list(TEST_YEARS), "n_test": len(test), "versions": {**kept.get("versions", {}), **versions}, "questions": {}}
     for q, (target, text, flags) in questions.items():

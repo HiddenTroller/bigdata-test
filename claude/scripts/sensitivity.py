@@ -7,7 +7,7 @@
 2. 지금 방식:         최소 지지도, 유의수준, 보정 여부
 3. 피해 기준:         상위 5%를 10%·1%로 바꿨을 때 순위와 등급이 얼마나 유지되나
 4. 물리 배점 30점:    화재 기록에 없는 노후도·밀집도·업소 점수가 등급을 얼마나 흔들 수 있나
-5. 조건:              시도를 넣거나, 습도·풍속을 빼거나, 시간·날씨를 모두 빼거나, 연면적을 공식 통계의 구간 대신 사분위수로 나눴을 때
+5. 조건:              시도를 넣거나, 습도·풍속을 빼거나, 시간·날씨를 모두 빼거나, 소방대 도착 시간을 빼거나, 연면적을 공식 통계의 구간 대신 사분위수로 나눴을 때
 
 실행: python scripts/sensitivity.py   →  data/sensitivity.json   (약 5분)
 """
@@ -39,7 +39,8 @@ SUPPORTS = (0.005, 0.01, 0.02, 0.05)
 ALPHAS = (0.01, 0.05, 0.10)
 SHARES = (0.10, 0.05, 0.01)
 OLD_CUTS = (30, 45, 60, 75)  # 예전 등급 경계 (E/D/C/B/A)
-CONDITIONS = ("시도를 더함", "습도·풍속을 뺌", "시간·날씨를 모두 뺌", "연면적을 사분위수로 나눔")
+LEFT_OUT = {"습도·풍속을 뺌": {"습도", "풍속"}, "시간·날씨를 모두 뺌": fire_data.ENV_DIMENSIONS, "소방대 도착을 뺌": {"동네"}}
+CONDITIONS = ("시도를 더함", *LEFT_OUT, "연면적을 사분위수로 나눔")
 
 
 def changed(fires: list[dict[str, Any]], train: list[dict[str, Any]], how: str) -> list[dict[str, Any]]:
@@ -50,8 +51,7 @@ def changed(fires: list[dict[str, Any]], train: list[dict[str, Any]], how: str) 
         areas = sorted(f["area"] for f in train if f["area"])
         edges = [areas[len(areas) * k // 4] for k in (1, 2, 3)]
         return [{**f, "basket": frozenset(i for i in f["basket"] if not i.startswith("연면적:")) | ({f"연면적:Q{bisect_right(edges, f['area']) + 1}"} if f["area"] else set())} for f in fires]
-    out = {"습도", "풍속"} if how == "습도·풍속을 뺌" else fire_data.ENV_DIMENSIONS
-    return [{**f, "basket": frozenset(i for i in f["basket"] if fire_data.dimension(i) not in out)} for f in fires]
+    return [{**f, "basket": frozenset(i for i in f["basket"] if fire_data.dimension(i) not in LEFT_OUT[how])} for f in fires]
 
 
 def auc(scores: list[float], y: list[bool]) -> float:

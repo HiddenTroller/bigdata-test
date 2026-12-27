@@ -1,0 +1,176 @@
+{
+ "fires2015": {
+  "fires": 26300,
+  "found_town": 0.9743,
+  "conditions": [
+   "장소",
+   "소방대 도착"
+  ],
+  "targets": {
+   "prop": {
+    "later": {
+     "fires": 48865,
+     "rate": 0.05,
+     "auc": 0.7749,
+     "ci95": [
+      0.7652,
+      0.7846
+     ]
+    },
+    "before": {
+     "fires": 26300,
+     "rate": 0.05,
+     "auc": 0.752,
+     "ci95": [
+      0.7381,
+      0.766
+     ]
+    }
+   },
+   "cas": {
+    "later": {
+     "fires": 48865,
+     "rate": 0.0578,
+     "auc": 0.616,
+     "ci95": [
+      0.6057,
+      0.6263
+     ]
+    },
+    "before": {
+     "fires": 26300,
+     "rate": 0.0437,
+     "auc": 0.6102,
+     "ci95": [
+      0.5942,
+      0.6262
+     ]
+    }
+   }
+  }
+ },
+ "gyeongnam": {
+  "lots": 37305,
+  "single": 16173,
+  "fires": 3103,
+  "calm": 13070,
+  "auc": 0.6542,
+  "auc_area_only": 0.6562,
+  "by_area": [
+   {
+    "label": "100㎡미만",
+    "fires": 732,
+    "calm": 4953,
+    "actual": 0.62,
+    "expected": 0.37
+   },
+   {
+    "label": "100-200㎡",
+    "fires": 528,
+    "calm": 3343,
+    "actual": 0.67,
+    "expected": 0.62
+   },
+   {
+    "label": "200-300㎡",
+    "fires": 253,
+    "calm": 1226,
+    "actual": 0.87,
+    "expected": 0.82
+   },
+   {
+    "label": "300-500㎡",
+    "fires": 514,
+    "calm": 1988,
+    "actual": 1.09,
+    "expected": 1.44
+   },
+   {
+    "label": "500-1000㎡",
+    "fires": 402,
+    "calm": 951,
+    "actual": 1.78,
+    "expected": 2.09
+   },
+   {
+    "label": "1000-3000㎡",
+    "fires": 353,
+    "calm": 456,
+    "actual": 3.26,
+    "expected": 3.77
+   },
+   {
+    "label": "3000-10000㎡",
+    "fires": 206,
+    "calm": 125,
+    "actual": 6.94,
+    "expected": 9.33
+   },
+   {
+    "label": "10000㎡이상",
+    "fires": 115,
+    "calm": 28,
+    "actual": 17.3,
+    "expected": 14.49
+   }
+  ],
+  "by_use": {
+   "주거용": {
+    "fires": 1481,
+    "calm": 8965,
+    "auc": 0.5636
+   },
+   "상업용": {
+    "fires": 1205,
+    "calm": 2635,
+    "auc": 0.6894
+   },
+   "공업용": {
+    "fires": 117,
+    "calm": 293,
+    "auc": 0.6001
+   },
+   "교육·사회용": {
+    "fires": 91,
+    "calm": 198,
+    "auc": 0.6874
+   },
+   "기타": {
+    "fires": 209,
+    "calm": 979,
+    "auc": 0.5382
+   }
+  },
+  "years": {
+   "actual": 1778,
+   "expected": 1484,
+   "by_use": [
+    {
+     "label": "주거용",
+     "actual": 923,
+     "expected": 707
+    },
+    {
+     "label": "상업용",
+     "actual": 437,
+     "expected": 395
+    },
+    {
+     "label": "공업용",
+     "actual": 192,
+     "expected": 192
+    },
+    {
+     "label": "교육·사회용",
+     "actual": 66,
+     "expected": 42
+    },
+    {
+     "label": "기타",
+     "actual": 160,
+     "expected": 148
+    }
+   ]
+  }
+ }
+}

@@ -1,12 +1,15 @@
-"""지도에 쓰는 점수 모형을 2020-2025년 화재 전체로 만든다.
+"""지도에 쓰는 모형을 2020-2025년 화재 전체로 만든다.
 
+- '불이 났을 때'의 점수(at_fire.py)와 '1년 동안'의 피해율(annual.py)은 모두 화재를 대장의 건물에 이어 놓고 대장의 조건으로 배운다.
+  '1년 동안'의 점수 경계는 건축물대장의 807만 동을 위험 순서로 놓아 구한다. 발생률은 data/occurrence.json을 쓴다 (occurrence.py를 먼저 돌린다).
+- 구역 통계의 '조건으로 예상'은 그 지역에서 난 화재의 기록에 적힌 조건으로 구하므로, 화재 기록으로 배운 모형도 따로 만들어 둔다.
 - 규제 세기 C는 data/validation_report.json에 적힌, 2020-2023년 교차검증으로 고른 값을 쓴다 (validate_scores.py를 먼저 돌린다).
-- 성능은 여기서 재지 않는다. 배우는 데 쓴 화재로 재면 실제보다 좋게 나온다. 성능은 validate_scores.py의 시간 분할 결과다.
-- 등급별 실제 피해율은 시간 분할 검증(2024-2025년)에서 가져와 범례에 쓴다.
+- 성능은 여기서 재지 않는다. 배우는 데 쓴 화재로 재면 실제보다 좋게 나온다. 범례에 적는 등급마다의 실제 비율은 validate_scores.py의
+  시간 분할 결과다.
 - 확산은 번진 범위가 적힌 2021년 이후의 화재로만 배운다.
-- '1년 동안' 점수의 경계는 건축물대장의 807만 동을 위험 순서로 놓아 구한다. 발생률은 data/occurrence.json을 쓴다 (occurrence.py를 먼저 돌린다).
 
-실행: python scripts/build_model.py   →  data/score_model.json
+실행: python scripts/build_model.py
+      →  data/score_model.json (화면이 읽는 것), data/annual_model.json (서버가 읽는 것), data/record_model.json (구역 통계를 만들 때 읽는 것)
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts import fire_data, occurrence, register, scoring  # noqa: E402
+from scripts import annual, at_fire, fire_data, occurrence, register, scoring  # noqa: E402
 from scripts.fire_data import AREA_ITEMS, TARGET_DEFS, TARGET_NAMES, TARGETS  # noqa: E402
 from scripts.mine_pcy_bonferroni_rules import RULES_NAME, passed_rules  # noqa: E402
 
@@ -40,27 +43,23 @@ def main() -> None:
     meta = rules["metadata"]
     if meta["n_fires"] != len(fires):
         sys.exit("규칙 파일이 지금 원자료와 다릅니다. mine_pcy_bonferroni_rules.py를 다시 돌리세요.")
-    targets, models = {}, {}
+    chosen, targets, recorded, by_year = validation["selection"], {}, {}, {}
     for t in TARGETS:
-        known = fire_data.labelled(fires, t)
-        y = fire_data.labels(known, t, meta["limits"])
-        checked = validation["targets"][t]
-        model, _ = scoring.fit_model(known, y, meta["frequent_items"], passed_rules(rules["pairs"], t), checked["c"])
-        scoring.attach_cuts(model, fires)
-        models[t] = model
+        rule_set, known = passed_rules(rules["pairs"], t), fire_data.labelled(fires, t)
+        cases = at_fire.place(fires, t, meta["limits"])
+        model, _ = at_fire.learn(cases, meta["frequent_items"], rule_set, chosen["map_c"][t]["chosen"])
         targets[t] = {
             "name": TARGET_NAMES[t],
             "definition": TARGET_DEFS[t],
-            "base_rate": round(sum(y) / len(y), 6),
-            "checked_grades": checked["grades"],
+            "base_rate": round(at_fire.base_rate(cases), 6),
+            "checked_grades": validation["map"]["targets"][t]["grades"],
             **model.spec,
         }
-        print(f"{TARGET_NAMES[t]}: 항목 {len(model.items)}개 + 쌍 {len(model.pairs)}개, C={checked['c']}, 평균 {sum(y) / len(y):.2%}, 예측 범위 {scoring.sigmoid(model.cuts[0]):.2%} ~ {scoring.sigmoid(model.cuts[-1]):.2%}")
-    filled, mix, rates = scoring.Combos.from_fires(fires), scoring.env_mix(fires), occurrence.load()
-    combos = filled.to_json()
-    annual = scoring.Annual(models, filled, rates, mix)
-    annual.learn_correction(fires, meta["limits"])
-    annual.set_cuts()
+        recorded[t] = scoring.fit_model(known, fire_data.labels(known, t, meta["limits"]), meta["frequent_items"], rule_set, chosen["c"][t]["chosen"])[0].spec
+        by_year[t] = annual.learn(annual.place(fires, t, meta["limits"]), meta["frequent_items"], rule_set, chosen["year_c"][t]["chosen"])[0]
+        print(f"{TARGET_NAMES[t]}: 항목 {len(model.items)}개 + 쌍 {len(model.pairs)}개, C={model.spec['c']}, 평균 {targets[t]['base_rate']:.2%}, 예측 범위 {scoring.sigmoid(model.cuts[0]):.2%} ~ {scoring.sigmoid(model.cuts[-1]):.2%}. 1년 동안은 항목 {len(by_year[t].items)}개 + 쌍 {len(by_year[t].pairs)}개, C={by_year[t].spec['c']}")
+    combos = at_fire.combos(fires).to_json()
+    yearly = annual.Annual.from_models(by_year, occurrence.load(), {t: chosen["year_c"][t]["slope"] for t in TARGETS})
     links = register.load_links()
 
     def per_year(part: list[dict], hits: list[bool]) -> float:
@@ -75,10 +74,10 @@ def main() -> None:
         scoring.MODEL_NAME,
         {
             "metadata": {
-                "method": "PCY 빈발 항목 + 본페로니 통과 쌍 → L2 로지스틱 회귀 → 백분위",
+                "method": "PCY 빈발 항목 + 본페로니 통과 쌍 → 대장의 건물에 이은 화재로 배운 L2 로지스틱 회귀 → 백분위 (scripts/at_fire.py)",
                 "years": meta["years"],
                 "n_fires": len(fires),
-                "score": "과거 건축물 화재 가운데 예측 피해율이 이보다 낮은 화재의 비율(%)",
+                "score": "대장의 건물에서 난 과거 화재 가운데 예측 피해율이 이보다 낮은 화재의 비율(%)",
                 "grade": "점수를 20점씩 5등분",
                 "checked_on": validation["test_years"],
                 "limits": meta["limits"],
@@ -90,18 +89,23 @@ def main() -> None:
             "min_match": scoring.MIN_MATCH,
             "range": list(scoring.RANGE),
             "annual": {
-                "definition": "건물 1만 동에서 한 해에 나는 건수 = 발생률(화재 수 ÷ 건축물대장에서 센 건물 수) × 불이 났을 때의 예측 피해율",
+                "definition": "건물 1만 동에서 한 해에 나는 건수 = 발생률(화재 수 ÷ 건축물대장에서 센 건물 수) × 불이 났을 때 피해가 클 비율(대장의 조건으로 배운 것)",
                 "score": "전국 건물 가운데 이 값이 이보다 낮은 건물의 비율(%)",
-                "levels": list(scoring.ANNUAL_LEVELS),
-                "correction": annual.correction,  # 대장의 조건으로 매긴 피해율의 로그 오즈에 쓰는 (절편, 예측에 곱하는 수, 발생률의 로그에 곱하는 수)
+                "levels": list(annual.LEVELS),
                 "mean": mean,
                 "checked_grades": {t: validation["nation"]["targets"][t]["grades"] for t in TARGETS},
             },
             "targets": targets,
         },
-        {"combos": combos, "annual_cuts": {k: [float(f"{v:.7g}") for v in cuts] for k, cuts in annual.cuts.items()}, "env_mix": [[list(items), round(share, 8)] for items, share in mix]},
+        {"combos": combos},
     )
-    print(f"저장: data/{scoring.MODEL_NAME} (모르는 속성을 채울 건물 조합 {len(combos['rows']):,}가지)")
+    fire_data.save_json(
+        annual.ANNUAL_NAME,
+        {"metadata": {"method": "대장의 건물에 이은 화재로, 대장에 적힌 조건만 써서 배운 L2 로지스틱 회귀 (scripts/annual.py)", "years": meta["years"], "limits": meta["limits"], "pull": "발생률 × 피해율 = v일 때 첫째 수 × v^둘째 수"}, "pulls": {t: [float(f"{v:.6g}") for v in by] for t, by in yearly.pulls.items()}, "targets": {t: m.spec for t, m in yearly.models.items()}},
+        {"combos": yearly.combos.to_json(), "cuts": {k: [float(f"{v:.7g}") for v in cuts] for k, cuts in yearly.cuts.items()}},
+    )
+    fire_data.save_json(scoring.RECORD_NAME, {"metadata": {"method": "화재 기록에 적힌 조건으로 배운 L2 로지스틱 회귀. 구역 통계의 '조건으로 예상'에만 쓴다", "years": meta["years"], "limits": meta["limits"]}, "targets": recorded})
+    print(f"저장: data/{scoring.MODEL_NAME} (모르는 속성을 채울 건물 조합 {len(combos['rows']):,}가지), data/{annual.ANNUAL_NAME} ({len(yearly.combos.counts):,}가지)")
 
 
 if __name__ == "__main__":

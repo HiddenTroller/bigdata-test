@@ -54,16 +54,29 @@
   2025
  ],
  "best": "matched",
+ "rulers": {
+  "all": "용도·연면적·번진 범위·진압 시간이 모두 같은 화재",
+  "reach": "번진 범위만 같은 화재",
+  "minutes": "진압 시간만 같은 화재"
+ },
  "methods": {
   "recorded": {
    "label": "기록된 금액에 전국 한 기준 (고치기 전)",
    "chosen_on": {
-    "gap": 1.53,
+    "all": 1.271,
+    "chance": 1.141,
+    "reach": 1.308,
+    "minutes": 1.471,
+    "mean": 1.35,
     "rank_30": 0.58,
     "rank_60": 0.58
    },
    "confirmed_on": {
-    "gap": 1.623,
+    "all": 1.403,
+    "chance": 1.091,
+    "reach": 1.449,
+    "minutes": 1.593,
+    "mean": 1.482,
     "rank_30": 0.61,
     "rank_60": 0.55
    }
@@ -71,25 +84,41 @@
   "price": {
    "label": "물가만 맞추고 전국 한 기준",
    "chosen_on": {
-    "gap": 1.547,
+    "all": 1.288,
+    "chance": 1.146,
+    "reach": 1.316,
+    "minutes": 1.488,
+    "mean": 1.364,
     "rank_30": 0.59,
     "rank_60": 0.6
    },
    "confirmed_on": {
-    "gap": 1.662,
-    "rank_30": 0.57,
-    "rank_60": 0.51
+    "all": 1.439,
+    "chance": 1.097,
+    "reach": 1.494,
+    "minutes": 1.63,
+    "mean": 1.521,
+    "rank_30": 0.58,
+    "rank_60": 0.52
    }
   },
   "own": {
    "label": "시도마다 상위 5%",
    "chosen_on": {
-    "gap": 1.382,
+    "all": 1.349,
+    "chance": 1.133,
+    "reach": 1.454,
+    "minutes": 1.318,
+    "mean": 1.374,
     "rank_30": 0.05,
     "rank_60": 0.1
    },
    "confirmed_on": {
-    "gap": 1.322,
+    "all": 1.326,
+    "chance": 1.091,
+    "reach": 1.436,
+    "minutes": 1.285,
+    "mean": 1.349,
     "rank_30": 0.2,
     "rank_60": 0.1
    }
@@ -97,27 +126,64 @@
   "amount": {
    "label": "넓게 번진 화재의 금액으로 배율을 구함",
    "chosen_on": {
-    "gap": 1.317,
+    "all": 1.078,
+    "chance": 1.144,
+    "reach": 1.112,
+    "minutes": 1.258,
+    "mean": 1.149,
     "rank_30": 0.66,
     "rank_60": 0.68
    },
    "confirmed_on": {
-    "gap": 1.375,
-    "rank_30": 0.75,
-    "rank_60": 0.67
+    "all": 1.177,
+    "chance": 1.095,
+    "reach": 1.216,
+    "minutes": 1.34,
+    "mean": 1.245,
+    "rank_30": 0.72,
+    "rank_60": 0.63
    }
   },
-  "matched": {
-   "label": "조건이 같은 화재의 비율로 배율을 구함 (지금)",
+  "reach": {
+   "label": "번진 범위가 같은 화재끼리 견줘 배율을 구함",
    "chosen_on": {
-    "gap": 1.279,
+    "all": 1.04,
+    "chance": 1.143,
+    "reach": 1.0,
+    "minutes": 1.221,
+    "mean": 1.087,
     "rank_30": 0.71,
     "rank_60": 0.74
    },
    "confirmed_on": {
-    "gap": 1.325,
+    "all": 1.128,
+    "chance": 1.094,
+    "reach": 1.101,
+    "minutes": 1.296,
+    "mean": 1.175,
     "rank_30": 0.77,
     "rank_60": 0.7
+   }
+  },
+  "matched": {
+   "label": "번진 범위와 진압 시간이 모두 같은 화재끼리 견줘 배율을 구함 (지금)",
+   "chosen_on": {
+    "all": 1.0,
+    "chance": 1.144,
+    "reach": 1.114,
+    "minutes": 1.123,
+    "mean": 1.079,
+    "rank_30": 0.84,
+    "rank_60": 0.85
+   },
+   "confirmed_on": {
+    "all": 1.113,
+    "chance": 1.095,
+    "reach": 1.205,
+    "minutes": 1.233,
+    "mean": 1.184,
+    "rank_30": 0.78,
+    "rank_60": 0.69
    }
   }
  },
@@ -126,12 +192,20 @@
    "label": "소실면적 73㎡ 이상 (상위 5%, 고치기 전)",
    "rate": 0.046,
    "chosen_on": {
-    "gap": 1.472,
+    "all": 1.392,
+    "chance": 1.071,
+    "reach": 1.331,
+    "minutes": 1.459,
+    "mean": 1.394,
     "rank_30": -0.17,
     "rank_60": -0.12
    },
    "confirmed_on": {
-    "gap": 1.519,
+    "all": 1.444,
+    "chance": 1.093,
+    "reach": 1.385,
+    "minutes": 1.496,
+    "mean": 1.442,
     "rank_30": -0.04,
     "rank_60": -0.04
    }
@@ -140,12 +214,20 @@
    "label": "건물 전체·여러 층·옆 건물까지 번짐 (지금)",
    "rate": 0.1323,
    "chosen_on": {
-    "gap": 1.383,
+    "all": 1.0,
+    "chance": 1.052,
+    "reach": 1.0,
+    "minutes": 1.366,
+    "mean": 1.122,
     "rank_30": 0.9,
     "rank_60": 0.9
    },
    "confirmed_on": {
-    "gap": 1.449,
+    "all": 1.0,
+    "chance": 1.069,
+    "reach": 1.0,
+    "minutes": 1.429,
+    "mean": 1.143,
     "rank_30": 0.86,
     "rank_60": 0.82
    }
@@ -201,175 +283,202 @@
    "reach": 0.0245
   }
  ],
- "limit": 52530.2,
+ "limit": 52223.9,
  "before_limit": 51323.0,
+ "known_years": [
+  2021,
+  2022,
+  2023,
+  2024,
+  2025
+ ],
+ "map": {
+  "before": {
+   "all": 1.38,
+   "chance": 1.06,
+   "reach": 1.387,
+   "minutes": 1.565,
+   "mean": 1.444,
+   "rank_30": 0.54,
+   "rank_60": 0.52
+  },
+  "after": {
+   "all": 1.0,
+   "chance": 1.061,
+   "reach": 1.118,
+   "minutes": 1.143,
+   "mean": 1.087,
+   "rank_30": 0.88,
+   "rank_60": 0.87
+  }
+ },
  "sido": {
   "제주특별자치도": {
    "fires": 2131,
-   "ratio": 1.759,
-   "limit": 92401,
+   "ratio": 1.929,
+   "limit": 100740,
    "before": 0.0634,
-   "after": 0.0413,
+   "after": 0.0371,
    "zero": 0.0141,
    "wide": 0.1312,
    "over_hour": 0.0798
   },
   "경기도": {
    "fires": 33888,
-   "ratio": 1.632,
-   "limit": 85729,
+   "ratio": 1.725,
+   "limit": 90086,
    "before": 0.0933,
-   "after": 0.0701,
+   "after": 0.0681,
    "zero": 0.0017,
    "wide": 0.1542,
    "over_hour": 0.1069
   },
-  "세종특별자치시": {
-   "fires": 840,
-   "ratio": 1.443,
-   "limit": 75801,
-   "before": 0.056,
-   "after": 0.0476,
-   "zero": 0.0143,
-   "wide": 0.1261,
-   "over_hour": 0.1119
-  },
-  "강원특별자치도": {
-   "fires": 6564,
-   "ratio": 1.375,
-   "limit": 72229,
-   "before": 0.0657,
-   "after": 0.052,
-   "zero": 0.0169,
-   "wide": 0.2032,
-   "over_hour": 0.1482
-  },
-  "충청북도": {
-   "fires": 5397,
-   "ratio": 1.19,
-   "limit": 62511,
-   "before": 0.0815,
-   "after": 0.0769,
-   "zero": 0.007,
-   "wide": 0.2368,
-   "over_hour": 0.1214
-  },
   "대전광역시": {
    "fires": 3508,
-   "ratio": 1.166,
-   "limit": 61250,
+   "ratio": 1.419,
+   "limit": 74106,
    "before": 0.0268,
-   "after": 0.0254,
+   "after": 0.0205,
    "zero": 0.0288,
    "wide": 0.0468,
    "over_hour": 0.0359
   },
+  "충청북도": {
+   "fires": 5397,
+   "ratio": 1.416,
+   "limit": 73949,
+   "before": 0.0815,
+   "after": 0.065,
+   "zero": 0.007,
+   "wide": 0.2368,
+   "over_hour": 0.1214
+  },
+  "강원특별자치도": {
+   "fires": 6564,
+   "ratio": 1.328,
+   "limit": 69353,
+   "before": 0.0657,
+   "after": 0.0539,
+   "zero": 0.0169,
+   "wide": 0.2032,
+   "over_hour": 0.1482
+  },
+  "세종특별자치시": {
+   "fires": 840,
+   "ratio": 1.16,
+   "limit": 60580,
+   "before": 0.056,
+   "after": 0.0524,
+   "zero": 0.0143,
+   "wide": 0.1261,
+   "over_hour": 0.1119
+  },
   "울산광역시": {
    "fires": 2770,
-   "ratio": 0.951,
-   "limit": 49956,
+   "ratio": 0.979,
+   "limit": 51127,
    "before": 0.0307,
-   "after": 0.0343,
+   "after": 0.0332,
    "zero": 0.0505,
    "wide": 0.0792,
    "over_hour": 0.1029
   },
-  "전라남도": {
-   "fires": 7564,
-   "ratio": 0.934,
-   "limit": 49063,
-   "before": 0.0568,
-   "after": 0.0641,
-   "zero": 0.0099,
-   "wide": 0.2543,
-   "over_hour": 0.2282
-  },
-  "서울특별시": {
-   "fires": 24721,
-   "ratio": 0.932,
-   "limit": 48958,
-   "before": 0.0121,
-   "after": 0.0147,
-   "zero": 0.0126,
-   "wide": 0.0196,
-   "over_hour": 0.0413
-  },
-  "경상북도": {
-   "fires": 10258,
-   "ratio": 0.886,
-   "limit": 46542,
-   "before": 0.051,
-   "after": 0.0628,
-   "zero": 0.0241,
-   "wide": 0.244,
-   "over_hour": 0.2306
-  },
-  "충청남도": {
-   "fires": 8280,
-   "ratio": 0.849,
-   "limit": 44598,
-   "before": 0.0582,
-   "after": 0.0726,
-   "zero": 0.0052,
-   "wide": 0.2511,
-   "over_hour": 0.1551
-  },
   "대구광역시": {
    "fires": 5218,
-   "ratio": 0.847,
-   "limit": 44493,
+   "ratio": 0.935,
+   "limit": 48829,
    "before": 0.0284,
-   "after": 0.036,
+   "after": 0.0324,
    "zero": 0.0847,
    "wide": 0.0656,
    "over_hour": 0.0644
   },
+  "광주광역시": {
+   "fires": 3272,
+   "ratio": 0.925,
+   "limit": 48307,
+   "before": 0.0223,
+   "after": 0.0275,
+   "zero": 0.0031,
+   "wide": 0.0846,
+   "over_hour": 0.0324
+  },
+  "충청남도": {
+   "fires": 8280,
+   "ratio": 0.917,
+   "limit": 47889,
+   "before": 0.0582,
+   "after": 0.0674,
+   "zero": 0.0052,
+   "wide": 0.2511,
+   "over_hour": 0.1551
+  },
   "인천광역시": {
    "fires": 5678,
-   "ratio": 0.822,
-   "limit": 43180,
+   "ratio": 0.873,
+   "limit": 45591,
    "before": 0.0379,
-   "after": 0.044,
+   "after": 0.0421,
    "zero": 0.0002,
    "wide": 0.0955,
    "over_hour": 0.1071
   },
+  "전라남도": {
+   "fires": 7564,
+   "ratio": 0.857,
+   "limit": 44756,
+   "before": 0.0568,
+   "after": 0.0705,
+   "zero": 0.0099,
+   "wide": 0.2543,
+   "over_hour": 0.2282
+  },
+  "경상북도": {
+   "fires": 10258,
+   "ratio": 0.801,
+   "limit": 41831,
+   "before": 0.051,
+   "after": 0.0711,
+   "zero": 0.0241,
+   "wide": 0.244,
+   "over_hour": 0.2306
+  },
+  "서울특별시": {
+   "fires": 24721,
+   "ratio": 0.778,
+   "limit": 40630,
+   "before": 0.0121,
+   "after": 0.0186,
+   "zero": 0.0126,
+   "wide": 0.0196,
+   "over_hour": 0.0413
+  },
   "경상남도": {
    "fires": 11417,
-   "ratio": 0.775,
-   "limit": 40711,
+   "ratio": 0.753,
+   "limit": 39325,
    "before": 0.044,
-   "after": 0.0596,
+   "after": 0.0614,
    "zero": 0.0147,
    "wide": 0.1729,
    "over_hour": 0.1615
   },
   "전북특별자치도": {
    "fires": 7188,
-   "ratio": 0.741,
-   "limit": 38925,
+   "ratio": 0.678,
+   "limit": 35408,
    "before": 0.0376,
-   "after": 0.0541,
+   "after": 0.0593,
    "zero": 0.0043,
    "wide": 0.1858,
    "over_hour": 0.1551
   },
-  "광주광역시": {
-   "fires": 3272,
-   "ratio": 0.649,
-   "limit": 34092,
-   "before": 0.0223,
-   "after": 0.0413,
-   "zero": 0.0031,
-   "wide": 0.0846,
-   "over_hour": 0.0324
-  },
   "부산광역시": {
    "fires": 9643,
-   "ratio": 0.422,
-   "limit": 22168,
+   "ratio": 0.478,
+   "limit": 24963,
    "before": 0.0085,
-   "after": 0.0248,
+   "after": 0.0219,
    "zero": 0.3005,
    "wide": 0.0424,
    "over_hour": 0.0485

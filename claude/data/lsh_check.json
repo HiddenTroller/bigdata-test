@@ -4,16 +4,15 @@
  "exact_limit": 1000,
  "new_queries": {
   "overall": {
-   "n": 688,
-   "lsh_only": 0.9385,
-   "automatic": 0.999,
-   "lsh_only_same_id": 0.9138,
-   "automatic_same_id": 0.9922,
-   "identical": 674,
+   "n": 690,
+   "lsh_only": 0.9309,
+   "automatic": 0.9971,
+   "lsh_only_same_id": 0.9005,
+   "automatic_same_id": 0.9918,
+   "identical": 677,
    "methods": {
-    "LSH": 329,
-    "전수 (LSH 후보가 모자람)": 1,
-    "전수 (기록이 적은 용도)": 358
+    "LSH": 330,
+    "전수 (기록이 적은 용도)": 360
    }
   },
   "by_use": {
@@ -21,11 +20,11 @@
     "sets": 9471,
     "fires": 22549,
     "n": 30,
-    "lsh_only": 1.0,
-    "automatic": 1.0,
-    "lsh_only_same_id": 0.9778,
-    "automatic_same_id": 0.9778,
-    "identical": 28,
+    "lsh_only": 0.9889,
+    "automatic": 0.9889,
+    "lsh_only_same_id": 0.9667,
+    "automatic_same_id": 0.9667,
+    "identical": 27,
     "methods": {
      "LSH": 30
     }
@@ -49,9 +48,9 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 1.0,
-    "automatic_same_id": 1.0,
-    "identical": 30,
+    "lsh_only_same_id": 0.9778,
+    "automatic_same_id": 0.9778,
+    "identical": 28,
     "methods": {
      "LSH": 30
     }
@@ -60,10 +59,10 @@
     "sets": 4228,
     "fires": 13231,
     "n": 30,
-    "lsh_only": 1.0,
-    "automatic": 1.0,
-    "lsh_only_same_id": 0.9778,
-    "automatic_same_id": 0.9778,
+    "lsh_only": 0.9889,
+    "automatic": 0.9889,
+    "lsh_only_same_id": 0.9667,
+    "automatic_same_id": 0.9667,
     "identical": 28,
     "methods": {
      "LSH": 30
@@ -75,9 +74,9 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9889,
-    "automatic_same_id": 0.9889,
-    "identical": 29,
+    "lsh_only_same_id": 1.0,
+    "automatic_same_id": 1.0,
+    "identical": 30,
     "methods": {
      "LSH": 30
     }
@@ -86,8 +85,8 @@
     "sets": 2655,
     "fires": 5875,
     "n": 30,
-    "lsh_only": 1.0,
-    "automatic": 1.0,
+    "lsh_only": 0.9889,
+    "automatic": 0.9889,
     "lsh_only_same_id": 0.9778,
     "automatic_same_id": 0.9778,
     "identical": 28,
@@ -101,9 +100,9 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9667,
-    "automatic_same_id": 0.9667,
-    "identical": 28,
+    "lsh_only_same_id": 1.0,
+    "automatic_same_id": 1.0,
+    "identical": 30,
     "methods": {
      "LSH": 30
     }
@@ -112,11 +111,11 @@
     "sets": 1974,
     "fires": 5471,
     "n": 30,
-    "lsh_only": 0.9778,
-    "automatic": 0.9778,
-    "lsh_only_same_id": 0.9778,
-    "automatic_same_id": 0.9778,
-    "identical": 29,
+    "lsh_only": 1.0,
+    "automatic": 1.0,
+    "lsh_only_same_id": 1.0,
+    "automatic_same_id": 1.0,
+    "identical": 30,
     "methods": {
      "LSH": 30
     }
@@ -125,14 +124,13 @@
     "sets": 1753,
     "fires": 6336,
     "n": 30,
-    "lsh_only": 0.9667,
+    "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9556,
-    "automatic_same_id": 0.9889,
+    "lsh_only_same_id": 0.9667,
+    "automatic_same_id": 0.9667,
     "identical": 29,
     "methods": {
-     "LSH": 29,
-     "전수 (LSH 후보가 모자람)": 1
+     "LSH": 30
     }
    },
    "숙박시설": {
@@ -141,9 +139,9 @@
     "n": 30,
     "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9889,
-    "automatic_same_id": 0.9889,
-    "identical": 29,
+    "lsh_only_same_id": 1.0,
+    "automatic_same_id": 1.0,
+    "identical": 30,
     "methods": {
      "LSH": 30
     }
@@ -152,11 +150,11 @@
     "sets": 1030,
     "fires": 1393,
     "n": 30,
-    "lsh_only": 1.0,
-    "automatic": 1.0,
-    "lsh_only_same_id": 0.9778,
-    "automatic_same_id": 0.9778,
-    "identical": 28,
+    "lsh_only": 0.9667,
+    "automatic": 0.9667,
+    "lsh_only_same_id": 0.9556,
+    "automatic_same_id": 0.9556,
+    "identical": 27,
     "methods": {
      "LSH": 30
     }
@@ -165,9 +163,9 @@
     "sets": 807,
     "fires": 1074,
     "n": 30,
-    "lsh_only": 0.9667,
+    "lsh_only": 0.9444,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9,
+    "lsh_only_same_id": 0.8889,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -193,7 +191,7 @@
     "n": 30,
     "lsh_only": 0.9778,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9444,
+    "lsh_only_same_id": 0.8667,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -206,7 +204,7 @@
     "n": 30,
     "lsh_only": 0.9333,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.8889,
+    "lsh_only_same_id": 0.8556,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -217,9 +215,9 @@
     "sets": 466,
     "fires": 965,
     "n": 30,
-    "lsh_only": 0.9556,
+    "lsh_only": 0.9333,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9444,
+    "lsh_only_same_id": 0.9222,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -230,9 +228,9 @@
     "sets": 428,
     "fires": 715,
     "n": 30,
-    "lsh_only": 0.9333,
+    "lsh_only": 0.8889,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.8889,
+    "lsh_only_same_id": 0.8333,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -243,9 +241,9 @@
     "sets": 415,
     "fires": 686,
     "n": 30,
-    "lsh_only": 0.9556,
+    "lsh_only": 0.9778,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9222,
+    "lsh_only_same_id": 0.9667,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -256,9 +254,9 @@
     "sets": 214,
     "fires": 256,
     "n": 30,
-    "lsh_only": 0.8,
+    "lsh_only": 0.7222,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.7667,
+    "lsh_only_same_id": 0.6889,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -269,9 +267,9 @@
     "sets": 190,
     "fires": 220,
     "n": 30,
-    "lsh_only": 0.9222,
+    "lsh_only": 0.8556,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.9,
+    "lsh_only_same_id": 0.8333,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -282,9 +280,9 @@
     "sets": 182,
     "fires": 233,
     "n": 30,
-    "lsh_only": 0.8333,
+    "lsh_only": 0.7889,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.7778,
+    "lsh_only_same_id": 0.7556,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -295,9 +293,9 @@
     "sets": 139,
     "fires": 151,
     "n": 30,
-    "lsh_only": 0.7667,
+    "lsh_only": 0.7556,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.7556,
+    "lsh_only_same_id": 0.7,
     "automatic_same_id": 1.0,
     "identical": 30,
     "methods": {
@@ -307,14 +305,14 @@
    "수련시설": {
     "sets": 29,
     "fires": 29,
-    "n": 28,
-    "lsh_only": 0.5714,
+    "n": 30,
+    "lsh_only": 0.7,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.5595,
+    "lsh_only_same_id": 0.6333,
     "automatic_same_id": 1.0,
-    "identical": 28,
+    "identical": 30,
     "methods": {
-     "전수 (기록이 적은 용도)": 28
+     "전수 (기록이 적은 용도)": 30
     }
    }
   }
@@ -322,9 +320,9 @@
  "previous_queries": {
   "overall": {
    "n": 120,
-   "lsh_only": 0.9056,
-   "automatic": 0.9917,
-   "lsh_only_same_id": 0.8639,
+   "lsh_only": 0.9028,
+   "automatic": 0.9889,
+   "lsh_only_same_id": 0.8667,
    "automatic_same_id": 0.9778,
    "identical": 114,
    "methods": {
@@ -378,7 +376,7 @@
     "n": 20,
     "lsh_only": 1.0,
     "automatic": 1.0,
-    "lsh_only_same_id": 0.8833,
+    "lsh_only_same_id": 0.9,
     "automatic_same_id": 1.0,
     "identical": 20,
     "methods": {
@@ -389,8 +387,8 @@
     "before_lsh_only": 1.0,
     "before_automatic": 1.0,
     "n": 20,
-    "lsh_only": 0.9667,
-    "automatic": 0.9667,
+    "lsh_only": 0.95,
+    "automatic": 0.95,
     "lsh_only_same_id": 0.9333,
     "automatic_same_id": 0.9333,
     "identical": 17,

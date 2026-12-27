@@ -69,7 +69,7 @@
    "rejected_significant_again": 6
   },
   "now": {
-   "label": "지금의 항목(누락·표기 차이 수정)과 쌍 조건",
+   "label": "지금의 항목(누락·표기 차이 수정, 소방대 도착은 빼고)과 쌍 조건",
    "n_train": 99473,
    "n_test": 48865,
    "limit": 48638.0,

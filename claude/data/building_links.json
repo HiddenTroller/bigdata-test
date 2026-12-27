@@ -3971,50 +3971,91 @@
   }
  },
  "several": {
-  "n": 4823,
-  "use": 0.8048,
-  "use_even": 0.6514,
-  "wall": 0.8713,
-  "wall_even": 0.7403,
-  "by_use": [
-   {
-    "label": "주거용",
-    "actual": 2213,
-    "even": 2330,
-    "weighted": 2247
-   },
-   {
-    "label": "상업용",
-    "actual": 1603,
-    "even": 1370,
-    "weighted": 1487
-   },
-   {
-    "label": "공업용",
-    "actual": 449,
-    "even": 413,
-    "weighted": 465
-   },
-   {
-    "label": "교육·사회용",
-    "actual": 46,
-    "even": 78,
-    "weighted": 45
-   },
-   {
-    "label": "기타",
-    "actual": 511,
-    "even": 631,
-    "weighted": 578
-   }
-  ]
+  "n": 2664,
+  "even": {
+   "home": 0.3044,
+   "use": 0.6176,
+   "wall": 0.7215
+  },
+  "kind": {
+   "home": 0.4499,
+   "use": 0.7626,
+   "wall": 0.8475
+  },
+  "kind_and_unit": {
+   "home": 0.7674,
+   "use": 0.8853,
+   "wall": 0.92
+  }
  },
- "by_sgg": {
-  "linked": 96235,
+ "linked": {
+  "known": 59581,
   "recent": 31424,
-  "recent_cases": 48021,
-  "one": 25950,
-  "right_emd": 0.9347
+  "recent_cases": 48021
+ },
+ "inferred": {
+  "learned_on": [
+   2020,
+   2021
+  ],
+  "tried_on": [
+   2022,
+   2023
+  ],
+  "trust": {
+   "station": 0.8,
+   "size": 1.0,
+   "exact": 0.85
+  },
+  "n": 49946,
+  "log": -0.5172,
+  "right": 0.8233,
+  "sure": 0.8457,
+  "center_only": 0.6061,
+  "no_homes": 0.7342,
+  "arrival_right": 0.9175,
+  "by_confidence": [
+   {
+    "label": "0%–50%",
+    "n": 4021,
+    "sure": 0.4064,
+    "right": 0.377
+   },
+   {
+    "label": "50%–70%",
+    "n": 7404,
+    "sure": 0.5984,
+    "right": 0.5554
+   },
+   {
+    "label": "70%–90%",
+    "n": 9007,
+    "sure": 0.8122,
+    "right": 0.7661
+   },
+   {
+    "label": "90%–100%",
+    "n": 29514,
+    "sure": 0.9779,
+    "right": 0.9688
+   }
+  ],
+  "counts": {
+   "correlation": 0.9895,
+   "units": 793,
+   "median_off": 0.0565
+  }
+ },
+ "arrival": {
+  "edges": [
+   5.3,
+   6.0,
+   7.1,
+   8.6
+  ],
+  "longest": 60,
+  "prior": 20.0,
+  "mean": 6.94
  },
  "main_buildings": {
   "years": [

@@ -1,0 +1,89 @@
+/* 분석 리포트. 지도 화면(style.css)과 같은 모양이다: 붉은 제목판, 흰 바탕, 굵은 고딕, 검은 굵은 줄. */
+@font-face {font-family: "Gothic A1"; font-weight: 400; font-display: swap; src: url(fonts/GothicA1-Regular.woff2) format("woff2")}
+@font-face {font-family: "Gothic A1"; font-weight: 700; font-display: swap; src: url(fonts/GothicA1-Bold.woff2) format("woff2")}
+@font-face {font-family: "Gothic A1"; font-weight: 900; font-display: swap; src: url(fonts/GothicA1-Black.woff2) format("woff2")}
+:root {--red: #c4141c; --ink: #000; --sub: #595959; --hair: #d3d8d6; --ground: #e4e8e6; --bar: #8d9591; --font: "Gothic A1", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif}
+* {box-sizing: border-box; margin: 0; padding: 0}
+body {background: var(--ground); color: var(--ink); font: 15px/1.75 var(--font); word-break: keep-all; overflow-wrap: anywhere}
+.plate, main {max-width: 980px; margin: 0 auto}
+.plate {background: var(--red); color: #fff; padding: 34px 44px 30px; display: flex; justify-content: space-between; align-items: flex-end; gap: 32px}
+.plate h1 {font-size: 33px; font-weight: 900; line-height: 1.22; letter-spacing: -.05em; margin: 10px 0 12px}
+.plate p {font-size: 14px; line-height: 1.5}
+.plate nav {flex: none; display: grid; gap: 8px}
+.plate nav a, .plate nav button {border: 2px solid #fff; color: #fff; background: none; font: 700 14px/1 var(--font); padding: 11px 14px; text-decoration: none; text-align: center; cursor: pointer; white-space: nowrap}
+.plate nav a:hover, .plate nav button:hover {background: #fff; color: var(--red)}
+:focus-visible {outline: 3px solid #0a58ca; outline-offset: 2px}
+main {background: #fff; border-bottom: 2px solid var(--ink)}
+section {padding: 34px 44px; border-top: 2px solid var(--ink)}
+section:first-of-type {border-top: 0}
+h2 {font-size: 25px; font-weight: 900; line-height: 1.35; letter-spacing: -.045em; margin-bottom: 12px}
+h3 {font-size: 17px; font-weight: 900; letter-spacing: -.025em; margin: 28px 0 6px}
+h4 {font-size: 14px; font-weight: 900; margin-bottom: 6px}
+p {margin: 0 0 10px}
+b {font-weight: 700}
+.soft, small {font-size: 13px; color: var(--sub)}
+#summary {list-style: none; border-top: 2px solid var(--ink)}
+#summary li {padding: 10px 0; border-bottom: 1px solid var(--hair)}
+#summary li:last-child {border-bottom: 0; padding-bottom: 0}
+.row button, .row select, .row input {font: 14px/1.4 var(--font); color: inherit; border: 2px solid var(--ink); background: #fff; padding: 6px 12px; border-radius: 0; max-width: 100%}
+.row button {font-weight: 700; cursor: pointer}
+.row button:hover:enabled {background: var(--ink); color: #fff}
+.row button:disabled {opacity: .35; cursor: default}
+.row {display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px}
+.scroll {overflow-x: auto}
+table {border-collapse: collapse; width: 100%; font-size: 13.5px; line-height: 1.5; margin: 10px 0 14px; border-top: 2px solid var(--ink)}
+th, td {padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; vertical-align: top}
+th {font-weight: 700; color: var(--sub); overflow-wrap: normal; vertical-align: bottom}
+th:first-child, td:first-child {text-align: left; padding-left: 0}
+th:last-child, td:last-child {padding-right: 0}
+table.text td, table.text th {text-align: left}
+#looks td:first-child, #eras td:first-child, #self-table td, #limit-methods th, #lots-table th {white-space: nowrap}
+#scope td:first-child, #scope th:first-child {width: 24%}
+#scope td:nth-child(2) {width: 38%}
+.left {display: block; text-align: left}
+tr.now td {font-weight: 700; background: #eef1ef}
+tr {break-inside: avoid}
+.three {display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin: 14px 0}
+.heat {display: block; margin: -4px -6px; padding: 4px 7px; background: color-mix(in srgb, #b3230f var(--p), #fff); line-height: 1.35}
+.heat small {color: inherit; opacity: .85}
+.hbar {display: grid; grid-template-columns: 18px 1fr 52px; align-items: center; gap: 8px; font-size: 13px; height: 25px}
+.hbar span {font-weight: 700}
+.hbar i {display: block; height: 15px; border: 1px solid var(--ink)}
+.hbar b {text-align: right; font-variant-numeric: tabular-nums}
+.hbar.wide {grid-template-columns: 96px 1fr 44px}
+.hbar.wide span {font-weight: 400}
+.hbar.wide i {border: 0}
+.average {position: relative}
+.average::after {content: ""; position: absolute; top: 0; bottom: 0; left: calc(26px + (100% - 86px) * var(--at)); border-left: 1.5px dashed var(--ink)}
+svg text {font: 12px var(--font); fill: var(--sub)}
+#failure {color: var(--red); font-weight: 700}
+#failure:not(:empty) {padding: 20px 44px}
+@media (max-width: 720px) {
+  .plate {padding: 22px 18px; flex-direction: column; align-items: flex-start; gap: 16px}
+  .plate h1 {font-size: 25px}
+  .plate nav {grid-auto-flow: column}
+  section {padding: 24px 18px}
+  .three {grid-template-columns: 1fr}
+}
+@page {size: A4; margin: 15mm 14mm}
+@media print {
+  * {print-color-adjust: exact; -webkit-print-color-adjust: exact}
+  body {background: #fff; font-size: 11pt; line-height: 1.62}
+  p {orphans: 3; widows: 3}
+  .screen {display: none !important}
+  .plate {padding: 9mm 8mm 8mm; margin-bottom: 4mm}
+  .plate h1 {font-size: 22pt}
+  main {border: 0; max-width: none}
+  section {padding: 5mm 0 0; margin: 0 0 6mm}
+  h2, h3 {break-after: avoid}
+  .three, svg {break-inside: avoid}
+  table {font-size: 9pt}
+  .scroll {overflow: visible}
+  table:not(.text) td:not(:first-child) {white-space: nowrap}
+  .scroll:not(#rules) table:not(.text) {break-inside: avoid}
+  #scope table {font-size: 8.5pt}
+  #scope h3 {margin-top: 12px}
+  #rules table {font-size: 8pt}
+  #rules th, #rules td {padding: 5px}
+  #rules td {white-space: nowrap}
+}

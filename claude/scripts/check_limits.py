@@ -1,9 +1,10 @@
 """재산피해의 기준이 어느 해, 어느 시도에서나 같은 뜻인지 확인한다. 기준을 정하는 방법도 여기서 견줘 골랐다.
 
 1. 물가:   해마다의 상위 5% 금액이, 기록된 그대로일 때와 2025년 가격일 때 얼마나 움직이나.
-2. 시도:   시도마다의 기록 방식을 맞추는 방법들을, 계산에 쓰지 않은 값으로 견준다.
-           용도와 연면적이 같고 불을 끄는 데 걸린 시간(도착부터 완진까지)도 비슷한 화재라면 어느 시도에서나 비슷한 비율로 큰 피해가 되어야 한다.
-           시도마다 그 비율에서 몇 배나 벗어나는지를 잰다. 1에 가까울수록 좋다.
+2. 시도:   시도마다의 기록 방식을 맞추는 방법들을, 배율을 구하는 데 쓰지 않은 해의 화재로 견준다.
+           용도와 연면적, 번진 범위, 불을 끄는 데 걸린 시간(도착부터 완진까지)이 같은 화재라면 어느 시도에서나 비슷한 비율로 큰 피해가 되어야 한다.
+           시도마다 그 비율에서 보통 몇 배나 벗어나는지를 잰다 (RULERS). 화재 수가 적어 우연히 벗어나는 만큼은 뺀다. 1이면 남은 차이가 없다.
+           번진 범위나 시간 하나만 같은 화재끼리 견준 값도 함께 적는다. 그 값에는 시도마다의 실제 차이(소방서까지의 거리, 지형)가 섞인다.
            방법은 2021-2023년에서 한 해씩 빼며 골랐고, 2024-2025년으로 다시 확인한다.
 3. 확산:   소실면적(㎡)과 번진 범위(연소확대범위) 가운데 어느 쪽이 시도끼리 견줄 만한가. 같은 방법으로 잰다.
 
@@ -29,28 +30,28 @@ from scripts.fire_data import TEST_YEARS, TRAIN_YEARS, WIDE, top_share_limit  # 
 from scripts.mine_pcy_bonferroni_rules import RULES_NAME  # noqa: E402
 
 LIMITS_NAME = "limits_check.json"
-MINUTE_EDGES = (5, 15, 30, 60, 120)
 METHODS = {
     "recorded": "기록된 금액에 전국 한 기준 (고치기 전)",
     "price": "물가만 맞추고 전국 한 기준",
     "own": "시도마다 상위 5%",
     "amount": "넓게 번진 화재의 금액으로 배율을 구함",
-    "matched": "조건이 같은 화재의 비율로 배율을 구함 (지금)",
+    "reach": "번진 범위가 같은 화재끼리 견줘 배율을 구함",
+    "matched": "번진 범위와 진압 시간이 모두 같은 화재끼리 견줘 배율을 구함 (지금)",
 }
 
 Fire = dict[str, Any]
 Judge = Callable[[Fire], bool]
 
 
-def with_minutes() -> list[Fire]:
-    """건축물 화재에 '도착부터 완진까지'의 분을 붙인다."""
-    rows = (r for r in fire_data.iter_rows(("FIRE_TYPE_NM", "WRINV_NO", "GRNDS_ARVL_DT", "PRFECT_POTFR_DT")) if fire_data.is_building_fire(r))
-    out = []
-    for f, r in zip(fire_data.load_building_fires()[1], rows, strict=True):
-        arrived, done = fire_data.parse_dt(r["GRNDS_ARVL_DT"]), fire_data.parse_dt(r["PRFECT_POTFR_DT"])
-        assert f["id"] == r["WRINV_NO"].strip()
-        out.append({**f, "minutes": (done - arrived).total_seconds() / 60 if arrived and done and done >= arrived else None})
-    return out
+def same_reach(f: Fire) -> tuple[Any, ...]:
+    return f["place"][1], fire_data.area_item(f["area"]), f["reach"]
+
+
+def same_minutes(f: Fire) -> tuple[Any, ...]:
+    return f["place"][1], fire_data.area_item(f["area"]), None if f["minutes"] is None else bisect_right(fire_data.MINUTE_EDGES, f["minutes"])
+
+
+RULERS = {"all": ("용도·연면적·번진 범위·진압 시간이 모두 같은 화재", fire_data.alike), "reach": ("번진 범위만 같은 화재", same_reach), "minutes": ("진압 시간만 같은 화재", same_minutes)}
 
 
 # ───────────── 기준을 정하는 방법들 ─────────────
@@ -101,6 +102,7 @@ def judges(train: list[Fire]) -> dict[str, Judge]:
         "price": fixed({}),
         "own": fixed(centered({s: top_share_limit(v) for s, v in by_sido.items()}, train)),
         "amount": fixed(ratios_by_amount(train)),
+        "reach": fixed(fire_data.sido_ratios(train, same_reach)),
         "matched": lambda f: fire_data.usual_amount(f, now) >= now["prop"],
     }
 
@@ -111,36 +113,46 @@ def share_by_sido(fires: Sequence[Fire], hits: Sequence[bool]) -> dict[str, floa
     return {s: k[s] / n[s] for s in sorted(n)}
 
 
-def judge_years(fires: Sequence[Fire], hits: Sequence[bool]) -> dict[str, float]:
-    """gap: 용도·연면적·진압 시간이 같은 화재의 전국 비율에서 시도마다 보통 몇 배 벗어나나.
-    rank_30, rank_60: 큰 피해의 비율이 높은 시도일수록 진압이 30분·60분 넘게 걸린 화재도 많은가 (순위 상관)."""
-    pairs = [(f, y) for f, y in zip(fires, hits) if f["sido"] and f["minutes"] is not None]
-    cell = [(f["place"][1], fire_data.area_item(f["area"]), bisect_right(MINUTE_EDGES, f["minutes"])) for f, _ in pairs]
-    n, k = Counter(cell), Counter(c for c, (_, y) in zip(cell, pairs) if y)
+def leftover(fires: Sequence[Fire], hits: Sequence[bool], same: Callable[[Fire], Any]) -> tuple[float, float]:
+    """(조건이 같은 화재의 전국 비율에서 시도마다 보통 몇 배 벗어나나, 화재 수가 적어 우연히 벗어나는 몫). 앞의 값은 뒤의 몫을 뺀 것이다."""
+    cell = [same(f) for f in fires]
+    n, k = Counter(cell), Counter(c for c, y in zip(cell, hits) if y)
     expected, actual, fires_in = Counter(), Counter(), Counter()
-    for c, (f, y) in zip(cell, pairs):
+    for c, f, y in zip(cell, fires, hits):
         expected[f["sido"]] += k[c] / n[c]
         actual[f["sido"]] += y
         fires_in[f["sido"]] += 1
     log = {s: math.log((actual[s] + 0.5) / (expected[s] + 0.5)) for s in fires_in}
     total = sum(fires_in.values())
     mean = sum(fires_in[s] * v for s, v in log.items()) / total
-    sd = math.sqrt(sum(fires_in[s] * (v - mean) ** 2 for s, v in log.items()) / total)
-    known = [f for f, _ in pairs]
-    large = share_by_sido(known, [y for _, y in pairs])
-    out = {"gap": round(math.exp(sd), 3)}
+    spread = sum(fires_in[s] * (v - mean) ** 2 for s, v in log.items()) / total
+    chance = sum(fires_in[s] / (expected[s] + 0.5) for s in fires_in) / total
+    return math.exp(math.sqrt(max(0.0, spread - chance))), math.exp(math.sqrt(chance))
+
+
+def judge_years(fires: Sequence[Fire], hits: Sequence[bool]) -> dict[str, float]:
+    """RULERS마다의 남은 차이(배)와 그 평균, 우연히 벗어나는 몫.
+    rank_30, rank_60: 큰 피해의 비율이 높은 시도일수록 진압이 30분·60분 넘게 걸린 화재도 많은가 (순위 상관)."""
+    pairs = [(f, y) for f, y in zip(fires, hits) if f["sido"] and f["reach"] and f["minutes"] is not None]
+    known, flags = [f for f, _ in pairs], [y for _, y in pairs]
+    out = {}
+    for name, (_, same) in RULERS.items():
+        out[name], chance = leftover(known, flags, same)
+        out.setdefault("chance", chance)
+    out["mean"] = sum(out[name] for name in RULERS) / len(RULERS)
+    large = share_by_sido(known, flags)
     for minutes in (30, 60):
         slow = share_by_sido(known, [f["minutes"] > minutes for f in known])
-        out[f"rank_{minutes}"] = round(metrics.spearman(list(large.values()), [slow[s] for s in large]), 2)
-    return out
+        out[f"rank_{minutes}"] = metrics.spearman(list(large.values()), [slow[s] for s in large])
+    return {k: round(v, 2 if k.startswith("rank") else 3) for k, v in out.items()}
 
 
 def mean_of(rows: Sequence[dict[str, float]]) -> dict[str, float]:
-    return {k: round(sum(r[k] for r in rows) / len(rows), 3 if k == "gap" else 2) for k in rows[0]}
+    return {k: round(sum(r[k] for r in rows) / len(rows), 2 if k.startswith("rank") else 3) for k in rows[0]}
 
 
 def main() -> None:
-    fires = with_minutes()
+    fires = fire_data.load_building_fires()[1]
     years = sorted({f["year"] for f in fires})
     price = [
         {"year": y, "index": fire_data.COST_INDEX[y], "recorded": top_share_limit(f["prop"] for f in part), "real": round(top_share_limit(f["real"] for f in part))}
@@ -156,17 +168,19 @@ def main() -> None:
         folds.append({m: judge_years(valid, [j(f) for f in valid]) for m, j in judge.items()})
     judge, test = judges(fire_data.by_years(fires, TRAIN_YEARS)), fire_data.by_years(fires, TEST_YEARS)
     rows = {m: {"label": label, "chosen_on": mean_of([f[m] for f in folds]), "confirmed_on": judge_years(test, [judge[m](f) for f in test])} for m, label in METHODS.items()}
-    best = min(rows, key=lambda m: rows[m]["chosen_on"]["gap"])
+    best = min(rows, key=lambda m: rows[m]["chosen_on"]["mean"])
+    if best != "matched":
+        raise SystemExit(f"배율을 구하는 방법은 '{METHODS[best]}'가 가장 낫습니다. fire_data.alike를 고치세요.")
     print(f"시도마다의 기준을 정하는 방법: {known_years}년에서 한 해씩 빼고 잰 값 → 2024-2025년. 가장 작은 것: {METHODS[best]}")
     for r in rows.values():
-        print(f"  {r['label']:<32} 남은 차이 {r['chosen_on']['gap']:.2f}배 → {r['confirmed_on']['gap']:.2f}배, 순위 상관(30분·60분) {r['chosen_on']['rank_30']}·{r['chosen_on']['rank_60']} → {r['confirmed_on']['rank_30']}·{r['confirmed_on']['rank_60']}")
+        print(f"  {r['label']:<32} 남은 차이 (모두 같은·번진 범위만·시간만) " + " → ".join("·".join(f"{r[on][k]:.2f}" for k in RULERS) for on in ("chosen_on", "confirmed_on")) + f"배, 순위 상관(30분·60분) {r['chosen_on']['rank_30']}·{r['chosen_on']['rank_60']} → {r['confirmed_on']['rank_30']}·{r['confirmed_on']['rank_60']}")
 
     area_limit = top_share_limit(f["burn"] for f in fire_data.by_years(fires, TRAIN_YEARS))
     burn = {}
     for name, label, hit in (("area", f"소실면적 {area_limit:g}㎡ 이상 (상위 5%, 고치기 전)", lambda f: f["burn"] >= area_limit), ("reach", "건물 전체·여러 층·옆 건물까지 번짐 (지금)", lambda f: f["reach"] in WIDE)):
         parts = [[f for f in fire_data.by_years(fires, ys) if f["reach"]] for ys in (known_years, TEST_YEARS)]
         burn[name] = {"label": label, "rate": round(sum(map(hit, parts[1])) / len(parts[1]), 4), "chosen_on": judge_years(parts[0], [hit(f) for f in parts[0]]), "confirmed_on": judge_years(parts[1], [hit(f) for f in parts[1]])}
-        print(f"  확산: {label}: 남은 차이 {burn[name]['chosen_on']['gap']:.2f}배 → {burn[name]['confirmed_on']['gap']:.2f}배, 순위 상관 {burn[name]['confirmed_on']['rank_30']}·{burn[name]['confirmed_on']['rank_60']}")
+        print(f"  확산: {label}: 진압 시간이 같은 화재끼리의 차이 {burn[name]['chosen_on']['minutes']:.2f}배 → {burn[name]['confirmed_on']['minutes']:.2f}배, 순위 상관 {burn[name]['confirmed_on']['rank_30']}·{burn[name]['confirmed_on']['rank_60']}")
 
     # 두 기준이 가리키는 건물이 거의 반대라는 것을 숨기지 않는다: 큰 건물은 ㎡가 크고, 작은 건물은 전체가 타기 쉽다
     by_area = []
@@ -190,6 +204,9 @@ def main() -> None:
             "wide": round(sum(f["reach"] in WIDE for f in wide) / len(wide), 4),
             "over_hour": round(sum(f["minutes"] > 60 for f in timed) / len(timed), 4),
         }
+    known = [f for f in fires if f["reach"]]
+    now = {"before": judge_years(known, [f["prop"] >= before for f in known]), "after": judge_years(known, fire_data.labels(known, "prop", limits))}
+    print(f"지도에 쓰는 화재({known[0]['year']}년부터)에서 시도마다의 차이: 맞추기 전 {now['before']['all']:.2f}배 → 맞춘 뒤 {now['after']['all']:.2f}배 (번진 범위만 같은 화재 {now['after']['reach']:.2f}배, 시간만 같은 화재 {now['after']['minutes']:.2f}배)")
     print("시도마다의 배율: " + ", ".join(f"{s} {r['ratio']}" for s, r in table.items()))
     fire_data.save_json(
         LIMITS_NAME,
@@ -198,11 +215,14 @@ def main() -> None:
             "chosen_on_years": known_years,
             "confirmed_on_years": list(TEST_YEARS),
             "best": best,
+            "rulers": {name: label for name, (label, _) in RULERS.items()},
             "methods": rows,
             "burn": burn,
             "burn_by_area": by_area,
             "limit": limits["prop"],
             "before_limit": before,
+            "known_years": sorted({f["year"] for f in known}),
+            "map": now,
             "sido": table,
         },
     )

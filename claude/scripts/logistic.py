@@ -12,18 +12,19 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Hashable, Iterable, Sequence
+from itertools import repeat
 
 Features = tuple[int, ...]
 
 
-def group(rows: Iterable[Features], labels: Iterable[bool]) -> tuple[list[Features], list[int], list[int]]:
-    """특징이 같은 화재를 묶는다: (특징 목록, 건수, 피해 건수)."""
+def group(rows: Iterable[Features], labels: Iterable[bool], weights: Iterable[float] | None = None) -> tuple[list[Features], list[float], list[float]]:
+    """특징이 같은 화재를 묶는다: (특징 목록, 건수, 피해 건수). weights를 주면 화재마다 한 건이 아니라 그 무게로 센다."""
     total: Counter[Features] = Counter()
     hits: Counter[Features] = Counter()
-    for r, y in zip(rows, labels):
-        total[r] += 1
+    for r, y, w in zip(rows, labels, repeat(1) if weights is None else weights):
+        total[r] += w  # type: ignore[assignment]
         if y:
-            hits[r] += 1
+            hits[r] += w  # type: ignore[assignment]
     keys = list(total)
     return keys, [total[k] for k in keys], [hits[k] for k in keys]
 
@@ -73,8 +74,11 @@ class _Preconditioner:
         return x[::-1]
 
 
+FINE = 16  # 건수가 정수가 아니면 보정 행렬에서만 1/16건 단위로 센다. 답은 보정 행렬과 상관없이 같다
+
+
 class Problem:
-    def __init__(self, features: list[Features], n: list[int], hits: list[int], n_features: int, c: float) -> None:
+    def __init__(self, features: list[Features], n: list[float], hits: list[float], n_features: int, c: float) -> None:
         self.features, self.n, self.hits, self.c = features, n, hits, c
         self.total = sum(n)
         rows: list[list[int]] = [[] for _ in range(n_features)]
@@ -83,7 +87,8 @@ class Problem:
                 rows[f].append(i)
         self.rows = rows
         self.rate = sum(hits) / self.total
-        self.preconditioner = _Preconditioner(rows, n, c, self.rate)
+        whole = all(isinstance(v, int) for v in n)
+        self.preconditioner = _Preconditioner(rows, n if whole else [round(FINE * v) for v in n], c if whole else c / FINE, self.rate)  # type: ignore[arg-type, misc]
 
     def start(self) -> list[float]:
         """특징을 하나도 쓰지 않은 모형 (평균 비율)."""
@@ -169,45 +174,13 @@ def fit(problem: Problem, start: Sequence[float] | None = None, *, tol: float = 
     return w, {"iterations": step, "products": products, "objective": value, "max_gradient": max(map(abs, g)) / (problem.c * problem.total)}
 
 
-def solve(matrix: Sequence[Sequence[float]], right: Sequence[float]) -> list[float]:
-    """작은 연립방정식 (가우스 소거법)."""
-    n, rows = len(right), [[*r, v] for r, v in zip(matrix, right)]
-    for i in range(n):
-        top = max(range(i, n), key=lambda r: abs(rows[r][i]))
-        rows[i], rows[top] = rows[top], rows[i]
-        for r in range(n):
-            if r != i:
-                k = rows[r][i] / rows[i][i]
-                rows[r] = [x - k * y for x, y in zip(rows[r], rows[i])]
-    return [rows[i][n] / rows[i][i] for i in range(n)]
-
-
-def recalibrate(groups: Iterable[tuple[Sequence[float], float, float]]) -> list[float]:
-    """예측을 실제 비율에 맞추는 몇 개의 수 w: 로그 오즈 = w·x. groups는 (x, 건수, 피해 건수)이고 규제는 두지 않는다."""
-    data = [(tuple(x), n, k) for x, n, k in groups]
-    size = len(data[0][0])
-    w = [0.0] * size
-    for _ in range(50):
-        gradient, curve = [0.0] * size, [[0.0] * size for _ in range(size)]
-        for x, n, k in data:
-            q = 1 / (1 + math.exp(-sum(a * b for a, b in zip(w, x))))
-            e, v = k - n * q, n * q * (1 - q)
-            for i in range(size):
-                gradient[i] += e * x[i]
-                for j in range(size):
-                    curve[i][j] += v * x[i] * x[j]
-        step = solve(curve, gradient)
-        w = [a + b for a, b in zip(w, step)]
-        if max(map(abs, step)) < 1e-10:
-            break
-    return w
-
-
 def predict(w: Sequence[float], features: Iterable[int]) -> float:
     z = w[-1] + sum(map(w.__getitem__, features))
     return 1 / (1 + math.exp(-z)) if z >= 0 else 1 - 1 / (1 + math.exp(z))
 
 
-def train(rows: Sequence[Features], labels: Sequence[Hashable], n_features: int, c: float, start: list[float] | None = None) -> tuple[list[float], dict[str, float]]:
-    features, n, hits = group(rows, labels)  # type: ignore[arg-type]
+def train(
+    rows: Sequence[Features], labels: Sequence[Hashable], n_features: int, c: float, start: list[float] | None = None, weights: Sequence[float] | None = None
+) -> tuple[list[float], dict[str, float]]:
+    features, n, hits = group(rows, labels, weights)  # type: ignore[arg-type]
     return fit(Problem(features, n, hits, n_features, c), start)

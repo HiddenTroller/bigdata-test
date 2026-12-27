@@ -5,77 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</title>
 <link rel="icon" href="data:,">
-<style>
-:root{--ink:#0f172a;--soft:#475569;--line:#d5dde7;--wash:#f3f6fa;--prop:#b65103;--cas:#824ed7;--burn:#088b7c;--gray:#8d99a8}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#e9edf2;color:var(--ink);font:15px/1.7 "Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-nav,main{max-width:980px;margin:0 auto}
-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 4px}
-section{background:#fff;border-radius:12px;padding:34px 44px;margin-bottom:16px}
-h1{font-size:28px;line-height:1.35;letter-spacing:-.8px}
-h2{font-size:21px;line-height:1.4;letter-spacing:-.4px;margin-bottom:10px}
-h3{font-size:16px;margin:22px 0 6px}
-p{margin:0 0 10px}
-.lead{font-size:17px;color:var(--soft);margin-top:6px}
-.soft,small{font-size:13px;color:var(--soft)}
-ul{padding-left:20px;margin-bottom:10px}
-li{margin-bottom:4px}
-.box{background:var(--wash);border-radius:10px;padding:14px 18px;margin:14px 0}
-a,button,select,input{font:inherit;color:inherit}
-a.btn,button{display:inline-block;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 14px;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
-button.primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
-button:disabled{opacity:.4;cursor:default}
-select,input{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;background:#fff;max-width:100%}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.5;margin:8px 0 12px}
-th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:top}
-th{background:var(--wash);font-weight:600;color:var(--soft);overflow-wrap:normal}
-th:first-child,td:first-child{text-align:left}
-table.text td,table.text th{text-align:left}
-#looks td:first-child,#eras td:first-child{white-space:nowrap}
-#issues td:first-child,#issues th:first-child{width:15%}#issues td:nth-child(2){width:26%}#issues td:nth-child(3){width:32%}
-.left{display:block;text-align:left}
-tr.now td{font-weight:700;background:#eef4ff}
-tr{break-inside:avoid}
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin:12px 0}
-.three h4{font-size:14px;margin-bottom:6px}
-.heat{display:block;margin:-3px -5px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--prop) var(--p),#fff);line-height:1.35}
-.heat small{color:inherit;opacity:.85}
-.hbar{display:grid;grid-template-columns:18px 1fr 50px;align-items:center;gap:8px;font-size:13px;height:24px}
-.hbar i{display:block;height:14px;border-radius:0 4px 4px 0}
-.hbar b{text-align:right;font-variant-numeric:tabular-nums}
-.hbar.wide{grid-template-columns:92px 1fr 44px}
-.average{position:relative}
-.average::after{content:"";position:absolute;top:0;bottom:0;left:calc(26px + (100% - 84px)*var(--at));border-left:1.5px dashed var(--soft)}
-svg text{font:12px "Pretendard","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;fill:var(--soft)}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
-#failure{color:#a32a1b;font-weight:600}
-@media(max-width:720px){section{padding:20px 16px}.three{grid-template-columns:1fr}h1{font-size:23px}}
-@page{size:A4;margin:15mm 14mm}
-@media print{
-*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
-body{background:#fff;font-size:11pt;line-height:1.6}
-nav,.screen{display:none!important}
-section{padding:0;margin:0 0 9mm;border-radius:0}
-h2,h3{break-after:avoid}
-.three,.box,svg{break-inside:avoid}
-table{font-size:9pt}.scroll{overflow:visible}
-table:not(.text) td:not(:first-child){white-space:nowrap}
-.scroll:not(#rules) table:not(.text){break-inside:avoid}
-#issues table{font-size:8.5pt}#issues h3{margin-top:12px}
-#rules table{font-size:8pt}#rules th,#rules td{padding:5px}#rules td{white-space:nowrap}
-}
-</style>
+<link rel="preload" href="static/fonts/GothicA1-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="static/report.css">
 </head>
 <body>
-<nav><a class="btn" href="index_lsh.html">지도로</a><button class="primary" type="button" onclick="window.print()">인쇄 · PDF</button></nav>
+<header class="plate">
+  <div>
+    <p>빅데이터개론 2026-2, Team01</p>
+    <h1>Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</h1>
+    <p>MinHash·LSH 유사 사례 탐색, 의사결정나무 비교, 건축물대장으로 구한 발생률</p>
+  </div>
+  <nav class="screen"><a href="index_lsh.html">지도로 돌아가기</a><button type="button" onclick="window.print()">인쇄하기</button></nav>
+</header>
 <main>
 <p id="failure" role="alert"></p>
 <section>
-  <p class="soft">빅데이터개론 2026-2 · Team01</p>
-  <h1>Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</h1>
-  <p class="lead">MinHash·LSH 유사 사례 탐색, 의사결정나무 비교, 건축물대장으로 구한 발생률</p>
-  <div class="box"><ul id="summary"></ul></div>
+  <h2>요약</h2>
+  <ul id="summary"></ul>
+</section>
+<section>
   <h2>1. 무엇을 피해라고 부르나</h2>
   <p id="data"></p>
   <div class="scroll" id="targets"></div>
@@ -85,10 +33,16 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
   <p id="record"></p>
   <div class="scroll" id="limit-methods"></div>
   <p class="soft" id="limit-note"></p>
+  <p id="limit-now"></p>
   <div class="scroll" id="limit-sido"></div>
   <p id="burn-note"></p>
   <h3>무엇을 조건으로 썼나</h3>
-  <p>장바구니에는 불이 나기 전에 정해져 있는 조건만 넣었다. 용도, 구조, 지붕, 층수, 연면적, 시간대, 계절, 습도, 풍속이다. 도착 시각이나 발화요인처럼 불이 난 뒤에 아는 값은 넣지 않았다.</p>
+  <p>장바구니에는 불이 나기 전에 정해져 있는 조건만 넣었다. 용도, 구조, 지붕, 층수, 연면적, 시간대, 계절, 습도, 풍속, 그리고 그 동네에 소방대가 보통 얼마나 빨리 오는지다. 발화요인이나 그 화재에서 걸린 도착 시간처럼 불이 난 뒤에 아는 값은 넣지 않았다.</p>
+  <h3>소방대가 얼마나 빨리 오는 동네인가</h3>
+  <p id="crew"></p>
+  <div class="scroll" id="crew-table"></div>
+  <p id="more"></p>
+  <div class="scroll" id="more-table"></div>
 </section>
 <section>
   <h2>2. 자주 함께 나온 조건 찾기: A-Priori와 PCY</h2>
@@ -115,7 +69,7 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
 </section>
 <section>
   <h2>4. 점수를 만들고 미래의 화재로 확인하기</h2>
-  <p>예전 점수에는 PCY 60점, 구조 10점, 노후도 10점처럼 사람이 정한 배점이 있었다. 근거를 찾지 못해 모두 없앴다. 지금은 PCY가 찾은 빈발 항목과 본페로니를 통과한 쌍을 로지스틱 회귀에 넣어 가중치를 자료에서 추정한다. 점수는 과거 화재 가운데 예측이 이보다 낮은 화재의 비율이고, 등급은 점수를 20점씩 나눈 것이다.</p>
+  <p>예전 점수에는 PCY 60점, 구조 10점, 노후도 10점처럼 사람이 정한 배점이 있었다. 근거를 찾지 못해 모두 없앴다. 지금은 PCY가 찾은 빈발 항목과 본페로니를 통과한 쌍을 로지스틱 회귀에 넣어 가중치를 자료에서 추정한다. 이 점수를 ‘PCY 점수’라고 부른다. 점수는 과거 화재 가운데 예측이 이보다 낮은 화재의 비율이고, 등급은 점수를 20점씩 나눈 것이다.</p>
   <p id="split"></p>
   <div class="three" id="grades"></div>
   <p class="soft">등급마다 시험 기간 화재에서 실제로 피해가 난 비율이다. 세 그림의 눈금은 같다.</p>
@@ -125,18 +79,29 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
   <h3>예측 비율은 실제 비율과 맞나</h3>
   <div class="three" id="calibration"></div>
   <p class="soft" id="calibration-note"></p>
+  <h3>지도에서는 건축물대장의 조건으로 매긴다</h3>
+  <p id="on-map"></p>
+  <div class="scroll" id="on-map-table"></div>
+  <p id="on-map-note"></p>
+  <div class="scroll" id="on-map-grades"></div>
+  <p class="soft" id="on-map-errors"></p>
   <h3>해마다 다시 배워도 맞나</h3>
   <div class="scroll" id="yearly"></div>
-  <p class="soft">전해까지의 화재로 기준, 규칙, 가중치를 새로 만들고 다음 해 화재를 맞혔다. ‘규칙 유지’는 배운 기간에 통과한 규칙 가운데 다음 해에도 피해 비율이 평균보다 높은 규칙 수다.</p>
+  <p class="soft" id="yearly-note"></p>
+  <h3>만드는 동안 보지 않은 화재에서도 맞나</h3>
+  <p id="outside"></p>
+  <div class="scroll" id="outside-table"></div>
   <h3>고치기 전과 견주면</h3>
   <div class="scroll" id="versions"></div>
-  <p class="soft">칸은 모두 AUC다. 판마다 피해의 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재를 같은 정답으로 다시 채점했다. 지금의 정답 하나로만 재면 지금 판에 유리하므로 예전 판의 정답으로도 쟀다.</p>
+  <p class="soft">칸은 모두 AUC이고, 화재 기록의 조건으로 매긴 점수끼리 견준 것이다. 판마다 피해의 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재를 같은 정답으로 다시 채점했다. 지금의 정답 하나로만 재면 지금 판에 유리하므로 예전 판의 정답으로도 쟀다.</p>
 </section>
 <section>
   <h2>5. 불이 나는 빈도까지: 1년 동안의 위험</h2>
   <p id="year-intro"></p>
   <h3>화재를 건물에 잇기</h3>
   <p id="linking"></p>
+  <p id="towns"></p>
+  <div class="scroll" id="towns-table"></div>
   <div class="scroll" id="registered"></div>
   <p id="registered-note"></p>
   <p id="uses-note"></p>
@@ -159,6 +124,10 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
   <p class="soft" id="year-grades-note"></p>
   <h3>해마다 다시 배워도 맞나</h3>
   <div class="scroll" id="nation-yearly"></div>
+  <p class="soft">* 규제 세기처럼 2020–2023년으로 정한 설정이 들어 있어, 한 번도 보지 않은 해는 아니다.</p>
+  <h3>번지까지 아는 자료에서도 맞나</h3>
+  <p id="lots"></p>
+  <div class="scroll" id="lots-table"></div>
   <h3>시도는 발생률에만 넣었다</h3>
   <p id="sido-note"></p>
 </section>
@@ -191,14 +160,18 @@ table:not(.text) td:not(:first-child){white-space:nowrap}
   <p id="small"></p>
   <div class="scroll" id="small-causes"></div>
   <p id="arrival"></p>
-  <h3>소방대가 오기 전에</h3>
+  <h3>소방대가 끄기 전에 꺼진 불</h3>
+  <p id="self-out"></p>
+  <div class="scroll" id="self-table"></div>
+  <p id="self-note"></p>
+  <h3>소방대가 오기 전에 무엇으로 끄려 했나</h3>
   <div class="scroll" id="first-aid"></div>
   <p id="first-aid-note"></p>
 </section>
 <section>
-  <h2>9. 고쳐도 남는 오류와 없애는 방법</h2>
-  <p id="issues-intro"></p>
-  <div id="issues"></div>
+  <h2>9. 없앤 오류와 이 지도가 답하지 않는 것</h2>
+  <p id="scope-intro"></p>
+  <div id="scope"></div>
   <h3>그래서 위험도를 이렇게 정의한다</h3>
   <p id="definition"></p>
 </section>

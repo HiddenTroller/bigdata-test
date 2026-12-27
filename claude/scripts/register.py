@@ -145,6 +145,18 @@ def use_name(use: str, detail: str) -> str:
     return f"{use} ({detail})" if detail else use
 
 
+OWN_DIMENSIONS = ("세부용도", "다섯용도", "지은때")  # 화재 기록에는 없고 대장에만 있는 항목
+
+
+def register_items(use: str, use_class: int | None) -> set[str]:
+    """대장에만 있는 용도 항목: 세부 용도(use_name)와 공식 통계의 다섯 용도."""
+    return ({f"세부용도:{use}"} if use else set()) | ({f"다섯용도:{USES[use_class]}"} if use_class is not None else set())
+
+
+def era_item(name: str) -> str:
+    return f"지은때:{name}"
+
+
 ERAS = ("모름", "1969년 이전", "1970년대", "1980년대", "1990년대", "2000년대", "2010–2014년", "2015–2019년", "2020년 이후")
 _ERA_FROM = (1970, 1980, 1990, 2000, 2010, 2015, 2020)
 # buildings.csv.gz에서 동수를 적은 칸: 2019년까지는 연대로, 그 뒤는 해마다
@@ -160,8 +172,13 @@ def column(year: int) -> int:
     return 0 if not year else 1 + bisect_right(_ERA_FROM, year) + max(0, year - YEARS[0])
 
 
+def era_number(col: int) -> int:
+    """COLUMNS의 번호 → ERAS의 번호."""
+    return min(col, len(ERAS) - 1)
+
+
 def era_of(col: int) -> str:
-    return ERAS[min(col, len(ERAS) - 1)]
+    return ERAS[era_number(col)]
 
 
 assert [column(y) for y in (0, 1969, 1970, 2019, 2020, 2026)] == [0, 1, 2, 7, 8, 14] and len(COLUMNS) == 15
@@ -300,18 +317,19 @@ def load_links() -> Links:
 class Row:
     """조건이 같은 건물들. n[k]는 COLUMNS의 k번째 시기에 승인된 동수다."""
 
-    __slots__ = ("sido", "use", "detail", "wall", "roof", "floors", "area", "n", "cell")
+    __slots__ = ("sido", "use", "detail", "wall", "roof", "floors", "area", "arrival", "n", "cell")
 
     def __init__(self, line: list[str]) -> None:
         self.sido, self.use, self.detail, self.wall, self.roof = line[:5]
         self.floors = bisect_right(FLOOR_FROM, int(line[5])) - 1 if line[5] else None
         self.area = bisect_right(AREA_FROM, int(line[6])) - 1 if line[6] else None
-        self.n = tuple(int(v or 0) for v in line[7:])
+        self.arrival = int(line[7])  # 동네의 소방대 도착 시간의 구간 (fire_data.ARRIVAL_ITEMS)
+        self.n = tuple(int(v or 0) for v in line[8:])
         self.cell: tuple[int | None, ...] = (five_use(self.use, self.detail), None if self.floors is None else OFFICIAL_FLOOR[self.floors], self.area)
 
     def basket(self) -> frozenset[str]:
         """지도에서 이 건물을 눌렀을 때와 같은 항목."""
-        items = {*building_codes.use_items(self.use, self.detail if self.detail == "음식점" else None)}
+        items = {*building_codes.use_items(self.use, self.detail if self.detail == "음식점" else None), fire_data.ARRIVAL_ITEMS[self.arrival]}
         if self.wall:
             items.add(f"구조(기둥벽):{self.wall}")
         if self.roof:
@@ -321,6 +339,10 @@ class Row:
         if self.area is not None:
             items.add(AREA_ITEMS[self.area])
         return frozenset(i for i in items if i)
+
+    def full_basket(self) -> frozenset[str]:
+        """대장으로 배운 피해율 모형(scoring.Annual)이 쓰는 항목. 대장에서 빈칸인 속성은 빈 채로 둔다."""
+        return self.basket() | register_items(use_name(self.use, self.detail), self.cell[0])
 
 
 @lru_cache(maxsize=1)
@@ -423,16 +445,13 @@ def cells(years: tuple[int, ...]) -> dict[str, dict[Cell, tuple[float, float]]]:
     return out
 
 
+Spot = tuple[int, int, int]  # (건물 조건의 줄 번호, 사용승인 시기의 번호, 무게)
+
+
 @lru_cache(maxsize=1)
-def load_fire_links() -> dict[str, tuple[int | None, tuple[tuple[int, int, int], ...]]]:
-    """조사서번호 → (읍면동 구역, ((건물 조건의 줄 번호, 사용승인 시기의 번호, 무게), …))."""
-    out = {}
-    with gzip.open(STOCK_DIR / FIRES_NAME, "rt", encoding="utf-8", newline="") as f:
-        lines = csv.reader(f)
-        next(lines)
-        for fire, unit, found in lines:
-            out[fire] = (int(unit) if unit else None, tuple(tuple(map(int, x.split(":"))) for x in found.split()))
-    return out  # type: ignore[return-value]
+def load_fire_links() -> dict[str, tuple[Spot, ...]]:
+    """조사서번호 → 불이 난 건물의 조건. 값이 같은 건물이 여럿이면 여러 줄이다."""
+    return {r["조사서번호"]: tuple(tuple(map(int, x.split(":"))) for x in r["건물"].split()) for r in fire_data.read_stock(FIRES_NAME)}  # type: ignore[misc]
 
 
 MIN_LINKED = 10  # 이어진 화재가 이보다 적은 묶음은 조건 하나를 빼고 다시 묶는다
@@ -455,7 +474,7 @@ def stand_in(fires: Sequence[dict[str, Any]]) -> list[float]:
         rest = (use_of_fire(f["place"]), size_group(f), floor_class(f["floors"]))
         for a, p in links.sizes(f) if known else [(area_class(f["area"]), 1.0)]:
             want[(a, *rest)] += share[i] * p
-        if found.get(f["id"], (None, ()))[1]:
+        if found.get(f["id"]):
             have[(area_class(f["area"]), *rest)].append(i)
     out = [0.0] * len(fires)
     for depth in (4, 3, 2, 1, 0):
@@ -483,9 +502,9 @@ def spots(fires: Sequence[dict[str, Any]], alike: bool = True) -> list[tuple[dic
     alike가 아니면 이어지지 않은 화재의 몫을 대신하지 않고, 이어진 화재만 하나씩 센다.
     """
     found, out = load_fire_links(), []
-    for f, weight in zip(fires, stand_in(fires) if alike else [float(bool(found.get(f["id"], (None, ()))[1])) for f in fires]):
+    for f, weight in zip(fires, stand_in(fires) if alike else [float(bool(found.get(f["id"]))) for f in fires]):
         if weight:
-            places = found[f["id"]][1]
+            places = found[f["id"]]
             total = sum(n for _, _, n in places)
             out += [(f, i, col, weight * n / total) for i, col, n in places]
     return out

@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 
 from scripts.fire_data import NEIGHBORHOOD_ITEM, ROOF_ITEMS, WALL_ITEMS
+from scripts.get_register import ROOF_WORDS, WALL_WORDS, word
 
 USE_CODES: dict[str, str] = {
     "01": "단독주택",
@@ -200,38 +201,15 @@ def use_from_name(name: str | None) -> str | None:
 
 
 def use_items(use: str | None, detail: str | None = None) -> tuple[str, ...]:
-    """용도 → 항목. 근린생활시설인데 대장의 세부 용도가 음식점뿐이면 음식점 항목을 함께 쓴다."""
+    """용도 → 항목. 근린생활시설인데 대장의 세부 용도에 음식점이 적혀 있으면 음식점 항목을 함께 쓴다."""
     items = USE_ITEMS.get(use or "", ())
-    if items == (NEIGHBORHOOD_ITEM,) and _only_restaurants(detail):
-        return items + RESTAURANT_ITEMS
-    return items
+    return items + RESTAURANT_ITEMS if items == (NEIGHBORHOOD_ITEM,) and "음식점" in (detail or "") else items
 
 
-def _only_restaurants(detail: str | None) -> bool:
-    inner = re.sub(r"(제?\s*[12]종\s*)?근린생활시설", " ", detail or "")
-    parts = [p for p in re.split(r"[\s,./·()\[\]및]+", inner) if p]
-    return bool(parts) and all(p.endswith("음식점") for p in parts)
-
-
-def _wall_from_text(text: str | None) -> str | None:
-    """코드가 '기타구조'이거나 비었을 때만 쓰는, 대장의 구조 설명 글."""
-    t = _hangul(text)
-    if not t:
-        return None
-    for keys, wall in (
-        (("철골철근콘크리트",), "철골철근콘크리트조"),
-        (("철근콘크리트",), "철근콘크리트조"),
-        (("철골",), "철골조"),
-        (("샌드위치", "판넬", "패널"), "샌드위치패널조"),
-        (("컨테이너",), "컨테이너조"),
-        (("블록", "블럭"), "블록조"),
-        (("벽돌", "연와"), "벽돌조"),
-        (("목구조", "목조", "통나무"), "목조"),
-        (("석조",), "석조"),
-    ):
-        if any(k in t for k in keys):
-            return wall
-    return None
+# 대장의 설명 글에서 뽑은 낱말 → 화재 통계의 분류. 지도의 가중치를 배운 자료(get_register.py)와 같은 낱말 표를 써서, 배울 때와 쓸 때 글을 똑같이 읽는다.
+# 비닐과 파이프는 화재 통계에 대응하는 분류가 없다.
+WALL_OF_WORD = {"패널": "샌드위치패널조", "컨테이너": "컨테이너조", "블록": "블록조", "벽돌": "벽돌조", "철골": "철골조", "목조": "목조", "석조": "석조"}
+ROOF_OF_WORD = {"패널": "샌드위치패널", "강판": "칼라피복철판", "슬레이트": "스레트가", "기와": "기와", "슬라브": "슬라브가", "컨테이너": "컨테이너"}
 
 
 def structure_from_code(code: str | None) -> str | None:
@@ -239,28 +217,18 @@ def structure_from_code(code: str | None) -> str | None:
 
 
 def wall_item(structure: str | None, detail: str | None = None) -> str | None:
-    """구조 이름(+ 설명 글) → '구조(기둥벽):…' 항목. 정해지지 않으면 None."""
+    """구조 이름(+ 설명 글) → '구조(기둥벽):…' 항목. 정해지지 않으면 None. 글은 코드가 '기타구조'이거나 비었을 때만 본다."""
     name = _hangul(structure)
     wall = name if name in WALL_CLASSES else STRUCTURE_WALL.get(name)
     if wall is None and name in ("", "기타구조"):
-        wall = _wall_from_text(detail)
+        wall = WALL_OF_WORD.get(word(detail or "", WALL_WORDS))
     return f"구조(기둥벽):{wall}" if wall else None
 
 
 def roof_item(roof_name: str | None, detail: str | None = None) -> str | None:
     """지붕 이름(+ 설명 글) → '구조(지붕):…' 항목. 구조를 보고 지붕을 짐작하지 않는다."""
-    roof = _hangul(roof_name) if _hangul(roof_name) in ROOF_CLASSES else ROOF_CODE_NAMES.get(_hangul(roof_name))
-    if roof is None and _hangul(roof_name) in ("", "기타지붕"):
-        t = _hangul(detail)
-        for keys, value in (
-            (("샌드위치", "판넬", "패널"), "샌드위치패널"),
-            (("칼라강판", "컬러강판", "칼라철판", "컬러철판", "칼라시트", "컬러시트"), "칼라피복철판"),
-            (("슬레이트", "스레트", "스레이트"), "스레트가"),
-            (("기와",), "기와"),
-            (("슬라브", "슬래브", "스라브", "철근콘크리트"), "슬라브가"),
-            (("컨테이너",), "컨테이너"),
-        ):
-            if any(k in t for k in keys):
-                roof = value
-                break
+    name = _hangul(roof_name)
+    roof = name if name in ROOF_CLASSES else ROOF_CODE_NAMES.get(name)
+    if roof is None and name in ("", "기타지붕"):
+        roof = ROOF_OF_WORD.get(word(detail or "", ROOF_WORDS))
     return f"구조(지붕):{roof}" if roof else None

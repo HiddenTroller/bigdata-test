@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts import dataset, fire_data
-from server import PUBLIC_FILES
+from server import PUBLIC_FILES, SERVER_FILES
 
 ROOT = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
@@ -33,7 +33,7 @@ EXE = ROOT / "dist" / ("FireRiskMap.exe" if WINDOWS else "FireRiskMap")
 
 
 def build() -> None:
-    files = sorted({f.lstrip("/") for f in PUBLIC_FILES} | {f"data/{name}" for name in dataset.DIGESTS})
+    files = sorted({f.lstrip("/") for f in PUBLIC_FILES} | set(SERVER_FILES) | {f"data/{name}" for name in dataset.DIGESTS})
     missing = [f for f in files if not (ROOT / f).is_file()]
     if missing:
         sys.exit(f"파일이 없습니다: {missing}\npython reproduce.py로 결과를 먼저 만드세요.")

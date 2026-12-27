@@ -1,10 +1,11 @@
-"""data/의 모든 결과와 docs/의 문서를 원자료에서 다시 만든다 (표준 라이브러리만 사용, 2코어에서 약 20분).
+"""data/의 모든 결과와 docs/의 문서를 원자료에서 다시 만든다 (표준 라이브러리만 사용, 2코어에서 약 40분).
 
-화재를 건축물대장에 이은 결과(data/stock의 buildings, emd_units, fire_buildings와 data/building_links.json)는 다시 만들지 않는다.
-대장 전체 파일이 있어야 하고, 만드는 방법은 scripts/link_buildings.py와 data/stock/README.md에 있다.
+저장소에 없는 자료가 있어야 하는 두 가지는 다시 만들지 않고 저장된 결과를 쓴다.
+- 화재를 건축물대장에 이은 결과 (data/stock의 buildings, emd_units, fire_buildings와 data/building_links.json): scripts/link_buildings.py
+- 바깥 자료로 확인한 결과 (data/outside_check.json): scripts/outside_check.py
 
 실행: python reproduce.py                          전부
-      python reproduce.py --only 지도                지도에 쓰는 결과만 (약 7분)
+      python reproduce.py --only 지도                지도에 쓰는 결과만 (약 17분)
       python reproduce.py --main <minkipper>/final   팀 원본과의 비교까지 다시 계산
       python reproduce.py --test                     끝나고 테스트도 돌린다
 """
@@ -36,6 +37,7 @@ STUDY_STEPS = (
     ("규칙 따져 보기 (무작위 대조, 조건 맞춘 비교)", "scripts/pair_checks.py"),
     ("제출 실험 재현", "scripts/reproduce_submission.py"),
     ("민감도 분석", "scripts/sensitivity.py"),
+    ("넣지 않은 조건을 더 넣어 보기", "scripts/more_conditions.py"),
     ("수정 전후 비교", "scripts/compare_versions.py"),
     ("소규모 화재", "scripts/small_fires.py"),
     ("A-Priori / PCY 성능", "scripts/compare_mining.py"),
@@ -94,7 +96,7 @@ def main() -> None:
         extra = ("--main", str(args.main.resolve())) if args.main and script.endswith("compare_versions.py") else ()
         run(title, script, *extra)
     if args.only != "지도":
-        run("남는 오류 정리", "scripts/open_issues.py")
+        run("없앤 오류와 범위 정리", "scripts/scope.py")
         run("문서", "scripts/build_docs.py")
     if args.test:
         test_and_record()

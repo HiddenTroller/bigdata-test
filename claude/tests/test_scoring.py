@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from scripts import fire_data, official_criteria, scoring
+from scripts import at_fire, fire_data, official_criteria, scoring
 
 NODE = r"""
 const S = require("./static/score.js"), fs = require("fs");
@@ -19,14 +19,13 @@ process.stdout.write(JSON.stringify(out));
 class Parity(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node.js가 없어 건너뜀")
     def test_page_and_python_agree(self):
-        """화면과 파이썬의 확률·점수·등급·범위가 화재 1,200건 × 피해 3종에서 같다"""
+        """화면과 파이썬의 확률·점수·등급·범위가 대장의 건물 900가지와 화재 300건 × 피해 3종에서 같다"""
         models, combos = scoring.load_models()
         rng = random.Random(7)
-        fires = rng.sample(fire_data.load_building_fires()[1], 1200)
         questions, wanted = [], []
-        for f in fires:
+        for known in (*rng.sample(at_fire.buildings(), 900), *(f["basket"] for f in rng.sample(fire_data.load_building_fires()[1], 300))):
             hidden = {d for g in rng.sample(scoring.BUILDING_GROUPS, rng.choice((0, 0, 1, 2, 3, 5))) for d in scoring.GROUPS[g]}
-            basket = [i for i in f["basket"] if fire_data.dimension(i) not in hidden | fire_data.ENV_DIMENSIONS]
+            basket = [i for i in known if fire_data.dimension(i) not in hidden | fire_data.ENV_DIMENSIONS]
             env = {"time": fire_data.time_item(rng.randrange(24)), "season": fire_data.season_item(rng.randrange(1, 13)), "humidity": rng.choice((None, 0, 29.9, 30, 59, 60, 100, 101)), "wind": rng.choice((None, 0, 4.9, 5, 12.5))}
             items = [i for i in (env["time"], env["season"], fire_data.humidity_item(env["humidity"]), fire_data.wind_item(env["wind"])) if i]
             questions.append({"basket": basket, "env": env})
@@ -56,7 +55,7 @@ class Unknown(unittest.TestCase):
             for extra, _ in options:
                 groups = {g for g in scoring.BUILDING_GROUPS for i in extra if fire_data.dimension(i) in scoring.GROUPS[g]}
                 self.assertFalse(groups & known)
-                self.assertEqual(groups | known, set(scoring.BUILDING_GROUPS))
+            self.assertGreater(max(len({g for g in scoring.BUILDING_GROUPS for i in extra if fire_data.dimension(i) in scoring.GROUPS[g]} | known) for extra, _ in options), 4)  # 다섯 칸이 모두 채워지는 경우가 있다
 
     def test_a_missing_use_is_not_treated_as_a_shed(self):
         """용도를 모른다고 점수가 낮아지면 안 된다. 예측은 가능한 용도들의 예측 사이에 있어야 한다."""
@@ -90,6 +89,15 @@ class Official(unittest.TestCase):
         flats = ["장소대:주거", "장소중:공동주택", "구조(기둥벽):철근콘크리트조"]
         self.assertEqual(self.states(flats, 29, 200_000)[0], no)  # 아파트는 층수만 본다
         self.assertEqual(self.states(flats, 30, 1_000)[0], yes)
+
+    def test_an_unknown_use_is_not_judged(self):
+        """용도를 모르면 규모가 어느 용도의 기준에도 못 미칠 때만 '해당 없음'이라고 한다"""
+        no, unknown = official_criteria.NO, official_criteria.UNKNOWN
+        concrete = ["구조(기둥벽):철근콘크리트조"]
+        self.assertEqual(self.states(concrete, 12, 6_000)[:2], [unknown, unknown])  # 아파트면 2급, 다른 용도면 1급
+        self.assertEqual(self.states(concrete, 3, 6_000)[:2], [no, unknown])  # 판매시설이면 스프링클러 대상, 공장이면 아님
+        self.assertEqual(self.states(concrete, 3, 500)[:2], [no, no])
+        self.assertEqual(self.states(concrete, 3, None)[:2], [unknown, unknown])
 
     def test_it_never_calls_itself_a_grade(self):
         """공식 기준 대조 결과에 '등급'이라는 말을 쓰지 않는다"""

@@ -72,7 +72,7 @@ class Basket(unittest.TestCase):
 
 def burnt(sido, amount, reach="발화지점만 연소", year=2025):
     """피해 기준을 시험할 화재 한 건."""
-    return {"sido": sido, "real": fire_data.real_amount(amount, year), "reach": reach, "place": ("주거", "단독주택", ""), "area": 90.0, "cas": 0}
+    return {"sido": sido, "real": fire_data.real_amount(amount, year), "reach": reach, "place": ("주거", "단독주택", ""), "area": 90.0, "cas": 0, "minutes": 12.0}
 
 
 class Damage(unittest.TestCase):

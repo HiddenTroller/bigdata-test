@@ -1,0 +1,309 @@
+{
+ "arrival": [
+  {
+   "item": "동네:소방대 도착 매우 빠름",
+   "fires": 30052,
+   "prop": {
+    "rate": 0.0198,
+    "ratio": 0.74
+   },
+   "cas": {
+    "rate": 0.0535,
+    "ratio": 0.93
+   },
+   "burn": {
+    "rate": 0.0274,
+    "ratio": 0.53
+   }
+  },
+  {
+   "item": "동네:소방대 도착 빠름",
+   "fires": 28543,
+   "prop": {
+    "rate": 0.0247,
+    "ratio": 0.76
+   },
+   "cas": {
+    "rate": 0.0562,
+    "ratio": 0.98
+   },
+   "burn": {
+    "rate": 0.0441,
+    "ratio": 0.7
+   }
+  },
+  {
+   "item": "동네:소방대 도착 보통",
+   "fires": 31737,
+   "prop": {
+    "rate": 0.0429,
+    "ratio": 0.87
+   },
+   "cas": {
+    "rate": 0.0553,
+    "ratio": 1.0
+   },
+   "burn": {
+    "rate": 0.1099,
+    "ratio": 0.9
+   }
+  },
+  {
+   "item": "동네:소방대 도착 늦음",
+   "fires": 29032,
+   "prop": {
+    "rate": 0.0742,
+    "ratio": 1.1
+   },
+   "cas": {
+    "rate": 0.0549,
+    "ratio": 1.03
+   },
+   "burn": {
+    "rate": 0.2159,
+    "ratio": 1.07
+   }
+  },
+  {
+   "item": "동네:소방대 도착 매우 늦음",
+   "fires": 28973,
+   "prop": {
+    "rate": 0.0898,
+    "ratio": 1.2
+   },
+   "cas": {
+    "rate": 0.0567,
+    "ratio": 1.06
+   },
+   "burn": {
+    "rate": 0.2965,
+    "ratio": 1.17
+   }
+  }
+ ],
+ "method": "2020-2023년에서 한 해씩 빼고 잰 AUC의 평균. 지도의 항목과 규칙에 그 조건만 더함",
+ "every": "위의 칸 모두",
+ "region": "시군구",
+ "targets": {
+  "prop": [
+   {
+    "name": "지금",
+    "auc": 0.817,
+    "within_sido": 0.8062
+   },
+   {
+    "name": "위의 칸 모두",
+    "auc": 0.8297,
+    "within_sido": 0.8201
+   },
+   {
+    "name": "시군구",
+    "auc": 0.8237,
+    "within_sido": 0.8132
+   }
+  ],
+  "cas": [
+   {
+    "name": "지금",
+    "auc": 0.6351,
+    "within_sido": 0.6206
+   },
+   {
+    "name": "다중이용업소",
+    "auc": 0.6352,
+    "within_sido": 0.6207
+   },
+   {
+    "name": "소방안전관리대상",
+    "auc": 0.6349,
+    "within_sido": 0.6205
+   },
+   {
+    "name": "화재보험 의무 대상",
+    "auc": 0.6354,
+    "within_sido": 0.6213
+   },
+   {
+    "name": "건물 상태",
+    "auc": 0.6385,
+    "within_sido": 0.6236
+   },
+   {
+    "name": "장소 소분류",
+    "auc": 0.6427,
+    "within_sido": 0.6294
+   },
+   {
+    "name": "지하층",
+    "auc": 0.6364,
+    "within_sido": 0.6217
+   },
+   {
+    "name": "건축면적",
+    "auc": 0.6349,
+    "within_sido": 0.6207
+   },
+   {
+    "name": "위의 칸 모두",
+    "auc": 0.6464,
+    "within_sido": 0.6331
+   },
+   {
+    "name": "시군구",
+    "auc": 0.6427,
+    "within_sido": 0.6251
+   }
+  ],
+  "burn": [
+   {
+    "name": "지금",
+    "auc": 0.8349,
+    "within_sido": 0.8024
+   },
+   {
+    "name": "위의 칸 모두",
+    "auc": 0.8412,
+    "within_sido": 0.8113
+   },
+   {
+    "name": "시군구",
+    "auc": 0.8371,
+    "within_sido": 0.8033
+   }
+  ]
+ },
+ "reasons": {
+  "spread": {
+   "fires": 16990,
+   "blank": 0.2706,
+   "reasons": [
+    {
+     "reason": "가연성물질의 급격한 연소",
+     "fires": 8593,
+     "share": 0.5058
+    },
+    {
+     "reason": "화재인지,신고 지연",
+     "fires": 6436,
+     "share": 0.3788
+    },
+    {
+     "reason": "인접건물과의 이격거리 협소",
+     "fires": 2070,
+     "share": 0.1218
+    },
+    {
+     "reason": "원거리 소방서",
+     "fires": 1213,
+     "share": 0.0714
+    },
+    {
+     "reason": "기타",
+     "fires": 887,
+     "share": 0.0522
+    },
+    {
+     "reason": "기상(건조, 강풍 등)",
+     "fires": 866,
+     "share": 0.051
+    },
+    {
+     "reason": "방화구획 기능 불충분",
+     "fires": 650,
+     "share": 0.0383
+    },
+    {
+     "reason": "현장도착 지연(교통혼잡)",
+     "fires": 162,
+     "share": 0.0095
+    },
+    {
+     "reason": "미상",
+     "fires": 157,
+     "share": 0.0092
+    },
+    {
+     "reason": "덕트,샤프트의 연통 역할",
+     "fires": 132,
+     "share": 0.0078
+    },
+    {
+     "reason": "현장진입 지연(불법주차)",
+     "fires": 122,
+     "share": 0.0072
+    },
+    {
+     "reason": "목조건물의 밀집등",
+     "fires": 93,
+     "share": 0.0055
+    }
+   ]
+  },
+  "next_door": {
+   "fires": 4703,
+   "blank": 0.1678,
+   "reasons": [
+    {
+     "reason": "가연성물질의 급격한 연소",
+     "fires": 2711,
+     "share": 0.5764
+    },
+    {
+     "reason": "화재인지,신고 지연",
+     "fires": 1893,
+     "share": 0.4025
+    },
+    {
+     "reason": "인접건물과의 이격거리 협소",
+     "fires": 1507,
+     "share": 0.3204
+    },
+    {
+     "reason": "기상(건조, 강풍 등)",
+     "fires": 386,
+     "share": 0.0821
+    },
+    {
+     "reason": "원거리 소방서",
+     "fires": 331,
+     "share": 0.0704
+    },
+    {
+     "reason": "기타",
+     "fires": 264,
+     "share": 0.0561
+    },
+    {
+     "reason": "방화구획 기능 불충분",
+     "fires": 229,
+     "share": 0.0487
+    },
+    {
+     "reason": "현장도착 지연(교통혼잡)",
+     "fires": 52,
+     "share": 0.0111
+    },
+    {
+     "reason": "목조건물의 밀집등",
+     "fires": 46,
+     "share": 0.0098
+    },
+    {
+     "reason": "현장진입 지연(불법주차)",
+     "fires": 40,
+     "share": 0.0085
+    },
+    {
+     "reason": "미상",
+     "fires": 33,
+     "share": 0.007
+    },
+    {
+     "reason": "덕트,샤프트의 연통 역할",
+     "fires": 22,
+     "share": 0.0047
+    }
+   ]
+  }
+ }
+}

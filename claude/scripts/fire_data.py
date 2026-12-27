@@ -6,7 +6,8 @@
 기준
 - 건축물 화재 = 원자료 FIRE_TYPE_NM(화재유형)이 '건축,구조물'인 화재.
 - 항목은 불이 나기 전에 정해져 있고, 지도에서도 공식 자료(건축물대장·기상)로 같은 값을 얻을 수 있는 것만 쓴다.
-  출동 후 현장 도착까지 걸린 시간처럼 불이 난 뒤에 생기는 값은 쓰지 않는다.
+  그 화재에서 도착까지 걸린 시간처럼 불이 난 뒤에 생기는 값은 쓰지 않는다. 대신 그 동네의 지난 화재들에서 평균 얼마나 걸렸는지를
+  쓴다 (ARRIVAL_ITEMS). 불이 나기 전에 아는 값이고, 지도의 건물도 주소로 같은 값을 얻는다.
 - 시간대·계절은 신고 접수 시각(RCPT_DT) 기준이다. 원자료에 발화 시각 칸이 없다.
 
 피해 세 가지
@@ -23,16 +24,16 @@ import gzip
 import io
 import math
 import sys
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, TextIO
 
 from scripts import regions
-from scripts.dataset import DETAIL, dataset
+from scripts.dataset import DETAIL, INFO, dataset
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
@@ -175,6 +176,9 @@ VOCABULARY: tuple[str, ...] = tuple(
     )
 )
 
+# 동네(읍면동 구역)마다 2020-2023년 화재의 접수부터 도착까지 걸린 시간을 평균해, 화재 수가 같은 다섯 구간으로 나눈 것 (link_buildings.py)
+ARRIVAL_ITEMS = ("동네:소방대 도착 매우 빠름", "동네:소방대 도착 빠름", "동네:소방대 도착 보통", "동네:소방대 도착 늦음", "동네:소방대 도착 매우 늦음")
+
 # 규칙은 서로 다른 속성 두 개의 조합이어야 한다.
 USE_DIMENSIONS = frozenset({"장소대", "장소중", "건물용도"})  # 모두 '건물이 무엇에 쓰이나'
 ENV_DIMENSIONS = frozenset({"시간대", "계절", "습도", "풍속"})  # 건물이 아니라 그때의 조건
@@ -314,12 +318,23 @@ def iter_rows(columns: Iterable[str] | None = None) -> Iterator[dict[str, str]]:
 
 
 def read_detail(column: str) -> dict[str, str]:
-    """조사서번호 → 두 번째 원자료(2021년 이후 건축물 화재)의 한 칸."""
-    with gzip.open(dataset(DETAIL), "rt", encoding="cp949", newline="") as f:
-        reader = csv.reader(f)
-        header = next(reader)
-        key, value = header.index("조사서번호"), header.index(column)
-        return {line[key].strip(): sys.intern(line[value].strip()) for line in reader}
+    """조사서번호 → 2021년 이후 건축물 화재의 칸이 더 있는 두 원자료(DETAIL, INFO)의 한 칸."""
+    for name in (DETAIL, INFO):
+        with gzip.open(dataset(name), "rt", encoding="cp949", newline="") as f:
+            reader = csv.reader(f)
+            header = next(reader)
+            if column in header:
+                key, value = header.index("조사서번호"), header.index(column)
+                return {line[key].strip(): sys.intern(line[value].strip()) for line in reader}
+    raise KeyError(column)
+
+
+SELF_OUT = {"자체진화": True, "상황종료": False}  # 진압결과: 소방대가 끄기 전에 꺼졌나. 빈칸은 모르는 것이다
+
+
+def read_self_out() -> dict[str, bool]:
+    """조사서번호 → 소방대가 끄기 전에 꺼졌나 (2021년부터). 저절로 꺼졌는지 사람이 껐는지는 구별하지 않는다."""
+    return {k: SELF_OUT[v] for k, v in read_detail("진압결과").items() if v in SELF_OUT}
 
 
 def is_building_fire(row: dict[str, str]) -> bool:
@@ -332,6 +347,7 @@ BASKET_COLUMNS = (
 )
 FIRE_COLUMNS = (
     "WRINV_NO", *BASKET_COLUMNS, "FCLT_PLC_SCLSF_NM", "PRPT_DAM_AMT", "DTH_CNT", "INJPSN_CNT", "SO_AREA", "IGTN_DMNT_LCLSF_NM", "CMBS_EXPOBJ_LCLSF_NM", "CTPV_NM", "SGG_NM",
+    "GRNDS_ARVL_DT", "PRFECT_POTFR_DT",
 )
 
 
@@ -363,25 +379,62 @@ def build_basket(row: dict[str, str]) -> frozenset[str]:
     return frozenset(i for i in items if i)
 
 
-def load_building_fires() -> tuple[int, list[dict[str, Any]]]:
-    """(전체 화재 수, 건축물 화재 목록)."""
+Units = tuple[tuple[int, int], ...]  # 화재가 난 읍면동 구역의 번호와 무게
+
+
+def read_stock(name: str) -> Iterator[dict[str, str]]:
+    path = READ_DIR / "stock" / name
+    with gzip.open(path, "rt", encoding="utf-8", newline="") if name.endswith(".gz") else open(path, encoding="utf-8", newline="") as f:
+        yield from csv.DictReader(f)
+
+
+def read_units() -> dict[str, Units]:
+    """조사서번호 → 읍면동 구역. 2023년까지는 하나이고, 그 뒤는 출동 기록과 건물로 구한 확률만큼 나눠 적혀 있다 (find_unit.py)."""
+    split = lambda text: tuple((int(u), int(n or 1)) for u, _, n in (part.partition(":") for part in text.split()))  # noqa: E731
+    shared: dict[str, Units] = {}
+    return {r["조사서번호"]: shared.setdefault(r["구역"], split(r["구역"])) for r in read_stock("fire_buildings.csv.gz")}
+
+
+def read_arrivals() -> dict[int, tuple[float, int]]:
+    """읍면동 구역 → (소방대 도착까지 걸린 시간의 평균(분), 그 구간)."""
+    return {int(r["구역"]): (float(r["도착(분)"]), int(r["도착 구간"])) for r in read_stock("emd_units.csv")}
+
+
+def likely_arrival(units: Units, classes: dict[int, tuple[float, int]]) -> str | None:
+    """구역마다의 확률을 도착 구간마다 더해 가장 큰 것."""
+    weight = [0] * len(ARRIVAL_ITEMS)
+    for unit, n in units:
+        weight[classes[unit][1]] += n
+    return ARRIVAL_ITEMS[weight.index(max(weight))] if any(weight) else None
+
+
+def load_building_fires(places: bool = True) -> tuple[int, list[dict[str, Any]]]:
+    """(전체 화재 수, 건축물 화재 목록). places가 아니면 읍면동을 이은 결과를 읽지 않는다 (link_buildings.py가 그 결과를 만들 때)."""
     total = 0
     fires: list[dict[str, Any]] = []
     shared: dict[Any, Any] = {}  # 같은 장바구니·장소는 한 벌만 둔다
     reach = read_detail("연소확대범위")
+    unit_of, classes = (read_units(), read_arrivals()) if places else ({}, {})
+    arrival_of: dict[Units, str | None] = {}
     for row in iter_rows(FIRE_COLUMNS):
         total += 1
         if not is_building_fire(row):
             continue
-        basket = build_basket(row)
+        basket, units = build_basket(row), unit_of.get(cell(row, "WRINV_NO"), ())
+        if units not in arrival_of:
+            arrival_of[units] = likely_arrival(units, classes)
+        if arrival_of[units]:
+            basket |= {arrival_of[units]}
         received = parse_dt(row["RCPT_DT"])
         sido = regions.SIDO.get(cell(row, "CTPV_NM"), "")  # 강원도 → 강원특별자치도처럼 지금 이름으로
         dead, hurt = int(to_float(row["DTH_CNT"]) or 0), int(to_float(row["INJPSN_CNT"]) or 0)
         place = (cell(row, "FCLT_PLC_LCLSF_NM"), cell(row, "FCLT_PLC_MCLSF_NM"), cell(row, "FCLT_PLC_SCLSF_NM"))
         amount, year = to_float(row["PRPT_DAM_AMT"]) or 0.0, received.year if received else None
+        arrived, done = parse_dt(row["GRNDS_ARVL_DT"]), parse_dt(row["PRFECT_POTFR_DT"])
         fires.append(
             {
                 "id": cell(row, "WRINV_NO"),
+                "units": units,
                 "basket": shared.setdefault(basket, basket),
                 "prop": amount,  # 기록된 금액, 천원
                 "real": real_amount(amount, year),  # 2025년 가격, 천원
@@ -389,6 +442,7 @@ def load_building_fires() -> tuple[int, list[dict[str, Any]]]:
                 "dead": dead,
                 "burn": to_float(row["SO_AREA"]) or 0.0,  # 소실면적 ㎡
                 "reach": reach.get(cell(row, "WRINV_NO"), ""),  # 연소확대범위. 2020년 화재에는 없다
+                "minutes": (done - arrived).total_seconds() / 60 if arrived and done and done >= arrived else None,  # 도착부터 완진까지
                 "floors": to_float(row["GRND_NOFL"]),
                 "area": to_float(row["BLDG_GFA"]) or None,  # 연면적 ㎡
                 "year": year,
@@ -417,10 +471,18 @@ def top_share_limit(values: Iterable[float], share: float = LARGE_SHARE) -> floa
     return ordered[int(len(ordered) * (1 - share))]
 
 
-def sido_ratios(fires: Iterable[dict[str, Any]]) -> dict[str, float]:
+MINUTE_EDGES = (5, 10, 15, 20, 30, 45, 60, 90, 120, 240)  # 도착부터 완진까지 걸린 시간의 구간
+
+
+def alike(f: dict[str, Any]) -> tuple[Any, ...]:
+    """'같은 화재'로 볼 조건: 용도(대분류), 연면적, 번진 범위, 불을 끄는 데 걸린 시간."""
+    return f["place"][0], area_item(f["area"]), f["reach"], None if f["minutes"] is None else bisect_right(MINUTE_EDGES, f["minutes"])
+
+
+def sido_ratios(fires: Iterable[dict[str, Any]], same: Callable[[dict[str, Any]], Any] = alike) -> dict[str, float]:
     """시도마다 같은 화재의 재산피해를 전국 평균의 몇 배로 적는가.
 
-    용도·연면적·번진 범위가 같은 화재라면 어느 시도에서나 같은 비율로 '큰 피해'가 되어야 한다고 본다.
+    용도·연면적·번진 범위·진압 시간이 같은 화재라면 어느 시도에서나 같은 비율로 '큰 피해'가 되어야 한다고 본다 (same).
     그렇게 될 때까지 시도마다의 기준 금액을 고치고(간접 표준화), 그 금액이 전국 평균의 몇 배인지를 돌려준다.
     시도마다 상위 5%를 잘라 내는 방법은 쓰지 않는다. 불이 실제로 더 크게 번지는 시도의 차이까지 지워 버린다 (scripts/check_limits.py).
     """
@@ -428,7 +490,7 @@ def sido_ratios(fires: Iterable[dict[str, Any]]) -> dict[str, float]:
     amounts: dict[str, list[float]] = defaultdict(list)
     for f in fires:
         if f["reach"] and f["sido"]:
-            cells[(f["place"][1], area_item(f["area"]), f["reach"])][f["sido"]].append(f["real"])
+            cells[same(f)][f["sido"]].append(f["real"])
             amounts[f["sido"]].append(f["real"])
     if not amounts:
         return {}

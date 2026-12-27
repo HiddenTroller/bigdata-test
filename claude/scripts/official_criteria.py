@@ -29,9 +29,21 @@ def _any(*states: str) -> str:
     return YES if YES in states else UNKNOWN if UNKNOWN in states else NO
 
 
+def _use_known(items: Collection[str]) -> bool:
+    return any(i.startswith(("장소", "건물용도")) for i in items)
+
+
+def _whatever_the_use(floors: float | None, area: float | None, least_floors: float, least_area: float) -> tuple[str, str]:
+    """용도를 모를 때. 기준이 용도마다 다르고 단독주택은 아예 빠지므로, 가장 낮은 기준에도 못 미칠 때만 '해당 없음'이라고 할 수 있다."""
+    if _any(_at_least(floors, least_floors), _at_least(area, least_area)) == NO:
+        return NO, "어느 용도라도 기준에 못 미침"
+    return UNKNOWN, "용도에 따라 달라서 용도를 확인해야 함"
+
+
 def management_class(items: Collection[str], floors: float | None, area: float | None) -> tuple[str, str]:
     """소방안전관리대상물 특급·1급 규모인가."""
-    use_known = any(i.startswith(("장소", "건물용도")) for i in items)
+    if not _use_known(items):
+        return _whatever_the_use(floors, area, 11, 15_000)
     if HOUSE in items:
         return NO, "단독주택은 특정소방대상물이 아님"
     if FLATS in items:
@@ -43,13 +55,15 @@ def management_class(items: Collection[str], floors: float | None, area: float |
         return YES, "특급 규모"
     if first == YES:
         return YES, "1급 규모" if top == NO else "1급 이상 규모"
-    if first == UNKNOWN or not use_known:
-        return UNKNOWN, "용도·층수·연면적 가운데 모르는 값이 있음"
+    if first == UNKNOWN:
+        return UNKNOWN, "층수나 연면적을 모름"
     return NO, "특급·1급 규모에 못 미침"
 
 
 def sprinkler_size(items: Collection[str], floors: float | None, area: float | None) -> tuple[str, str]:
     """현행 기준에서 층수·면적만으로 스프링클러 설치 대상이 되는 규모인가."""
+    if not _use_known(items):
+        return _whatever_the_use(floors, area, 6, 600)
     if HOUSE in items:
         return NO, "단독주택은 특정소방대상물이 아님"
     tall = _at_least(floors, 6)

@@ -8,14 +8,19 @@ from collections import Counter
 from collections.abc import Hashable, Sequence
 from typing import Any
 
-Group = tuple[float, int, int]  # (점수, 피해 수, 비피해 수). 점수 내림차순
+Group = tuple[float, float, float]  # (점수, 피해 수, 비피해 수). 점수 내림차순
 
 
-def groups(scores: Sequence[float], labels: Sequence[bool]) -> list[Group]:
+def groups(scores: Sequence[float], labels: Sequence[bool], weights: Sequence[float] | None = None) -> list[Group]:
+    """weights를 주면 건수 대신 무게를 센다."""
     pos: Counter[float] = Counter()
     neg: Counter[float] = Counter()
-    for (s, y), n in Counter(zip(scores, labels)).items():
-        (pos if y else neg)[s] += n
+    if weights is None:
+        for (s, y), n in Counter(zip(scores, labels)).items():
+            (pos if y else neg)[s] += n
+    else:
+        for s, y, w in zip(scores, labels, weights, strict=True):
+            (pos if y else neg)[s] += w
     return [(s, pos[s], neg[s]) for s in sorted(pos.keys() | neg.keys(), reverse=True)]
 
 
@@ -163,6 +168,33 @@ def probability_summary(probs: Sequence[float], labels: Sequence[bool], bins: in
     }
 
 
+def weighted_summary(probs: Sequence[float], labels: Sequence[bool], weights: Sequence[float], bins: int = 10) -> dict[str, float]:
+    """무게가 있는 화재의 예측 확률이 실제 비율과 맞는지. calibration_error는 무게를 똑같이 나눈 열 묶음에서 예측과 실제가 벌어진 정도의 평균이다."""
+    same: dict[float, list[float]] = {}  # 예측이 같은 화재는 한 덩어리로 다뤄서, 묶음의 경계에 걸리면 피해의 비율을 지키며 나눈다
+    for p, y, w in zip(probs, labels, weights, strict=True):
+        cell = same.setdefault(p, [0.0, 0.0])
+        cell[0] += w
+        cell[1] += w * y
+    whole = math.fsum(w for w, _ in same.values())
+    total, k, room = [[0.0, 0.0] for _ in range(bins)], 0, whole / bins
+    for p in sorted(same):
+        weight, hits = same[p]
+        left = weight
+        while left > 0:
+            part = min(left, room) if k < bins - 1 else left
+            total[k][0] += part * p
+            total[k][1] += hits * part / weight
+            left, room = left - part, room - part
+            if room <= 0 and k < bins - 1:
+                k, room = k + 1, whole / bins
+    return {
+        "brier": round(math.fsum(w * (p - y) ** 2 for p, y, w in zip(probs, labels, weights)) / whole, 5),
+        "calibration_error": round(math.fsum(abs(p - y) for p, y in total) / whole, 4),
+        "mean_predicted": round(math.fsum(p for p, _ in total) / whole, 4),
+        "observed": round(math.fsum(y for _, y in total) / whole, 4),
+    }
+
+
 def midranks(values: Sequence[float]) -> list[float]:
     ordered = sorted(values)
     where = {v: (bisect_left(ordered, v) + bisect_right(ordered, v)) / 2 for v in set(values)}
@@ -191,6 +223,16 @@ def _placements(scores: Sequence[float], labels: Sequence[bool]) -> tuple[float,
     memo = {s: ((bisect_left(neg, s) + bisect_right(neg, s)) / 2 / n, 1 - (bisect_left(pos, s) + bisect_right(pos, s)) / 2 / m) for s in set(scores)}
     values = [memo[s][0 if y else 1] for s, y in zip(scores, labels)]
     return math.fsum(v for v, y in zip(values, labels) if y) / m, values
+
+
+def auc_interval(scores: Sequence[float], labels: Sequence[bool], z: float = 1.96) -> tuple[float, float]:
+    """AUC의 95% 구간 (DeLong)."""
+    auc, places = _placements(scores, labels)
+    spread = 0.0
+    for side in (True, False):
+        mine = [p for p, y in zip(places, labels) if y == side]
+        spread += sum((p - auc) ** 2 for p in mine) / (len(mine) - 1) / len(mine)
+    return auc - z * math.sqrt(spread), auc + z * math.sqrt(spread)
 
 
 def _top_weights(scores: Sequence[float], share: float) -> list[float]:

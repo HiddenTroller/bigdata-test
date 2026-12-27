@@ -52,7 +52,7 @@ def main() -> None:
     used = set(fire_data.BASKET_COLUMNS)
     first = min(year)
     recent = [r for r, y in zip(building, year) if y > first]
-    reach, dead = fire_data.read_detail("연소확대범위"), fire_data.read_detail("사망")
+    reach, dead, ended = fire_data.read_detail("연소확대범위"), fire_data.read_detail("사망"), fire_data.read_detail("진압결과")
     out: dict[str, Any] = {
         "rows": len(rows),
         "building_fires": len(building),
@@ -69,6 +69,13 @@ def main() -> None:
             "matched": sum(r["WRINV_NO"].strip() in reach for r in building),
             "missing_since_2021": sum(r["WRINV_NO"].strip() not in reach for r in recent),
             "different_deaths": sum(to_float(dead[k]) != to_float(r["DTH_CNT"]) for r in building if (k := r["WRINV_NO"].strip()) in dead),
+        },
+        # 세 번째 원자료(진압결과)
+        "third_source": {
+            "rows": len(ended),
+            "matched": sum(r["WRINV_NO"].strip() in ended for r in building),
+            "missing_since_2021": sum(r["WRINV_NO"].strip() not in ended for r in recent),
+            "values": dict(Counter(v or "(빈칸)" for v in ended.values()).most_common()),
         },
     }
 
@@ -108,6 +115,7 @@ def main() -> None:
     print(f"전체 {len(rows):,}건, 화재번호 중복 {out['repeated_ids']}건. 번호만 다르고 내용이 같은 건축물 화재 {out['same_content_different_id']}건 (학습·시험에 걸친 것 {out['same_content_across_split']}건)")
     print(f"학습·시험에 함께 든 화재 {out['ids_in_train_and_test']}건, 항목에 쓰인 사후 정보 칸 {len(out['after_fire_columns_used'])}개")
     print(f"두 원자료: 조사서번호로 이은 건축물 화재 {out['second_source']['matched']:,}건, 2021년 이후에 없는 것 {out['second_source']['missing_since_2021']}건, 사망자 수가 다른 것 {out['second_source']['different_deaths']}건")
+    print(f"세 번째 원자료(진압결과): 이은 화재 {out['third_source']['matched']:,}건, 2021년 이후에 없는 것 {out['third_source']['missing_since_2021']}건, " + ", ".join(f"{k} {n:,}건" for k, n in out["third_source"]["values"].items()))
     print("해마다 (건수, 그해만의 상위 5%, 2025년 가격으로는):", ", ".join(f"{r['year']} {r['fires']:,}건 {r['recorded_top5']:,.0f} → {r['real_top5']:,}천원" for r in out["by_year"]))
     print("기록이 없는 비율과 그때의 재산피해 비율:", ", ".join(f"{k} {v['share']:.1%}→{v['prop']:.1%}" for k, v in out["missing"].items()))
     print(f"시도별 기록 방식: 소실면적을 0으로 적은 비율 {min(zero):.0%}~{max(zero):.0%}, ㎡당 피해액 중앙값 {min(price):.0f}~{max(price):.0f}천원")

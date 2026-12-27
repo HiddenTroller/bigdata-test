@@ -131,6 +131,17 @@ class Server(unittest.TestCase):
         self.assertEqual(saved.count("[점검 못 함]"), 4)  # 브이월드, 건축HUB, Solar와 마지막 안내
         self.assertIn("점검하지 못한 것이 3가지", saved)
 
+    def test_partly_missing_data_is_not_called_fine(self):
+        """대장을 받지 못한 동이 있으면 키 점검을 '모두 정상'으로 끝내지 않는다"""
+        place = ("시험", "시험역", fake.LAT, fake.LON, "운수시설")
+        with tempfile.TemporaryDirectory() as tmp, fake.installed(), mock.patch.object(check_live, "OUT", Path(tmp) / "live_check.txt"), mock.patch.object(check_live, "PLACES", (place,)), \
+                mock.patch.object(check_live.vworld_service.bldg_hub_service, "get_dong", side_effect=RuntimeError("연결 실패")), mock.patch.object(check_live, "lines", []), mock.patch.object(sys, "argv", ["check_live.py"]), mock.patch("builtins.print"):
+            check_live.main()
+            saved = check_live.OUT.read_text(encoding="utf-8")
+        self.assertRegex(saved, r"\[일부 실패\] 시험역: 건축물대장을 1개 동 가운데 1개 동에서 받지 못했습니다")
+        self.assertIn("받지 못한 곳이 1군데", saved)
+        self.assertNotIn("모두 정상", saved)
+
     def test_page_ids_exist(self):
         """화면 코드가 찾는 요소가 HTML에 모두 있다"""
         html = (server.ROOT_DIR / "index_lsh.html").read_text(encoding="utf-8")
