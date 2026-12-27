@@ -118,7 +118,7 @@ def _fetch_json(url: str, timeout: int = 18, retries: int = 2, source: str = "�
 # ───────────── 실시간 기상 ─────────────
 def fetch_live_weather(lat: float, lon: float) -> dict[str, Any]:
     """Open-Meteo의 현재 기온(℃)·습도(%)·풍속(m/s). 빠진 값을 기본값으로 채우지 않는다."""
-    key = (round(lat, 2), round(lon, 2))
+    key = (round(lat, 3), round(lon, 3))
     cached = _recall(_WEATHER_CACHE, key)
     if cached and time.time() - cached[0] < WEATHER_CACHE_TTL_SEC:
         return dict(cached[1])
@@ -145,6 +145,9 @@ def fetch_live_weather(lat: float, lon: float) -> dict[str, Any]:
         }
     except (KeyError, TypeError, ValueError) as exc:
         raise NoData("Open-Meteo 응답에 현재 기상값이 없습니다.") from exc
+    if not (0 < result["humidity"] <= 100 and math.isfinite(result["temperature_c"])
+            and math.isfinite(result["wind_ms"]) and result["wind_ms"] >= 0):
+        raise NoData("기상값이 유효 범위를 벗어났습니다.")
     _remember(_WEATHER_CACHE, key, (time.time(), result))
     return dict(result)
 
@@ -488,7 +491,7 @@ def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, An
     built_year = bldg_hub_service.parse_year(bp.get("useapr_day")) or hub.get("built_year")
     wall = building_codes.wall_item(structure, hub.get("structure_detail"))
     roof = building_codes.roof_item(hub.get("roof"), hub.get("roof_detail"))
-    basket = [i for i in (*building_codes.use_items(use, hub.get("use_detail")), wall, roof, scale_item(floors), area_item(area)) if i]
+    basket = [i for i in (*(building_codes.use_items(use) if not conflict else ()), wall, roof, scale_item(floors), area_item(area)) if i]
     return {
         "usage": use,
         "usage_detail": hub.get("use_detail"),
@@ -554,12 +557,25 @@ def merge_layers(spbd_raw: list[dict[str, Any]], bldg_raw: list[dict[str, Any]])
             if _contains(roads[r]["geom"], led["lon"], led["lat"]):
                 links.setdefault(r, set()).add(i)
 
-    merged, used = [], set()
+    # 한 GIS 도형을 여러 도로명 건물에 복사하지 않는다. 같은 거리라면 보류한다.
+    claims = {}
+    for r, indices in links.items():
+        road = roads[r]
+        for i in indices:
+            distance = to_meters(road["lat"], road["lon"], ledgers[i]["lat"], ledgers[i]["lon"])
+            claims.setdefault(i, []).append((round(distance, 2), r))
+    owners = {}
+    for i, matches in claims.items():
+        matches.sort()
+        if len(matches) == 1 or matches[0][0] < matches[1][0]:
+            dist, owner = matches[0]
+            owners.setdefault(owner, []).append((dist, i))
+    merged, used = [], set(claims)
     for r, road in enumerate(roads):
-        cands = links.get(r, set())
-        used |= cands
-        best = min(cands, key=lambda i: to_meters(road["lat"], road["lon"], ledgers[i]["lat"], ledgers[i]["lon"]), default=None)
-        merged.append({**road, "sp": road["props"], "bp": ledgers[best]["props"] if best is not None else {}})
+        options = sorted(owners.get(r, []))
+        unique = options and (len(options) == 1 or options[0][0] < options[1][0])
+        merged.append({**road, "sp": road["props"], "bp": ledgers[options[0][1]]["props"] if unique else {},
+                       "gis_held": bool(links.get(r) and not unique)})
     for i, led in enumerate(ledgers):
         if i not in used and led["area"] >= 35.0:
             merged.append({**led, "sp": {}, "bp": led["props"]})
@@ -690,6 +706,7 @@ def build_features(
                     "lot_address": lot,
                     **attrs,
                     "ledger": linked_by or None,
+                    "gis_held": rec.get("gis_held", False),
                     "age": this_year - attrs["built_year"] if attrs["built_year"] else None,
                     "footprint_area_m2": round(rec["area"], 1),
                     "neighbor_count_20m": neighbors[i],

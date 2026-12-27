@@ -46,12 +46,16 @@ def demo(browser, url, shot, errors):
     page.on("pageerror", lambda e: errors.append(f"시연: {e}"))
     page.goto(url)
     expect(page.locator("#status-text")).to_contain_text("가상 건물 35동")
+    shot(page, "0_시작")
     page.mouse.click(720, 450)
     expect(page.locator("#ic-name")).to_have_text("시연역")
     ready(page)
     expect(page.locator("#ic-cases")).to_contain_text("역사,터미널")
     for amount in ("5,132.3만 원", "4,863.8만 원"):
         expect(page.locator("#map-legend")).to_contain_text(amount)
+    page.mouse.move(730, 800)
+    expect(page.locator("#known")).to_contain_text("5/5")
+    expect(page.locator("#map-legend")).to_contain_text("시험 4건")
     shot(page, "1_건물")
     before = int(page.inner_text("#ic-score"))
     page.click("#btn-toggle-env")
@@ -143,6 +147,11 @@ def report(browser, url, shot, errors):
     expect(page.locator("#triples tbody tr")).to_have_count(5)
     expect(page.locator("#lsh-metrics")).to_contain_text("99.61%")
     expect(page.locator("#split")).to_contain_text("4,863.8만 원")
+    expect(page.locator("#score-audit")).to_contain_text("0.7876")
+    expect(page.locator("#rules-future")).to_contain_text("126")
+    for name, selector in [("9_요약","main"), ("9_규칙","#testing"), ("9_검증","#split"), ("9_설정","#yearly")]:
+        page.locator(selector).evaluate("e => window.scrollTo(0, window.scrollY + e.getBoundingClientRect().top - 70)")
+        shot(page, name)
     with page.expect_download() as triples:
         page.click("#save-triples")
     with Path(triples.value.path()).open(encoding="utf-8-sig") as src:
@@ -170,6 +179,13 @@ def small_screen_and_missing_files(browser, url, shot, errors):
     page.on("pageerror", lambda e: errors.append(f"좁은 화면: {e}"))
     page.goto(url)
     expect(page.locator("#status-text")).to_contain_text("가상 건물")
+    assert page.evaluate("""document.querySelector('#map-legend').getBoundingClientRect().bottom <
+        document.querySelector('.leaflet-control-attribution').getBoundingClientRect().top""")
+    shot(page, "7_범례")
+    page.click("#toggle-legend")
+    expect(page.locator("#map-legend")).to_be_hidden()
+    page.click("#toggle-legend")
+    expect(page.locator("#map-legend")).to_be_visible()
     page.mouse.click(195, 422)
     expect(page.locator("#info-card")).to_be_visible()
     ready(page)
@@ -198,6 +214,8 @@ def live(browser, url, shot, errors):
     page.goto(url)
     expect(page.locator("#weather-text")).to_contain_text("-3.4℃")
     expect(page.locator("#weather-text")).to_contain_text("심야 · 겨울")
+    pending = []
+    page.route("**/api/weather?*", lambda r: pending.append(r))
     page.fill("#search-input", "시험역")
     page.press("#search-input", "Enter")
     page.locator(".result", has_text="시험역").click()
@@ -205,6 +223,25 @@ def live(browser, url, shot, errors):
     page.wait_for_timeout(600)
     page.mouse.click(640, 420)
     expect(page.locator("#info-card")).to_be_visible()
+    expect(page.locator("#weather-text")).to_contain_text("저장 대기")
+    expect(page.locator("#ic-score")).to_have_text("—")
+    for key in ("csv", "print", "ai"):
+        expect(page.locator("#btn-"+key)).to_be_disabled()
+    assert pending
+    pending[-1].fulfill(status=502, json={"error": "날씨 응답 없음"})
+    expect(page.locator("#weather-text")).to_contain_text("예시 조건")
+    with page.expect_download() as download:
+        page.click("#btn-csv")
+    saved = Path(download.value.path()).read_text(encoding="utf-8-sig")
+    assert "예시 조건" in saved and "-3.4℃" not in saved
+    page.unroute("**/api/weather?*")
+    page.click("#btn-reset-live")
+    expect(page.locator("#weather-text")).to_contain_text("-3.4℃")
+    expect(page.locator("#btn-print")).to_be_enabled()
+    with page.expect_download() as download:
+        page.click("#btn-csv")
+    saved = Path(download.value.path()).read_text(encoding="utf-8-sig")
+    assert "-3.4℃" in saved and "예시 조건" not in saved
     ready(page)
     expect(page.locator("#ic-list")).to_contain_text("대장 연결")
     shot(page, "8_키가 있을 때")
@@ -234,6 +271,24 @@ def live(browser, url, shot, errors):
     page.close()
 
 
+def failed_tiles(browser, url, errors):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.on("pageerror", lambda e: errors.append(f"배경 지도: {e}"))
+    pattern = "**/api/vworld/wmts/**"
+    page.route(pattern, lambda r: r.abort())
+    page.goto(url)
+    expect(page.locator("#warning")).to_contain_text("배경 지도")
+    page.wait_for_timeout(400)
+    expect(page.locator("#retry-tiles")).to_be_visible()
+    page.route(pattern, lambda r: r.fulfill(content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg"/>'))
+    page.click("#retry-tiles")
+    page.wait_for_timeout(400)
+    expect(page.locator("#warning")).not_to_contain_text("배경 지도")
+    assert page.evaluate("""document.querySelector('#map-legend').getBoundingClientRect().bottom <
+        document.querySelector('.leaflet-control-attribution').getBoundingClientRect().top""")
+    page.close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--shots", type=Path)
@@ -257,7 +312,8 @@ def main():
                 print(f"  {part.__name__} 통과")
         with fake.installed():
             live(browser, url, shot, errors)
-            print("  live 통과")
+            failed_tiles(browser, url, errors)
+            print("  live · 날씨 지연/재시도 · 배경 지도 복구 통과")
         browser.close()
     web.shutdown()
     if errors:

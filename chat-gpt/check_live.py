@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Any
 
 from scripts import building_codes, config, fire_data, scoring, similar_fire_lsh, solar, vworld_service
-from scripts.mine_pcy_bonferroni_rules import RULES_NAME
 
 # (지역, 찾을 곳, 이 근처에 있어야 할 용도)
 PLACES = (
@@ -70,7 +69,11 @@ def check_place(region: str, name: str, expected: str) -> list[dict[str, Any]]:
     if not data or data.get("too_many"):
         say("[미검증] 건물이 너무 많아 조회하지 못했습니다." if data else "[미검증] 건물 정보가 없습니다.")
         return []
-    step("같은 화면 다시 조회", lambda: vworld_service.get_viewport_dataset(*view))
+    again = step("같은 화면 다시 조회", lambda: vworld_service.get_viewport_dataset(*view))
+    for reply in (data, again):
+        if not reply or reply.get("too_many") or reply["meta"].get("building_hub") in ("partial", "error") or reply["meta"].get("notices"):
+            say(f"[부분 성공] {name} 일부 응답 누락. 건축HUB와 보조 자료의 상태를 확인하세요.")
+            break
     rows = [f["properties"] for f in data["buildings"]["features"]]
     n = len(rows)
     if not n:
@@ -105,7 +108,7 @@ def check_solar(times: int, building: dict[str, Any]) -> None:
     env = [fire_data.TIME_NIGHT, fire_data.SEASONS[3], fire_data.HUM_DRY]
     result = scoring.evaluate(models["prop"], combos, building["static_basket"], env)
     have = {*building["static_basket"], *env}
-    rules = [r for r in fire_data.load_json(RULES_NAME)["pairs"] if r["pass_prop"] and set(r["items"]) <= have]
+    rules = [r for r in fire_data.load_json(scoring.MODEL_NAME)["map_rules"]["pairs"] if r["pass_prop"] and set(r["items"]) <= have]
     rules.sort(key=lambda r: -r["lift_prop"])
     cases = similar_fire_lsh.get_lsh_index().query(building["static_basket"], env)["similar_cases"]
     payload = {
@@ -156,11 +159,12 @@ def main() -> int:
         check_solar(args.solar, building)
     failed = sum(line.startswith("[실패]") for line in lines)
     unchecked = sum(line.startswith("[미검증]") for line in lines)
-    say(f"점검 결과 · 실패 {failed}건 · 미검증 {unchecked}건")
+    partial = sum(line.startswith("[부분 성공]") for line in lines)
+    say(f"점검 결과 · 부분 성공 {partial}건 · 실패 {failed}건 · 미검증 {unchecked}건")
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"저장: {OUT}")
-    return 1 if failed else 2 if unchecked else 0
+    return 1 if failed else 2 if unchecked else 3 if partial else 0
 
 
 if __name__ == "__main__":

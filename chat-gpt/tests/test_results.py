@@ -74,24 +74,43 @@ class Results(unittest.TestCase):
 
     def test_the_map_model_is_the_validated_method(self):
         """지도 모형이 검증한 방법 그대로이고, 예측 평균이 실제 비율과 맞는다"""
+        from scripts import map_validation
         model = load_json(scoring.MODEL_NAME)
+        projected = map_validation.common(self.fires)
+        audit = model["verification"]
         self.assertEqual(model["metadata"]["n_fires"], len(self.fires))
         for t in TARGETS:
             spec = model["targets"][t]
-            self.assertEqual(spec["c"], self.report["selection"]["c"][t]["chosen"])
-            self.assertEqual({tuple(p[:2]) for p in spec["pairs"]}, {tuple(sorted(r["items"])) for r in self.pairs if r[f"pass_{t}"]})
-            self.assertEqual(set(spec["items"]), set(self.meta["frequent_items"]))
+            self.assertEqual(spec["c"], audit["c"][t])
+            self.assertEqual({tuple(p[:2]) for p in spec["pairs"]}, {tuple(sorted(r["items"])) for r in model["map_rules"]["pairs"] if r[f"pass_{t}"]})
+            self.assertEqual(set(spec["items"]), set(model["map_rules"]["metadata"]["frequent_items"]))
             self.assertEqual(spec["limit"], self.meta["limits"][t])
             self.assertEqual(spec["checked_limit"], self.report["limits"][t])
-            self.assertEqual(spec["checked_grades"], self.report["targets"][t]["grades"])
+            self.assertEqual(spec["checked_grades"], audit["targets"][t]["common"]["grades"])
             m = scoring.Model(spec)
-            mean = math.fsum(m.probability(f["basket"]) for f in self.fires) / len(self.fires)
+            mean = math.fsum(m.probability(f["basket"]) for f in projected) / len(self.fires)
             self.assertAlmostEqual(mean, spec["base_rate"], places=4)  # 배운 자료에서는 평균이 맞아야 한다
+
+    def test_audit_and_year_order(self):
+        """재검정, 보완 대조군, 시험 연도와 학습·설정 연도가 분리되어 있는지 확인"""
+        v = load_json(scoring.MODEL_NAME)["verification"]
+        self.assertEqual((v["unsupported_before"], v["unsupported_after"]), (8878, 0))
+        for year in v["yearly"]:
+            self.assertLess(max(year["train_end"], year["selection_end"], year["area_end"]), year["test_year"])
+        for t, changed, fisher, both in zip(TARGETS, (5458, 4093, 2962), (129, 73, 113), (126, 73, 105)):
+            result = v["targets"][t]
+            self.assertEqual(result["changed"], changed)
+            self.assertEqual(result["common"]["held"], 4)
+            self.assertEqual(sum(r["n"] for r in result["coverage"]), v["test_n"])
+            row = self.report["targets"][t]["retention"]["passed"]
+            self.assertEqual((row["significant_again"], row["both_again"]), (fisher, both))
+            self.assertAlmostEqual(row["alpha"] * row["n"], 0.05)
 
     def test_scores_are_percentiles(self):
         """점수가 백분위라서 등급마다 과거 화재의 20%씩 든다"""
         m = scoring.load_models()[0]["prop"]
-        scores = [m.score(f["basket"]) for f in self.fires[::50]]
+        from scripts import map_validation
+        scores = [m.score(f["basket"]) for f in map_validation.common(self.fires[::50])]
         for g, want in zip("ABCDE", (0.2,) * 5):
             self.assertAlmostEqual(sum(scoring.grade_of(s) == g for s in scores) / len(scores), want, delta=0.03)
 

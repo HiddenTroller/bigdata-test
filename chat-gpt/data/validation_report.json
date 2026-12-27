@@ -373,7 +373,7 @@
    "n_features": 184,
    "methods": {
     "map": {
-     "label": "지도 점수: PCY 항목 + 통과 규칙, 로지스틱 회귀",
+     "label": "원기록: PCY 항목 + 통과 규칙, 로지스틱 회귀",
      "auc": 0.8022,
      "pr_auc": 0.2539,
      "top10_rate": 0.2577,
@@ -782,68 +782,68 @@
     },
     "official": {
      "label": "공식 기준 해당 개수 (0~4)",
-     "auc": 0.5148,
-     "pr_auc": 0.0598,
-     "top10_rate": 0.0307,
-     "top10_vs_base": 0.53,
+     "auc": 0.5165,
+     "pr_auc": 0.0601,
+     "top10_rate": 0.0313,
+     "top10_vs_base": 0.54,
      "distinct_scores": 5,
-     "train_auc": 0.5467,
-     "brier": 0.05457,
-     "brier_skill": -0.0008,
+     "train_auc": 0.5485,
+     "brier": 0.05456,
+     "brier_skill": -0.0007,
      "rmse": 0.2336,
      "mae": 0.102,
-     "calibration_error": 0.0094,
+     "calibration_error": 0.0089,
      "mean_predicted": 0.0501,
      "observed": 0.0579,
      "curve": [
       {
-       "predicted": 0.0386,
+       "predicted": 0.0384,
        "observed": 0.0534,
        "n": 4886
       },
       {
-       "predicted": 0.0386,
-       "observed": 0.0438,
+       "predicted": 0.0384,
+       "observed": 0.0432,
        "n": 4887
       },
       {
-       "predicted": 0.0386,
-       "observed": 0.062,
+       "predicted": 0.0384,
+       "observed": 0.0612,
        "n": 4886
       },
       {
-       "predicted": 0.0386,
-       "observed": 0.0444,
+       "predicted": 0.0384,
+       "observed": 0.0456,
        "n": 4887
       },
       {
-       "predicted": 0.0386,
-       "observed": 0.0528,
+       "predicted": 0.0384,
+       "observed": 0.0516,
        "n": 4886
       },
       {
-       "predicted": 0.0608,
-       "observed": 0.07,
+       "predicted": 0.0598,
+       "observed": 0.0688,
        "n": 4887
       },
       {
-       "predicted": 0.0619,
-       "observed": 0.0536,
+       "predicted": 0.0622,
+       "observed": 0.0565,
        "n": 4886
       },
       {
-       "predicted": 0.0619,
-       "observed": 0.0702,
+       "predicted": 0.0622,
+       "observed": 0.0685,
        "n": 4887
       },
       {
-       "predicted": 0.0619,
-       "observed": 0.0659,
+       "predicted": 0.0622,
+       "observed": 0.0671,
        "n": 4886
       },
       {
-       "predicted": 0.0619,
-       "observed": 0.0626,
+       "predicted": 0.0622,
+       "observed": 0.0628,
        "n": 4887
       }
      ]
@@ -855,7 +855,7 @@
     "best_rule": 0.673,
     "single": 0.637,
     "team": 0.668,
-    "official": 0.125
+    "official": 0.128
    },
    "difference": {
     "items_only": {
@@ -1256,7 +1256,10 @@
      "n": 135,
      "lift_above_1": 135,
      "above_1_each_year": 132,
+     "lift_at_least_115": 132,
      "significant_again": 129,
+     "both_again": 126,
+     "alpha": 0.0003703703703703704,
      "mean_lift_train": 2.72,
      "mean_lift_test": 2.69
     },
@@ -1264,7 +1267,10 @@
      "n": 46,
      "lift_above_1": 39,
      "above_1_each_year": 37,
+     "lift_at_least_115": 31,
      "significant_again": 19,
+     "both_again": 14,
+     "alpha": 0.0010869565217391304,
      "mean_lift_train": 1.24,
      "mean_lift_test": 1.36
     }
@@ -1272,79 +1278,79 @@
    "by_official_count": [
     {
      "count": 0,
-     "n": 24644,
+     "n": 24935,
      "cells": {
       "A": {
-       "n": 3461,
-       "hits": 686
+       "n": 3469,
+       "hits": 687
       },
       "B": {
-       "n": 5051,
-       "hits": 266
+       "n": 5094,
+       "hits": 267
       },
       "C": {
-       "n": 5393,
-       "hits": 147
+       "n": 5519,
+       "hits": 149
       },
       "D": {
-       "n": 4346,
-       "hits": 87
+       "n": 4416,
+       "hits": 90
       },
       "E": {
-       "n": 6393,
-       "hits": 79
+       "n": 6437,
+       "hits": 81
       }
      }
     },
     {
      "count": 1,
-     "n": 19445,
+     "n": 19273,
      "cells": {
       "A": {
-       "n": 5518,
+       "n": 5512,
        "hits": 1072
       },
       "B": {
-       "n": 3658,
-       "hits": 166
+       "n": 3629,
+       "hits": 165
       },
       "C": {
-       "n": 3261,
+       "n": 3191,
        "hits": 81
       },
       "D": {
-       "n": 4626,
-       "hits": 85
+       "n": 4581,
+       "hits": 83
       },
       "E": {
-       "n": 2382,
+       "n": 2360,
        "hits": 17
       }
      }
     },
     {
      "count": 2,
-     "n": 3847,
+     "n": 3728,
      "cells": {
       "A": {
-       "n": 305,
-       "hits": 46
+       "n": 303,
+       "hits": 45
       },
       "B": {
-       "n": 742,
+       "n": 728,
        "hits": 15
       },
       "C": {
-       "n": 1160,
-       "hits": 27
+       "n": 1104,
+       "hits": 25
       },
       "D": {
-       "n": 1201,
-       "hits": 20
+       "n": 1176,
+       "hits": 19
       },
       "E": {
-       "n": 439,
-       "hits": 5
+       "n": 417,
+       "hits": 3
       }
      }
     },
@@ -1522,7 +1528,7 @@
    "n_features": 136,
    "methods": {
     "map": {
-     "label": "지도 점수: PCY 항목 + 통과 규칙, 로지스틱 회귀",
+     "label": "원기록: PCY 항목 + 통과 규칙, 로지스틱 회귀",
      "auc": 0.6354,
      "pr_auc": 0.0956,
      "top10_rate": 0.1152,
@@ -1931,12 +1937,12 @@
     },
     "official": {
      "label": "공식 기준 해당 개수 (0~4)",
-     "auc": 0.485,
-     "pr_auc": 0.0559,
-     "top10_rate": 0.0461,
-     "top10_vs_base": 0.8,
+     "auc": 0.4856,
+     "pr_auc": 0.056,
+     "top10_rate": 0.0457,
+     "top10_vs_base": 0.79,
      "distinct_scores": 5,
-     "train_auc": 0.485,
+     "train_auc": 0.4863,
      "brier": 0.05449,
      "brier_skill": -0.0003,
      "rmse": 0.2334,
@@ -2004,7 +2010,7 @@
     "best_rule": 0.772,
     "single": 0.735,
     "team": 0.77,
-    "official": -0.082
+    "official": -0.075
    },
    "difference": {
     "items_only": {
@@ -2399,7 +2405,10 @@
      "n": 87,
      "lift_above_1": 87,
      "above_1_each_year": 86,
+     "lift_at_least_115": 84,
      "significant_again": 73,
+     "both_again": 73,
+     "alpha": 0.0005747126436781609,
      "mean_lift_train": 1.47,
      "mean_lift_test": 1.47
     },
@@ -2407,7 +2416,10 @@
      "n": 123,
      "lift_above_1": 97,
      "above_1_each_year": 66,
+     "lift_at_least_115": 46,
      "significant_again": 4,
+     "both_again": 3,
+     "alpha": 0.0004065040650406504,
      "mean_lift_train": 1.13,
      "mean_lift_test": 1.13
     }
@@ -2415,79 +2427,79 @@
    "by_official_count": [
     {
      "count": 0,
-     "n": 24644,
+     "n": 24935,
      "cells": {
       "A": {
-       "n": 6417,
+       "n": 6424,
        "hits": 653
       },
       "B": {
-       "n": 4665,
+       "n": 4672,
        "hits": 298
       },
       "C": {
-       "n": 3668,
-       "hits": 206
+       "n": 3749,
+       "hits": 210
       },
       "D": {
-       "n": 3962,
-       "hits": 159
+       "n": 4108,
+       "hits": 165
       },
       "E": {
-       "n": 5932,
-       "hits": 166
+       "n": 5982,
+       "hits": 168
       }
      }
     },
     {
      "count": 1,
-     "n": 19445,
+     "n": 19273,
      "cells": {
       "A": {
-       "n": 2886,
+       "n": 2881,
        "hits": 292
       },
       "B": {
-       "n": 4664,
+       "n": 4660,
        "hits": 313
       },
       "C": {
-       "n": 5367,
-       "hits": 290
+       "n": 5314,
+       "hits": 288
       },
       "D": {
-       "n": 3984,
-       "hits": 147
+       "n": 3897,
+       "hits": 146
       },
       "E": {
-       "n": 2544,
+       "n": 2521,
        "hits": 82
       }
      }
     },
     {
      "count": 2,
-     "n": 3847,
+     "n": 3728,
      "cells": {
       "A": {
-       "n": 485,
+       "n": 483,
        "hits": 51
       },
       "B": {
-       "n": 333,
+       "n": 330,
        "hits": 20
       },
       "C": {
-       "n": 574,
-       "hits": 38
+       "n": 546,
+       "hits": 36
       },
       "D": {
-       "n": 1473,
-       "hits": 43
+       "n": 1414,
+       "hits": 38
       },
       "E": {
-       "n": 982,
-       "hits": 25
+       "n": 955,
+       "hits": 23
       }
      }
     },
@@ -2665,7 +2677,7 @@
    "n_features": 188,
    "methods": {
     "map": {
-     "label": "지도 점수: PCY 항목 + 통과 규칙, 로지스틱 회귀",
+     "label": "원기록: PCY 항목 + 통과 규칙, 로지스틱 회귀",
      "auc": 0.6866,
      "pr_auc": 0.0909,
      "top10_rate": 0.1105,
@@ -3074,68 +3086,68 @@
     },
     "official": {
      "label": "공식 기준 해당 개수 (0~4)",
-     "auc": 0.5706,
-     "pr_auc": 0.0541,
-     "top10_rate": 0.059,
-     "top10_vs_base": 1.29,
+     "auc": 0.569,
+     "pr_auc": 0.0538,
+     "top10_rate": 0.0584,
+     "top10_vs_base": 1.27,
      "distinct_scores": 5,
-     "train_auc": 0.5684,
-     "brier": 0.04368,
-     "brier_skill": 0.003,
+     "train_auc": 0.5677,
+     "brier": 0.04369,
+     "brier_skill": 0.0029,
      "rmse": 0.209,
-     "mae": 0.0913,
+     "mae": 0.0912,
      "calibration_error": 0.0045,
-     "mean_predicted": 0.0503,
+     "mean_predicted": 0.0502,
      "observed": 0.0459,
      "curve": [
       {
-       "predicted": 0.0376,
-       "observed": 0.0385,
+       "predicted": 0.0379,
+       "observed": 0.0387,
        "n": 4886
       },
       {
-       "predicted": 0.0376,
-       "observed": 0.0315,
+       "predicted": 0.0379,
+       "observed": 0.0319,
        "n": 4887
       },
       {
-       "predicted": 0.0376,
-       "observed": 0.0336,
+       "predicted": 0.0379,
+       "observed": 0.0342,
        "n": 4886
       },
       {
-       "predicted": 0.0376,
-       "observed": 0.0295,
+       "predicted": 0.0379,
+       "observed": 0.0291,
        "n": 4887
       },
       {
-       "predicted": 0.0376,
-       "observed": 0.0358,
+       "predicted": 0.0379,
+       "observed": 0.0368,
        "n": 4886
       },
       {
-       "predicted": 0.0612,
-       "observed": 0.06,
-       "n": 4887
-      },
-      {
-       "predicted": 0.0622,
-       "observed": 0.0534,
-       "n": 4886
-      },
-      {
-       "predicted": 0.0622,
+       "predicted": 0.0598,
        "observed": 0.0585,
        "n": 4887
       },
       {
-       "predicted": 0.0622,
-       "observed": 0.06,
+       "predicted": 0.0623,
+       "observed": 0.0538,
        "n": 4886
       },
       {
-       "predicted": 0.0666,
-       "observed": 0.0585,
+       "predicted": 0.0623,
+       "observed": 0.0577,
+       "n": 4887
+      },
+      {
+       "predicted": 0.0623,
+       "observed": 0.0612,
+       "n": 4886
+      },
+      {
+       "predicted": 0.0665,
+       "observed": 0.0573,
        "n": 4887
       }
      ]
@@ -3147,7 +3159,7 @@
     "best_rule": 0.752,
     "single": 0.667,
     "team": 0.706,
-    "official": 0.396
+    "official": 0.386
    },
    "difference": {
     "items_only": {
@@ -3548,7 +3560,10 @@
      "n": 139,
      "lift_above_1": 139,
      "above_1_each_year": 135,
+     "lift_at_least_115": 128,
      "significant_again": 113,
+     "both_again": 105,
+     "alpha": 0.00035971223021582735,
      "mean_lift_train": 1.64,
      "mean_lift_test": 1.6
     },
@@ -3556,7 +3571,10 @@
      "n": 129,
      "lift_above_1": 106,
      "above_1_each_year": 81,
+     "lift_at_least_115": 55,
      "significant_again": 7,
+     "both_again": 5,
+     "alpha": 0.0003875968992248062,
      "mean_lift_train": 1.2,
      "mean_lift_test": 1.14
     }
@@ -3564,48 +3582,48 @@
    "by_official_count": [
     {
      "count": 0,
-     "n": 24644,
+     "n": 24935,
      "cells": {
       "A": {
-       "n": 2960,
-       "hits": 244
+       "n": 3071,
+       "hits": 255
       },
       "B": {
-       "n": 3051,
-       "hits": 175
+       "n": 3166,
+       "hits": 180
       },
       "C": {
-       "n": 4507,
-       "hits": 178
+       "n": 4556,
+       "hits": 181
       },
       "D": {
-       "n": 7416,
+       "n": 7431,
        "hits": 174
       },
       "E": {
-       "n": 6710,
+       "n": 6711,
        "hits": 61
       }
      }
     },
     {
      "count": 1,
-     "n": 19445,
+     "n": 19273,
      "cells": {
       "A": {
-       "n": 4996,
-       "hits": 486
+       "n": 4936,
+       "hits": 481
       },
       "B": {
-       "n": 5974,
-       "hits": 378
+       "n": 5916,
+       "hits": 374
       },
       "C": {
-       "n": 4160,
+       "n": 4119,
        "hits": 185
       },
       "D": {
-       "n": 2067,
+       "n": 2054,
        "hits": 58
       },
       "E": {
@@ -3616,26 +3634,26 @@
     },
     {
      "count": 2,
-     "n": 3847,
+     "n": 3728,
      "cells": {
       "A": {
-       "n": 1191,
-       "hits": 84
+       "n": 1140,
+       "hits": 78
       },
       "B": {
-       "n": 1534,
-       "hits": 87
+       "n": 1477,
+       "hits": 86
       },
       "C": {
-       "n": 925,
-       "hits": 39
+       "n": 917,
+       "hits": 36
       },
       "D": {
-       "n": 185,
+       "n": 183,
        "hits": 8
       },
       "E": {
-       "n": 12,
+       "n": 11,
        "hits": 0
       }
      }
@@ -3882,7 +3900,10 @@
       "significant_again": 80
      }
     }
-   }
+   },
+   "selection_end": 2023,
+   "area_end": 2023,
+   "exploratory": true
   },
   {
    "train_years": [
@@ -3958,7 +3979,10 @@
       "significant_again": 84
      }
     }
-   }
+   },
+   "selection_end": 2023,
+   "area_end": 2023,
+   "exploratory": true
   },
   {
    "train_years": [
@@ -4034,7 +4058,10 @@
       "significant_again": 82
      }
     }
-   }
+   },
+   "selection_end": 2023,
+   "area_end": 2023,
+   "exploratory": false
   },
   {
    "train_years": [
@@ -4110,7 +4137,10 @@
       "significant_again": 64
      }
     }
-   }
+   },
+   "selection_end": 2023,
+   "area_end": 2023,
+   "exploratory": false
   }
  ]
 }

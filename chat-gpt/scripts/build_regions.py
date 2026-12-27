@@ -21,28 +21,32 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts import fire_data, metrics, regions, scoring  # noqa: E402
+from scripts import fire_data, metrics, regions, scoring, map_validation  # noqa: E402
 from scripts.fire_data import TARGETS  # noqa: E402
-from scripts.mine_pcy_bonferroni_rules import RULES_NAME  # noqa: E402
 
 REGIONS_NAME = "regions.json"
 BOUNDARY = ROOT_DIR / "static" / "geo" / "regions.topo.json"
 
 
-def summarize(fires: list[dict[str, Any]], limits: dict[str, float], models: dict[str, scoring.Model]) -> dict[str, Any]:
-    out: dict[str, Any] = {"fires": len(fires)}
+def summarize(fires: list[dict[str, Any]], limits: dict[str, float]) -> dict[str, Any]:
+    out: dict[str, Any] = {"fires": len(fires), "predicted_n": sum(f["prediction"]["prop"] is not None for f in fires)}
     for t in TARGETS:
         hits = sum(fire_data.labels(fires, t, limits))
         low, high = metrics.wilson(hits, len(fires))
-        expected = math.fsum(models[t].probability(f["basket"]) for f in fires) / len(fires)
-        out[t] = {"hits": hits, "rate": round(hits / len(fires), 4), "ci95": [round(low, 4), round(high, 4)], "expected": round(expected, 4)}
+        expected = math.fsum(f["prediction"][t] for f in fires if f["prediction"][t] is not None) / out["predicted_n"] if out["predicted_n"] else None
+        out[t] = {"hits": hits, "rate": round(hits / len(fires), 4), "ci95": [round(low, 4), round(high, 4)], "expected": round(expected, 4) if expected is not None else None}
     return out
 
 
 def main() -> None:
-    limits = fire_data.load_json(RULES_NAME)["metadata"]["limits"]
-    models = scoring.load_models()[0]
-    fires = fire_data.load_building_fires()[1]
+    limits = fire_data.load_json(scoring.MODEL_NAME)["map_rules"]["metadata"]["limits"]
+    models, combos = scoring.load_models()
+    fires = map_validation.common(fire_data.load_building_fires()[1])
+    for f in fires:
+        f["prediction"] = {}
+    for t in TARGETS:
+        for f, r in zip(fires, map_validation.scored(models[t], combos, fires)):
+            f["prediction"][t] = r["probability"] if r else None
     by_level: dict[str, dict[str, list[dict[str, Any]]]] = {"sido": {}, "sgg": {}}
     skipped = 0
     for f in fires:
@@ -55,12 +59,12 @@ def main() -> None:
 
     shapes = json.loads(BOUNDARY.read_text(encoding="utf-8"))["objects"]
     years = [f["year"] for f in fires]
-    out: dict[str, Any] = {"n_fires": len(fires), "no_region": skipped, "years": [min(years), max(years)], "nation": summarize(fires, limits, models)}
+    out: dict[str, Any] = {"n_fires": len(fires), "no_region": skipped, "years": [min(years), max(years)], "nation": summarize(fires, limits)}
     for level, members in by_level.items():
         names = {g["properties"][level] for g in shapes[level]["geometries"]}
         if names != set(members):
             sys.exit(f"{level}: 경계와 기록의 이름이 다릅니다. 경계에만 {sorted(names - set(members))}, 기록에만 {sorted(set(members) - names)}")
-        table = {name: summarize(part, limits, models) for name, part in sorted(members.items())}
+        table = {name: summarize(part, limits) for name, part in sorted(members.items())}
         cuts = {}
         for t in TARGETS:
             ordered = sorted(r[t]["rate"] for r in table.values())

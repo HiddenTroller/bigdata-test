@@ -85,6 +85,34 @@ td:not(:first-child){white-space:nowrap}
   .box{padding:10px 15px}
   #rules td,#rules th{padding:4px 3px}
 }
+#key-results{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+#key-results div{display:grid;padding:12px 18px;border-radius:10px;background:#f2f6f8;border-top:3px solid var(--tone);font-size:13px}
+#key-results b{font:700 26px/1.4 Arial;color:var(--tone)}
+@media screen {
+  body{background:#edf2f4;color:#122f43}
+  nav{max-width:980px;margin:16px auto;background:#102b40;padding:14px 24px;color:white;border-radius:12px}
+  nav .btn{background:transparent;color:white;border-color:#678495}
+  button.primary{color:#0e3541;background:#65e2c6;border:0}
+  section{box-shadow:0 3px 16px #1230440b;border:1px solid #dce5ea}
+  h2{border-left:4px solid #0c9080;padding-left:12px}
+  th{background:#e5eef2}
+  tr.now td{background:#e8f6f2;color:#105952}
+  .box{background:#f2f6f8}
+  @media(max-width:640px){#key-results{gap:4px}#key-results div{font-size:11px;padding:5px}#key-results b{font-size:18px}#key-results small{font-size:10px}nav{margin:0 auto;padding:10px;border-radius:0;flex-wrap:wrap}}
+}
+@media print{
+  #key-results{margin:4px 0}
+  main>section:first-of-type p, main>section:first-of-type li{font-size:9.1pt;line-height:1.45;margin-bottom:4px}
+  main>section:first-of-type .box{margin:7px 0;padding:6px 13px}
+  main>section:first-of-type td{padding:3px 5px}
+  main>section:first-of-type ul{margin:0}
+  main>section:first-of-type h3{margin-top:9px}
+  #key-results div{padding:4px 10px;font-size:8pt}
+  #key-results b{font-size:16px}
+  main>section:nth-of-type(3) p{font-size:9pt;line-height:1.42}
+  #rules-future td,#coverage td{padding:3px 5px}
+  main>section:nth-of-type(3) h3{margin-top:9px}
+}
 </style>
 </head>
 <body>
@@ -94,7 +122,8 @@ td:not(:first-child){white-space:nowrap}
 <section>
   <p class="soft">빅데이터개론 2026-2 · Team01</p>
   <h1>Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증</h1>
-  <p class="lead">MinHash·LSH 유사 사례 탐색과 의사결정나무 비교를 중심으로</p>
+  <p class="lead">지도에서 확인 가능한 건물 속성으로 2024–2025년 화재 피해를 얼마나 구분했나</p>
+  <div id="key-results"></div>
   <div class="box"><ul id="summary"></ul></div>
   <h2>1. 어디에서, 무엇 때문에, 무엇에 먼저 불이 붙었나</h2>
   <p id="triple-note"></p>
@@ -120,7 +149,7 @@ td:not(:first-child){white-space:nowrap}
   <h2>3. 우연히 높아 보이는 쌍 거르기</h2>
   <p id="testing"></p>
   <div class="scroll" id="rules-future"></div>
-  <p class="soft">2020–2023년 화재로 고른 규칙을 2024–2025년 화재에서 다시 잰 값이다. ‘다시 유의’는 시험 기간의 화재만으로도 본페로니 검정을 통과한 규칙 수다.</p>
+  <p class="soft">2020–2023년 규칙을 고정하고 2024–2025년을 합산했다. 매년 초과는 두 해 모두 해당 연도 평균을 넘은 수다. 미통과는 학습 때 평균을 넘은 쌍에 한한다. 피셔와 층화 검정 모두 행별 0.05 ÷ n으로 보정했다. 원기록과 지도는 규칙 구성이 다르다.</p>
   <h3>피해를 무작위로 섞어도 통과하나</h3>
   <p id="shuffled"></p>
   <h3>두 조건이 함께라서 위험한가</h3>
@@ -134,18 +163,25 @@ td:not(:first-child){white-space:nowrap}
   <h2>4. 점수를 만들고 미래의 화재로 확인하기</h2>
   <p>예전 점수에는 PCY 60점, 구조 10점, 노후도 10점처럼 사람이 정한 배점이 있었다. 근거를 찾지 못해 모두 없앴다. 지금은 PCY가 찾은 빈발 항목과 본페로니를 통과한 쌍을 로지스틱 회귀에 넣어 가중치를 자료에서 추정한다. 점수는 과거 화재 가운데 예측이 이보다 낮은 화재의 비율이고, 등급은 점수를 20점씩 나눈 것이다.</p>
   <p id="split"></p>
+  <h3>입력을 바꾸면 점수는 얼마나 달라지나</h3>
+  <div class="scroll" id="score-audit"></div>
+  <p class="soft" id="audit-note"></p>
+  <p id="usage-note"></p>
   <div class="three" id="grades"></div>
   <p class="soft">등급마다 시험 기간 화재에서 실제로 피해가 난 비율이다. 세 그림의 눈금은 같다.</p>
-  <h3>다른 방법과 견주면</h3>
+  <h3>확인된 건물 속성 수에 따른 차이</h3>
+  <div class="scroll" id="coverage"></div>
+  <p class="soft">빈 속성은 유사 화재에서 관측된 분포로 보완한다. 속성 수는 신뢰 확률을 뜻하지 않는다. 특히 한두 개만 확인된 집단은 추정 비율과 관측 비율의 차이가 크다.</p>
+  <h3 class="page">원기록 비교 실험 · 다른 방법과 견주면</h3>
   <div class="scroll" id="methods"></div>
   <p class="soft">AUC는 0.5가 동전 던지기, 1이 완벽이다. 상위 10%는 점수가 높은 화재 10% 가운데 실제로 피해가 난 비율이다. Brier는 예측 확률의 평균 제곱 오차로 작을수록 좋다.</p>
-  <h3 class="page">예측 비율은 실제 비율과 맞나</h3>
+  <h3>지도 재학습 · 예측 비율은 실제 비율과 맞나</h3>
   <div class="three" id="calibration"></div>
   <p class="soft" id="calibration-note"></p>
   <h3>해마다 다시 배워도 맞나</h3>
   <div class="scroll" id="yearly"></div>
-  <p class="soft">전해까지의 화재로 기준, 규칙, 가중치를 새로 만들고 다음 해 화재를 맞혔다. ‘규칙 유지’는 배운 기간에 통과한 규칙 가운데 다음 해에도 피해 비율이 평균보다 높은 규칙 수다.</p>
-  <h3>고치기 전과 견주면</h3>
+  <p class="soft">지도용 확률 AUC다. 시험 직전 해까지만 사용해 연면적 사분위, 피해 기준, 규칙과 보완 분포를 다시 계산했다. 규제 세기 C는 그 안에서 앞선 연도로 학습하고 다음 해를 평가한 평균 AUC로 골랐다.</p>
+  <h3 class="page">원기록 비교 실험 · 고치기 전과 견주면</h3>
   <div class="scroll" id="versions"></div>
   <p class="soft">판마다 기준이 달라서, 각 판의 코드로 배운 뒤 같은 시험 화재와 같은 정답으로 다시 채점했다.</p>
   <h3>건물 정보가 비어 있으면</h3>
@@ -153,7 +189,7 @@ td:not(:first-child){white-space:nowrap}
   <div class="scroll" id="hidden"></div>
 </section>
 <section>
-  <h2>5. 세 가지 평가는 얼마나 다른가</h2>
+  <h2>5. 원기록 비교 실험 · 세 가지 평가는 얼마나 다른가</h2>
   <p>연구팀이 정한 배점, 공식 기준, PCY 기반 점수는 재는 것이 다르다. 한 척도로 합치지 않고, 같은 화재를 어떤 순서로 줄 세우는지만 견줬다.</p>
   <div class="scroll" id="three-ways"></div>
   <div class="scroll" id="cross"></div>

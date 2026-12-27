@@ -17,6 +17,14 @@ class Similar(unittest.TestCase):
     def query(self, place=("장소대:운수자동차시설", "장소중:운수시설", "구조(기둥벽):철골조"), env=("시간대:심야(00-06)",), **kw):
         return self.index.query(place, env, **{"address": "세종특별자치시 조치원읍 으뜸길 2", **kw})
 
+    def test_query_timing_includes_causes(self):
+        """전체 질의 시간에 유사 사례의 발화요인 집계까지 포함"""
+        with mock.patch.object(similar_fire_lsh.time, "perf_counter", side_effect=[0, .001, .003, .009]):
+            stats = self.query()["stats"]
+        self.assertEqual((stats["search_ms"], stats["total_ms"]), (2, 9))
+        self.assertGreater(stats["peer_sets"], 0)
+        self.assertGreater(stats["first_sets"], 0)
+
     def test_same_use_only(self):
         """같은 용도의 화재만 비슷한 사례로 보여 준다"""
         for target in fire_data.TARGETS:

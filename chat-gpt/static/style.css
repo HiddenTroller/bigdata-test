@@ -128,18 +128,123 @@ dt {color: var(--soft)}
 .region-label span {display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; font-size: 11.5px; font-weight: 700; color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; pointer-events: none}
 .station {background: #1d4ed8; color: #fff; border: 2px solid #fff; border-radius: 99px; padding: 1px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, .3)}
 
-@media (max-width: 900px) {
-  .search-panel {top: 8px; left: 8px; width: calc(100vw - 16px); padding: 9px; max-height: 70dvh}
-  .brand h1 {font-size: 13.5px}
-  .controls {top: auto; bottom: 8px; left: 8px; right: 8px; justify-content: space-between}
-  .switch button {padding: 5px 6px}
-  .tool {padding: 5px 8px; font-size: 12px}
-  .tool span {display: none}
-  .levels {bottom: 48px; left: 8px; transform: none}
-  .legend {bottom: 92px; left: 8px; width: 200px; font-size: 11.5px; padding: 8px 10px}
-  .legend .muted {display: none}
-  .card {top: auto; bottom: 48px; left: 8px; right: 8px; width: auto; max-height: 62dvh; z-index: 1001}
-  .leaflet-bottom.leaflet-right {bottom: 84px}
+/* 지도 도구와 피해 정보 */
+:root {--ink:#112c42; --soft:#4a6172; --accent:#087b72; --line:#dbe4ea; --wash:#f2f6f8; --type:#ab430f}
+body[data-mode=cas] {--type:#6b38b8}
+body[data-mode=burn] {--type:#047865}
+body {letter-spacing:-.2px; font-variant-numeric:tabular-nums}
+.brand {position:fixed; z-index:1000; inset:0 0 auto; height:64px; padding:0 22px; justify-content:flex-start; align-items:center; color:white; background:#102b40; box-shadow:0 3px 12px #102b4026}
+.brand svg {width:29px; height:34px}
+.brand h1 {font-size:19px; letter-spacing:-.85px}
+#sources {margin-left:10px; padding:3px 10px; border-radius:6px; background:#24465a; color:#a2f4e3; font-weight:600}
+.controls {align-items:center; right:18px; top:12px; gap:8px}
+.controls .switch,.tool {box-shadow:none; background:#203f56; color:#e1eaf1; border:1px solid #38566b}
+.controls .switch button {color:#d6e1e9; padding:5px 15px}
+.controls .switch button.on {background:#fff; color:var(--type)}
+.controls .switch button:before {content:""; width:8px; height:8px; margin-right:6px; display:inline-block; background:#e78644; border-radius:50%}
+.controls [data-mode=cas]:before {background:#b593fa!important}
+.controls [data-mode=burn]:before {background:#2fbea8!important}
+.tool {height:38px; border-radius:8px}
+#btn-open-report {background:#65e2c6; color:#0e3541; border:0}
+#btn-open-report:after {content:" ↗"}
+.primary:hover {background:#06635e}
+.tool:hover,.switch button:not(.on):hover {filter:brightness(1.12); text-decoration:underline}
+.panel {border:1px solid #16384c1c; border-radius:16px; box-shadow:0 6px 26px #1a384a1d,0 1px 4px #102b4010; scrollbar-width:thin}
+.search-panel {top:84px; left:20px; width:365px; gap:10px; padding:17px; max-height:calc(100dvh - 110px); z-index:1001}
+.map-title,.scale-title,#quality {display:flex; align-items:center; justify-content:space-between; gap:6px}
+.map-title b {font-size:16px}
+.map-title span,.scale-title span {font-size:11.5px; color:var(--soft)}
+.search-row {border:1.5px solid #457c80; padding:3px; border-radius:12px}
+.search-row input {background:white; border:0; font-size:14px}
+.weather-row {align-items:center; gap:4px}
+#weather-text {font-size:12px; line-height:1.65}
+#btn-toggle-env {color:#036a61; background:#edf8f6; border-color:#d8eeea; white-space:nowrap}
+.legend {left:20px; bottom:24px; padding:15px 17px; width:244px}
+.legend h2 {font-size:15px}
+.map-cut {font-size:12px; font-weight:600; color:var(--type)}
+.check-note {margin:8px 0 6px; padding:8px 0 0; line-height:1.5}
+.legend-row {line-height:1.95}
+.legend-row i {width:24px; height:10px}
+.legend-row:last-child {font-size:11px; color:var(--soft)}
+.levels {background:white; padding:4px; bottom:24px}
+.levels button.on {background:#10374b}
+.card {top:84px; right:20px; width:392px; max-height:calc(100dvh - 108px); padding:19px; gap:13px}
+.card h2 {font-size:20px; margin:6px 0 2px; letter-spacing:-.7px}
+.card h3 {font-size:15px}
+.card > section {padding-top:15px; gap:10px}
+.score-box {padding:4px 12px; background:var(--wash); border:0; border-radius:12px}
+.score-box b {color:var(--type); font:700 30px/1.1 Arial}
+.badge {background:#e9eff3; color:#294259; border-radius:5px}
+#quality {justify-content:start; flex-wrap:wrap; color:#077466; font-size:11.5px}
+#quality.incomplete {color:#9d4911}
+#quality strong {background:#e7f6f3; border-radius:5px; padding:3px 7px}
+#quality.incomplete strong {background:#fff0db}
+.summary {padding:11px 13px; background:#f1f6f9; line-height:1.75}
+.scale-title {margin:2px 0 -7px; font-size:14px}
+.bar {padding:7px; grid-template-columns:70px 1fr 24px 72px; gap:6px}
+.track {height:8px}
+.bar.none {font-size:11.5px}
+.plot-label {display:grid; align-content:center; text-align:center; font:700 15px/1.3 Arial,sans-serif; color:white; text-shadow:0 1px 3px #182533aa; pointer-events:none}
+.plot-label.dark {color:#192736; text-shadow:0 1px 2px #ffffff90}
+#caution {color:#87420c; background:#fff4df; border-radius:8px; padding:9px 11px; font-size:12px}
+.plot-label strong {border-radius:5px; padding:0 4px; background:#15283888; justify-self:center;color:white}
+.plot-label.dark strong {background:#ffffffcf; color:#162935}
+.plot-label small {font-size:11px; font-weight:600; font-family:"Noto Sans CJK KR","Malgun Gothic",sans-serif}
+.leaflet-control-zoom {border:none!important; box-shadow:0 3px 10px #12324930}
+.leaflet-right .leaflet-control-zoom {margin-right:20px}
+.station {background:#136595; padding:3px 10px}
+#toggle-legend {float:right; border:0; border-radius:5px; background:#edf3f6; color:var(--ink); font-size:15px; min-width:24px; height:22px; line-height:1.2}
+.legend.folded {width:auto; padding:6px 8px}
+.legend.folded #map-legend {display:none}
+.legend.folded #toggle-legend {font-size:12px; background:white; font-weight:700}
+.legend h2 {padding-right:24px}
+@media (min-width:901px) {
+  body:has(.card:not(.hidden)) .leaflet-right .leaflet-control-zoom {margin-right:430px}
+  #search-box:has(#env-panel:not(.hidden)) ~ .legend {max-height:max(100px,calc(100dvh - 660px)); overflow:auto}
+}
+@media (min-width:901px) and (max-width:1150px) {
+  #sources {max-width:128px; white-space:normal; font-size:10px}
+  .controls .switch button {padding:5px 8px}
+  .tool {padding:5px 8px}
+  .search-panel {width:322px}
+  .levels button {padding:5px 8px}
+  .card {width:354px}
+  body:has(.card:not(.hidden)) .levels {left:280px; transform:none}
+  body:has(.card:not(.hidden)) .leaflet-right .leaflet-control-zoom {margin-right:380px}
+}
+
+@media (max-width:900px) {
+  .brand {height:44px; padding:0 12px}
+  .brand svg {width:21px}
+  .brand h1 {font-size:15px}
+  #sources {margin-left:auto; font-size:10px; padding:2px 6px}
+  .panel {border-radius:12px}
+  .search-panel {top:51px; left:8px; width:calc(100vw - 16px); padding:10px; max-height:60dvh; gap:6px}
+  .map-title {display:none}
+  .search-row input {padding:4px 8px}
+  .search-row .primary {padding:4px 12px}
+  .controls {background:#102b40; top:auto; inset:auto 0 0; padding:5px 6px; justify-content:space-between; flex-wrap:nowrap; gap:3px; font-size:11px}
+  .switch button,.controls .switch button {padding:5px clamp(3px,1.3vw,10px); white-space:nowrap}
+  .controls .switch button:before,.tool span,#btn-open-report:after {display:none}
+  .tool {padding:4px clamp(3px,1.4vw,10px); font-size:11px; white-space:nowrap; height:34px}
+  .levels {bottom:52px; left:8px; transform:none; font-size:12px; padding:3px}
+  .legend {bottom:calc(94px + var(--credit-height,42px)); left:8px; width:204px; max-height:min(26dvh,225px); overflow:auto; font-size:11px; padding:9px 11px}
+  .legend h2 {font-size:12px}
+  .map-cut,.check-note {font-size:10.5px; padding-top:2px; margin:2px 0}
+  .legend-row {line-height:1.48}
+  .legend .muted {display:none}
+  .card {top:auto; bottom:49px; left:8px; right:8px; width:auto; padding:14px; max-height:62dvh; z-index:1002}
+  .leaflet-bottom.leaflet-right {bottom:91px}
+  .leaflet-control-attribution {font-size:10px; text-align:right; max-width:98vw; white-space:normal}
+  .leaflet-right .leaflet-control-zoom {margin-right:10px}
+  .bar {font-size:12px; grid-template-columns:65px 1fr 23px 70px}
+  .bar.none {grid-template-columns:65px 1fr}
+  body:has(.card:not(.hidden)) .legend {visibility:hidden}
+  #toggle-legend {height:18px; min-width:20px}
+  .plot-label {font-size:12px}
+}
+@media (max-height:650px) {
+  .legend {max-height:26dvh; overflow:auto}
 }
 @media print {
   @page {size: A4; margin: 14mm}

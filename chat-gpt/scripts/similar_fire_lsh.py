@@ -226,11 +226,12 @@ class SimilarFireLSHIndex:
         else:
             near = self.candidates(tokens)
             method, pool = "LSH", near & everything if isinstance(everything, set) else near
+        first_sets = len(pool)
         found = self._rank(tokens, pool, target, scope, top_k, skip, home)
         if method == "LSH" and len(found) < top_k and rescue:
             method, pool = "전수 (LSH 후보가 모자람)", everything
             found = self._rank(tokens, pool, target, scope, top_k, skip, home)
-        return found, {"method": method, "compared_sets": len(pool), "compared_fires": sum(len(self.members[p]) for p in pool)}
+        return found, {"method": method, "first_sets": first_sets, "rescue_sets": len(pool) if method.startswith("전수 (LSH") else 0, "compared_sets": len(pool), "compared_fires": sum(len(self.members[p]) for p in pool)}
 
     def _by_similarity(self, tokens: frozenset[int], pool: Iterable[int]) -> dict[float, list[int]]:
         out: dict[float, list[int]] = defaultdict(list)
@@ -294,7 +295,7 @@ class SimilarFireLSHIndex:
         t1 = time.perf_counter()
         found, how = self.search(tokens, use, target, scope, top_k, exact=exact, skip={f for f, _ in local}, home=set(keys))
         t2 = time.perf_counter()
-        return {
+        result = {
             "purpose_label": purpose.split(":", 1)[1] if purpose else None,
             "target": target,
             "scope": scope,
@@ -312,10 +313,13 @@ class SimilarFireLSHIndex:
                 "indexed_fires": len(self.fires),
                 "distinct_sets": len(self.sets),
                 "skipped_pct": round(100 * (1 - how["compared_fires"] / len(self.fires)), 2),
-                "search_ms": round(1000 * (t2 - t1), 2),
-                "total_ms": round(1000 * (t2 - t0), 2),
+                "search_ms": round(1000 * (t2 - t1), 3),
+                "peer_sets": (len(allowed) if allowed is not None else len(self.sets)) if found else 0,
+                "local_fires": len(pool),
             },
         }
+        result["stats"]["total_ms"] = round(1000 * (time.perf_counter() - t0), 3)
+        return result
 
 
 _LOCK = threading.Lock()

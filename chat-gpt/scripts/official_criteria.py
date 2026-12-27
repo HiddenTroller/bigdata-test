@@ -31,7 +31,8 @@ def _any(*states: str) -> str:
 
 def management_class(items: Collection[str], floors: float | None, area: float | None) -> tuple[str, str]:
     """소방안전관리대상물 특급·1급 규모인가."""
-    use_known = any(i.startswith(("장소", "건물용도")) for i in items)
+    if not any(i.startswith(("장소중:", "건물용도:")) or i == SCHOOL for i in items):
+        return UNKNOWN, "건축물대장의 주용도 확인 필요"
     if HOUSE in items:
         return NO, "단독주택은 특정소방대상물이 아님"
     if FLATS in items:
@@ -43,13 +44,15 @@ def management_class(items: Collection[str], floors: float | None, area: float |
         return YES, "특급 규모"
     if first == YES:
         return YES, "1급 규모" if top == NO else "1급 이상 규모"
-    if first == UNKNOWN or not use_known:
+    if first == UNKNOWN:
         return UNKNOWN, "용도·층수·연면적 가운데 모르는 값이 있음"
     return NO, "특급·1급 규모에 못 미침"
 
 
 def sprinkler_size(items: Collection[str], floors: float | None, area: float | None) -> tuple[str, str]:
     """현행 기준에서 층수·면적만으로 스프링클러 설치 대상이 되는 규모인가."""
+    if not any(i.startswith(("장소중:", "건물용도:")) or i == SCHOOL for i in items):
+        return UNKNOWN, "건축물대장의 주용도 확인 필요"
     if HOUSE in items:
         return NO, "단독주택은 특정소방대상물이 아님"
     tall = _at_least(floors, 6)

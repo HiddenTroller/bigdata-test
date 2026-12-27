@@ -56,3 +56,18 @@ class Followup(unittest.TestCase):
             self.assertEqual(check_live.main(),2)
             self.assertIn("미검증 3건",check_live.OUT.read_text(encoding="utf-8"))
             solar.assert_not_called()
+
+    def test_partial_hub_is_not_success(self):
+        """건물이 보여도 일부 법정동의 대장이 누락됐다면 점검 종료 코드는 3"""
+        from tests import fake_upstream as fake
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), fake.installed(), \
+                mock.patch.object(check_live, "OUT", Path(tmp) / "log"), \
+                mock.patch.object(check_live, "PLACES", [("세종", "시험역", "운수시설")]), \
+                mock.patch("sys.argv", ["check_live.py"]):
+            service = check_live.vworld_service
+            original = service.get_viewport_dataset
+            def partial(*args):
+                data = original(*args)
+                return dict(data, meta=dict(data["meta"], building_hub="partial"))
+            with mock.patch.object(service, "get_viewport_dataset", partial):
+                self.assertEqual(check_live.main(), 3, check_live.lines)

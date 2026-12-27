@@ -1,12 +1,12 @@
-"""지도 점수가 '본 적 없는 미래 화재'에서도 맞는지 시간 분할로 검증한다.
+"""화재 원기록 모형이 '본 적 없는 미래 화재'에서도 맞는지 시간 분할로 검증한다.
 
 절차 (시험 기간 2024-2025년의 정보는 어떤 결정에도 쓰지 않는다)
 1. 고르기: 로지스틱 회귀의 규제 세기 C, 비교용 트리의 깊이, 모르는 속성을 다루는 방법을 2020-2023년 안에서 고른다.
    한 해를 빼고 나머지 세 해로 기준·규칙·모형을 만들어 뺀 해를 채점하기를 네 번 되풀이한다.
 2. 본 검증: 2020-2023년 화재로 피해 기준·규칙·모형·점수표를 만들고 2024-2025년 화재에 그대로 적용한다.
-   규칙(derive_rules)과 점수(scoring.Model)는 지도에 쓰는 것과 같은 함수다.
+   화재 원기록 대조군이다. 지도용 분류와 결측 보완 검증은 map_validation.py를 본다.
 3. 비교: 조건 하나, 규칙 하나, 결정 트리, 연구팀의 예전 배점, 공식 기준과 같은 화재에서 견준다.
-4. 해마다: 2020년부터 전해까지 배워 다음 해를 맞히는 일을 2022~2025년에 되풀이한다. 기준·규칙·모형을 해마다 새로 만들고 C만 1에서 고른 값을 쓴다.
+4. 해마다: 2020년부터 전해까지 배워 다음 해를 맞히는 일을 2022~2025년에 되풀이한다. 기준·규칙·모형을 해마다 새로 만들고 C와 면적 경계를 고정하므로 2022·2023년은 탐색용이다.
 
 결과: data/validation_report.json   (문서는 scripts/build_docs.py가 만든다)
 실행: python scripts/validate_scores.py   (표준 라이브러리만 사용, 약 4분)
@@ -28,7 +28,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from scripts import baselines, decision_tree, fire_data, metrics, official_criteria, scoring  # noqa: E402
 from scripts.fire_data import TARGET_DEFS, TARGET_NAMES, TARGETS, TEST_YEARS, TRAIN_YEARS  # noqa: E402
-from scripts.mine_pcy_bonferroni_rules import ALPHA, derive_rules, fisher_greater, passed_rules  # noqa: E402
+from scripts.mine_pcy_bonferroni_rules import ALPHA, derive_rules, fisher_greater, passed_rules, stratified_greater  # noqa: E402
 
 REPORT_NAME = "validation_report.json"
 C_GRID = (0.01, 0.03, 0.1, 0.3, 1.0, 3.0)
@@ -148,27 +148,37 @@ def retention(tests: list[dict[str, Any]], fires: list[dict[str, Any]], target: 
     hits: Counter[tuple] = Counter()
     n_year: Counter[int] = Counter(f["year"] for f in fires)
     y_year: Counter[int] = Counter(f["year"] for f, flag in zip(fires, y) if flag)
+    strata = Counter((f["year"], f["sido"]) for f in fires)
+    hurt = Counter((f["year"], f["sido"]) for f, flag in zip(fires, y) if flag)
+    drawn = {p: Counter() for p in wanted}
     for f, flag in zip(fires, y):
         known = sorted(f["basket"])
         for i, a in enumerate(known):
             for b in known[i + 1 :]:
                 if (a, b) in wanted:
+                    drawn[(a, b)][f["year"], f["sido"]] += 1
                     for key in ((a, b), (a, b, f["year"])):
                         total[key] += 1
                         hits[key] += flag
     out: dict[str, Any] = {}
     for name, group in groups.items():
-        future, again, each_year = [], 0, 0
+        future, again, both, each_year = [], 0, 0, 0
         for r in group:
             pair = tuple(sorted(r["items"]))
             future.append(hits[pair] / total[pair] / base if total[pair] else 0.0)
-            again += fisher_greater(hits[pair], total[pair], sum(y), n) < ALPHA / len(group)
+            cutoff = ALPHA / len(group)
+            fisher = fisher_greater(hits[pair], total[pair], sum(y), n) < cutoff
+            again += fisher
+            both += fisher and stratified_greater(hits[pair], drawn[pair], strata, hurt)[1] < cutoff
             each_year += all(total[(*pair, v)] and hits[(*pair, v)] / total[(*pair, v)] > y_year[v] / n_year[v] for v in years)
         out[name] = {
             "n": len(group),
             "lift_above_1": sum(v > 1 for v in future),
             "above_1_each_year": each_year,
+            "lift_at_least_115": sum(v >= 1.15 for v in future),
             "significant_again": again,
+            "both_again": both,
+            "alpha": ALPHA / len(group) if group else None,
             "mean_lift_train": round(sum(r[f"lift_{target}"] for r in group) / max(1, len(group)), 2),
             "mean_lift_test": round(sum(future) / max(1, len(future)), 2),
         }
@@ -221,6 +231,7 @@ def next_year(job: tuple[int, dict[str, float]]) -> dict[str, Any]:
     limits = fire_data.damage_limits(train)
     tests, info = derive_rules(train, limits)
     out: dict[str, Any] = {"train_years": [TRAIN_YEARS[0], year - 1], "test_year": year, "n_train": len(train), "n_test": len(test), "limits": limits, "targets": {}}
+    out.update(selection_end=max(TRAIN_YEARS), area_end=max(TRAIN_YEARS), exploratory=year <= max(TRAIN_YEARS))
     for t in TARGETS:
         y_train, y = fire_data.labels(train, t, limits), fire_data.labels(test, t, limits)
         rules = passed_rules(tests, t)
@@ -265,7 +276,7 @@ def evaluate(train: list[dict[str, Any]], test: list[dict[str, Any]], chosen: di
             return table.old_points(b) + baselines.old_structure_points(b)
 
         methods: dict[str, tuple[str, list[float], list[float]]] = {
-            "map": ("지도 점수: PCY 항목 + 통과 규칙, 로지스틱 회귀", [model.linear(f["basket"]) for f in train], [model.linear(f["basket"]) for f in test]),
+            "map": ("원기록: PCY 항목 + 통과 규칙, 로지스틱 회귀", [model.linear(f["basket"]) for f in train], [model.linear(f["basket"]) for f in test]),
             "items_only": ("항목만 쓴 로지스틱 회귀 (쌍 없음)", [plain.linear(f["basket"]) for f in train], [plain.linear(f["basket"]) for f in test]),
             "tree": (f"결정 트리 (깊이 {depth})", [decision_tree.predict(tree, f["basket"]) for f in train], [decision_tree.predict(tree, f["basket"]) for f in test]),
             "best_rule": ("걸린 규칙 가운데 가장 큰 향상도", [table.best(f["basket"]) for f in train], [table.best(f["basket"]) for f in test]),

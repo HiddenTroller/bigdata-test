@@ -298,7 +298,7 @@ def link_ledgers(buildings: list[dict[str, Any]], dongs: dict[DongKey, dict[str,
     """
     sites = [on_site(b, dongs) for b in buildings]
     out: list[tuple[dict[str, Any] | None, str]] = [(None, "") for _ in buildings]
-    owned: set[int] = set()
+    claims = {}
 
     def equal(b: dict[str, Any], r: dict[str, Any]) -> dict[str, bool]:
         """서로 견줄 수 있는 칸마다 같은지."""
@@ -310,29 +310,35 @@ def link_ledgers(buildings: list[dict[str, Any]], dongs: dict[DongKey, dict[str,
         return checks
 
     for i, (b, site) in enumerate(zip(buildings, sites)):
-        same = [r for r in site if (checks := equal(b, r)) and all(checks.values())]
-        named = [r for r in site if b["dong"] and norm(r["dong"]) == norm(b["dong"]) and (not b["name"] or norm(r["name"]) == norm(b["name"]))]
-        if not named and b["name"] and not b["dong"]:
-            named = [r for r in site if norm(r["name"]) == norm(b["name"]) and not norm(r["dong"])]
-        found, why = (same, "·".join(equal(b, same[0]))) if same else (named, "이름")
-        if found:
-            out[i] = (shared_values(found), f"{why}이 같은 대장" + (f" {len(found)}건에서 같은 값만" if len(found) > 1 else ""))
-            owned |= {id(r) for r in found} if len(found) == 1 else set()
-
-    alone: dict[int, list[int]] = {}
-    for i, site in enumerate(sites):
-        if len(site) == 1 and not out[i][1]:
-            alone.setdefault(id(site[0]), []).append(i)
-        elif len(site) > 1 and not out[i][1]:
-            out[i] = (shared_values(site), f"같은 대지의 대장 {len(site)}건에서 같은 값만")
-    for key, members in alone.items():
-        record = sites[members[0]][0]
+        if not site:
+            continue
+        out[i] = None, "다른 건물과 경합하거나 근거가 불충분해 대장을 쓰지 않음"
+        choices = []
+        for r in site:
+            checks = equal(b, r)
+            if not all(checks.values()):
+                continue
+            named = bool((b["dong"] and norm(r["dong"]) == norm(b["dong"]) and
+                          (not b["name"] or norm(r["name"]) == norm(b["name"]))) or
+                         (not b["dong"] and not norm(r["dong"]) and b["name"] and norm(r["name"]) == norm(b["name"])))
+            rank = 4 if len(checks) == 2 else 3 if named else 2 if checks else 1
+            why = "이름" if rank == 3 else "·".join(checks)
+            choices.append(((rank, named), r, f"{why}이 같은 대장" if why else "같은 주소의 하나뿐인 대장"))
+        if not choices:
+            continue
+        best = max(x[0] for x in choices)
+        tied = [x for x in choices if x[0] == best]
+        if len(tied) > 1:
+            out[i] = shared_values([x[1] for x in tied]), f"같은 대지의 대장 {len(tied)}건에서 같은 값만"
+            continue
+        _, record, why = tied[0]
         size = record["arch_area"] or (record["total_area"] / record["floors"] if record["total_area"] and record["floors"] else None)
-        fits = [i for i in members for checks in [equal(buildings[i], record)] if any(checks.values()) or not checks]
-        if key in owned:
-            fits = []
-        elif len(fits) > 1:
-            fits = [min(fits, key=lambda i: abs(buildings[i]["footprint"] - size))] if size else []
-        for i in members:
-            out[i] = (record, "같은 주소의 하나뿐인 대장") if i in fits else (None, "같은 대지의 대장이 다른 건물 것이라 쓰지 않음")
+        distance = abs(b["footprint"] - size) if size and best[0] == 1 else 0
+        claims.setdefault(id(record), []).append(((*best, -distance), i, record, why))
+    for group in claims.values():
+        best = max(row[0] for row in group)
+        winners = [row for row in group if row[0] == best]
+        if len(winners) == 1:
+            _, i, record, why = winners[0]
+            out[i] = record, why
     return out

@@ -53,6 +53,7 @@ def test_and_record() -> None:
     env = {**os.environ, "PYTHONUTF8": "1"}
     suites = [("파이썬", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-v"])]
     if shutil.which("node"):
+        suites.append(("연도 분리 시험 전체 입력 대조", [sys.executable, "-m", "tests.verify_map"]))
         suites.append(("화면 점수 (Node.js)", ["node", "tests/test_scores.js"]))
     if importlib.util.find_spec("playwright"):
         suites.append(("실제 브라우저", [sys.executable, "tests/browser.py"]))

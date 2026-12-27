@@ -1,4 +1,4 @@
-# 대한민국 건물 화재 위험도 지도
+# 화재 패턴 연구소 · 건물 피해 지도
 
 **Apriori·PCY 기반 건축물 화재 피해 패턴 분석과 위험도 평가의 신뢰성 검증** — MinHash·LSH 유사 사례 탐색과 의사결정나무 비교를 중심으로
 빅데이터개론 2026-2 · Team01
@@ -23,6 +23,18 @@ python server_lsh.py
 
 전국의 실제 건물을 보려면 `.env.example`을 `.env`로 복사하고 키를 넣습니다. 발급 방법은 [docs/API_발급.md](docs/API_발급.md)에 있습니다. 키가 잘 되는지는 `python check_live.py`로 확인합니다.
 
+## 검토서 반영 결과
+
+2020–2023년에 학습하고 2024–2025년에 시험했습니다. 건물 속성이 전부 비어 판정을 보류한 4건을 제외하고 같은 48,861건에 매긴 백분위 점수를 비교했습니다.
+
+| 피해 | 원기록 AUC | 기존 모형에 결측 보완 | 지도용 재학습 AUC |
+| --- | ---: | ---: | ---: |
+| 재산피해 | 0.8022 | 0.7951 | 0.7876 |
+| 인명피해 | 0.6355 | 0.6302 | 0.6172 |
+| 대규모 소실 | 0.6866 | 0.6829 | 0.6771 |
+
+건물을 누르면 확인된 속성 수, 조건에 따른 점수 범위와 세 피해의 추정 비율이 나옵니다. 실주소 대장의 연결 정확도는 별도 검증이 필요합니다. [지도 계산 재검증](docs/검증.md)에서 용도별 차이와 연도별 설정을 볼 수 있습니다.
+
 ## 결과 읽기
 
 - 지도는 6개년 전체 자료로 학습했습니다. 검증 비율은 2020–2023년에 기준을 정하고 2024–2025년에 평가한 별도 모형의 결과입니다. 두 기준을 범례에 따로 표기했습니다.
@@ -45,7 +57,7 @@ python server_lsh.py
 
 ```bash
 python reproduce.py                 # 모든 결과와 문서 (2코어에서 약 20분)
-python reproduce.py --only 지도      # 지도에 쓰는 결과만 (약 5분)
+python reproduce.py --only 지도      # 시점별 재학습과 지도에 쓰는 결과
 python reproduce.py --only 문서      # 문서만
 python fire_pipeline.py --no-llm    # 전체 화재의 A-Priori·PCY 비교 (강의에서 쓰던 명령)
 ```
@@ -55,6 +67,7 @@ python fire_pipeline.py --no-llm    # 전체 화재의 A-Priori·PCY 비교 (강
 ## 테스트
 
 ```bash
+python -m tests.verify_map                      # Node.js 필요. 시험 48,865건과 화면 계산 대조
 python -m unittest discover -s tests -t . -v    # Node.js가 있으면 화면과 파이썬의 점수가 같은지도 봅니다
 node tests/test_scores.js
 python tests/browser.py                    # 실제 크롬으로 눌러 보기 (pip install playwright)

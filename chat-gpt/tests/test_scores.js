@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const S = require("../static/score.js");
 const Regions = require("../static/regions.js");
-const model = require("../data/score_model.json"), rules = require("../data/pcy_rules.json"), stats = require("../data/regions.json");
+const model = require("../data/score_model.json"), rules = model.map_rules, stats = require("../data/regions.json");
 const topo = JSON.parse(require("node:fs").readFileSync(__dirname + "/../static/geo/regions.topo.json", "utf8"));
 
 assert(S.valid(model, rules));

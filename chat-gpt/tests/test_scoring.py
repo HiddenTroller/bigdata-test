@@ -91,6 +91,14 @@ class Official(unittest.TestCase):
         self.assertEqual(self.states(flats, 29, 200_000)[0], no)  # 아파트는 층수만 본다
         self.assertEqual(self.states(flats, 30, 1_000)[0], yes)
 
+    def test_unknown_use_holds_ambiguous_size_checks(self):
+        """3층 6000㎡와 12층 6000㎡는 용도 확인 후에만 규모를 판정"""
+        o = official_criteria
+        self.assertEqual(o.sprinkler_size([], 3, 6000)[0], o.UNKNOWN)
+        self.assertEqual(o.sprinkler_size([o.SALES], 3, 6000)[0], o.YES)
+        self.assertEqual(o.management_class([], 12, 6000)[0], o.UNKNOWN)
+        self.assertEqual(o.management_class([o.FLATS], 12, 6000)[0], o.NO)
+
     def test_it_never_calls_itself_a_grade(self):
         """공식 기준 대조 결과에 '등급'이라는 말을 쓰지 않는다"""
         for r in official_criteria.check(["장소대:주거"], 2, 80):

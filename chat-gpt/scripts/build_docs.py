@@ -86,6 +86,34 @@ ERRORS = (
 )
 
 
+def map_results() -> str:
+    v = D["score_model"]["verification"]
+    groups = v["targets"]
+    near = groups["prop"]["near"]
+    return "\n\n".join([
+        "## 지도 계산 재검증",
+        f"2020–2023년 {v['train_n']:,}건에서 규칙, 계수, 백분위와 결측 속성 보완 분포를 정했습니다. 2024–2025년 {v['test_n']:,}건 중 건물 속성이 전부 빈 {groups['prop']['common']['held']}건은 세 비교에서 모두 제외했습니다. 첫 세 수치는 백분위 점수의 AUC입니다. 확률 AUC는 변환 전의 순위를 쓰므로 동점 처리에 따라 약간 달라집니다.",
+        table(["피해", "원기록", "결측 보완", "앞 두 방식 등급 차이", "지도 재학습", "확률 AUC", "Brier", "A등급 관측률"],
+              [[TARGET_NAMES[t], f"{r['raw']['score_auc']:.4f}", f"{r['imputed']['score_auc']:.4f}", f"{r['changed']:,}건",
+                f"{r['common']['score_auc']:.4f}", f"{r['common']['auc']:.4f}", f"{r['common']['brier']:.5f}",
+                pct(r['common']['grades'][0]['rate'],2)] for t,r in groups.items()]),
+        f"지도에서 만들 수 없는 용도 조합은 {v['unsupported_before']:,}건에서 {v['unsupported_after']}건으로 줄었습니다. {v['dropped_use']:,}건은 용도를 미상 처리했고 미상 합계는 {v['unknown_use']:,}건입니다. 미상 값까지 알아낸 것은 아닙니다.",
+        f"음식점 항목이 없는 근린생활시설 {near['n']:,}건의 재산피해율은 실제 {pct(near['observed'],2)}, 원기록에 결측 보완 적용 {pct(near['old'],2)}, 상세 용도 삭제만 적용 {pct(near['stripped'],2)}, 공통 용도 재학습 {pct(near['new'],2)}입니다. 단순 삭제보다 개선됐지만 과소 추정이 남습니다.",
+        table(["확인 속성", "시험 건수", *(TARGET_NAMES[t]+" 예측 / 관측" for t in TARGETS)],
+              [[f"{row['known']}/5", row["n"], *((pct(a["predicted"],2) if a["predicted"] is not None else "보류")+" / "+pct(a["hits"]/a["n"],2) for a in block)]
+               for block in zip(*(groups[t]["coverage"] for t in TARGETS), strict=True) for row in block[:1]]),
+        "아래 연도별 확률 AUC는 각 시험 직전 해까지의 기록으로 면적 경계, 규칙, 피해 기준과 보완 분포를 다시 계산한 결과입니다. C는 이전 연도로 학습하고 다음 연도에 평가한 내부 시험의 평균 AUC로 골랐습니다.",
+        table(["시험", "학습 종료", "C 선택 종료", "면적 종료", "면적 경계(㎡)", *(TARGET_NAMES[t]+" AUC (C)" for t in TARGETS)],
+              [[y["test_year"], y["train_end"], y["selection_end"], y["area_end"], " / ".join(map(str,y["edges"])),
+                *(f"{r['auc']:.4f} ({r['c']})" for t in TARGETS for r in [y["targets"][t]])] for y in v["yearly"]]),
+        "규칙은 2020–2023년 목록을 고정해 2024–2025년을 합쳐 평가했습니다. 매년 초과는 두 해 모두 각 연도 평균을 넘은 수입니다. 미통과는 학습 때 평균을 넘은 쌍에 한합니다. 피셔와 연도·시도 층화 검정의 문턱은 각각 행별 0.05 ÷ n입니다.",
+        table(["피해", "집단", "n", "평균 초과", "1.15배 이상", "매년 초과", "피셔", "피셔와 층화"],
+              [[TARGET_NAMES[t], label, r["n"], r["lift_above_1"], r["lift_at_least_115"], r["above_1_each_year"], r["significant_again"], r["both_again"]]
+               for t in TARGETS for label,r in [("원기록 통과",T[t]["retention"]["passed"]),("원기록 미통과",T[t]["retention"]["rejected"]),("지도 통과",groups[t]["retention"]["passed"])]]),
+        "이 검증은 화재 기록을 지도와 같은 분류로 바꾼 시험입니다. 실주소·대장 연결 오류와 현장 날씨 오차는 측정하지 못했습니다. 동일 시험 기간을 여러 번 확인해 다음 연도에 독립 검증이 필요합니다. PCY는 자주 나온 쌍을 찾고, 회귀 모형이 화재 발생 시 피해율을 추정합니다.",
+    ])
+
+
 def report_doc() -> str:
     q, versions = D["comparison"]["questions"], D["comparison"]["versions"]
     keys = [k for k in ("main", "chatgpt", "claude", "now") if k in q["prop_now"]["rows"]]
@@ -101,7 +129,10 @@ def report_doc() -> str:
     parts = [
         "# 수정 전후 비교 보고서",
         NOTE,
-        "비교하는 판은 팀 원본(minkipper main `339dd85`), ChatGPT 수정본(`58af05e`), `claude/` 폴더(`a6963bc`), 그리고 지금의 `chat-gpt/` 폴더입니다. 팀 원본 저장소는 읽기만 했습니다.",
+        map_results(),
+        "## 기존 연구 비교 · 화재 원기록 기준",
+        "아래 표에서 지금 판은 비교용 원기록 분석을 뜻합니다. 실제 지도의 검증 결과는 위 표를 사용하세요.",
+        "비교하는 판은 팀 원본(minkipper main `339dd85`), ChatGPT 수정본(`58af05e`), `claude/` 폴더(`a6963bc`), 그리고 `chat-gpt/`의 원기록 대조군입니다. 팀 원본 저장소는 읽기만 했습니다.",
         "## 1. 결과부터",
         table(["판", f"재산피해 AUC ({won(META and D['comparison']['versions']['now']['limit'])} 기준)", "상위 10%", f"재산피해 AUC ({won(versions['chatgpt']['limit'])} 기준)", "상위 10%", "인명피해 AUC", "상위 10%"],
               [[versions[k]["label"], *(x for name in ("prop_now", "prop_old", "cas") for x in (f"{q[name]['rows'][k]['auc']:.4f}", pct(q[name]["rows"][k]["top10_rate"])))] for k in keys]),
@@ -137,12 +168,12 @@ def report_doc() -> str:
             ["영상 00:13", "철골조 + 심야 10.7% (1,061/9,878) 대 1.5%, '위험 배수 7.0배'", f"같은 조건의 화재 {steel['total_fires']:,}건 가운데 {steel['count_prop']:,}건({pct(steel['rate_prop'])})이 큰 재산피해, 평균의 {steel['lift_prop']:.2f}배. 10.7%는 반대로 '큰 피해 화재 가운데 이 조건의 비율'이고, 7.0배는 그것을 나머지 화재 속 비율로 나눈 값이라 '이 조건이면 큰 피해가 7배'라는 뜻이 아님. 같은 방법으로 지금 자료를 세면 {pct(inside)} 대 {pct(outside)}"],
             ["영상 00:26, PDF 1–2쪽", "건축물 화재 150,893건", f"{META['n_fires']:,}건. 원래 숫자에는 쓰레기·선박 화재가 섞여 있음"],
             ["영상 00:53", "3,321 → 1,267쌍 (−61.85%)", f"그대로 써도 됨 (전체 화재 기준, {all_['possible_pairs']:,} → {all_['pcy_candidates']:,}). 'PCY가 1.67배 빠르다'는 말은 빼야 함: A-Priori {all_['seconds']['apriori']['mean']:.2f}초, PCY {all_['seconds']['pcy']['mean']:.2f}초"],
-            ["영상 01:06, PDF 2쪽", "M=477, 130/130, 기각 46개 중 34개 유지", f"숫자는 재현됨. 다만 불이 난 뒤의 값인 '출동도착'이 들어간 별도 실험. 지금 규칙으로는 재산피해 통과 {kept['passed']['n']}개 가운데 {kept['passed']['lift_above_1']}개 유지, 기각 {kept['rejected']['n']}개 가운데 {kept['rejected']['lift_above_1']}개 유지"],
+            ["영상 01:06, PDF 2쪽", "M=477, 130/130, 기각 46개 중 34개 유지", f"숫자는 재현됨. 다만 불이 난 뒤의 값인 '출동도착'이 들어간 별도 실험. 원기록에서 고른 재산피해 규칙 {kept['passed']['n']}개 중 두 해 합산 평균 초과 {kept['passed']['lift_above_1']}개, 평균의 1.15배 이상 {kept['passed']['lift_at_least_115']}개. 미통과 {kept['rejected']['n']}개 중 각각 {kept['rejected']['lift_above_1']}개와 {kept['rejected']['lift_at_least_115']}개"],
             ["영상 01:15–01:28", "인명피해 AUC 0.4882 → 0.6257", f"{T['cas']['methods']['map']['auc']:.3f}. 0.4882는 재산피해 점수를 인명피해에 쓴 값이라 '개선'으로 부르기 어려움"],
             ["영상 01:33–01:56", "조치원역의 AI 요약에 '교육연구시설'", "용도 코드 08(운수시설)을 교육연구시설로 바꾼 오류 때문. 고친 뒤 실제 키로 다시 찍기"],
             ["영상 02:01", "조치원역 59 → 87점", "새 영상에서는 가상 시연역을 사용함. 당시 입력값이 남아 있지 않아 87점은 재현할 수 없고, 87에 맞추려고 보정하지도 않았음"],
             ["영상 02:13", "장소를 옮겨도 이전 건물 카드가 남음", "이동 시 카드·조회 상태를 지우고 실패 시 건물 CSV 저장을 막음"],
-            ["PDF 3쪽 AUC 표", "0.732, 0.7607, 0.626", f"재산피해 {m['map']['auc']:.3f}, 인명피해 {T['cas']['methods']['map']['auc']:.3f}, 대규모 소실 {T['burn']['methods']['map']['auc']:.3f}. 결정 트리({m['tree']['auc']:.3f})와 조건 하나({m['single']['auc']:.3f})도 함께 싣기"],
+            ["PDF 3쪽 AUC 표", "0.732, 0.7607, 0.626", "지도용 백분위 AUC는 " + ", ".join(f"{TARGET_NAMES[t]} {D['score_model']['verification']['targets'][t]['common']['score_auc']:.4f}" for t in TARGETS) + f". 원기록 비교 실험에서는 재산피해 {m['map']['auc']:.3f}, 인명피해 {T['cas']['methods']['map']['auc']:.3f}, 대규모 소실 {T['burn']['methods']['map']['auc']:.3f}. 결정 트리({m['tree']['auc']:.3f})와 조건 하나({m['single']['auc']:.3f})도 함께 싣기"],
             ["PDF 3쪽 LSH", "후보 98.33% 절감, 0.83ms, 43.7배", f"같은 용도 안 후보 {pct(lsh['chosen']['candidate_share'])}, {lsh['chosen']['median_ms']:.2f}ms, 전수 비교는 {lsh['exact']['median_ms']:.2f}ms. 43.7배는 화재 148,338건을 하나씩 비교한 것과 견준 값"],
             ["PDF 5.3", "`demo_videos/` 8개", "저장소에 없음. 올리거나 문장 삭제"],
             ["PDF 1쪽", "사고 경위 글 태깅(SON)", "구현하지 않음. 그대로 '미구현'으로 두기"],
@@ -186,7 +217,9 @@ def report_doc() -> str:
 # ═════════════ 가중치 ═════════════
 def weights_doc() -> str:
     s, model = D["sensitivity"]["targets"], D["score_model"]["targets"]
-    sel = REPORT["selection"]
+    v = D["score_model"]["verification"]
+    META = D["score_model"]["map_rules"]["metadata"]
+    sel = {"c": {t: {"curve":v["cv"][t], "chosen":v["c"][t]} for t in TARGETS}}
     unverified = s["prop"]["unverified_30"]
     top = {t: sorted(model[t]["items"].items(), key=lambda kv: -abs(kv[1]))[:6] for t in TARGETS}
     parts = [
@@ -202,7 +235,8 @@ def weights_doc() -> str:
             ["[Firebird, KDD 2016](https://arxiv.org/abs/1602.09067)", "애틀랜타 상업 건물의 화재 위험 점수", "과거 자료로 배우고 다음 기간의 화재로 검증하는 절차를 따름"],
         ]),
         "그래서 배점을 사람이 정하지 않고 과거 화재에서 추정한 뒤, 배우지 않은 기간의 화재로 확인했습니다.",
-        "## 2. 지금의 점수",
+        "## 2. 지도 점수",
+        "학습과 입력에서 건축물대장과 공통으로 표현할 수 있는 용도만 사용합니다. 세부 업종과 발화 장소 설명은 과거 사례에 남깁니다. 대장 간 용도 충돌은 미상 처리합니다.",
         "\n".join([
             f"1. 건축물 화재의 1% 이상에 나온 조건 {len(META['frequent_items'])}개를 PCY로 찾습니다.",
             f"2. 빈발 쌍 {META['n_pairs']}개를 피해마다 두 번 검정합니다. 전체 평균과 견준 피셔 검정과, 같은 해·시도의 화재끼리 견준 층화 검정입니다. 본페로니 보정을 하고도 둘 다 통과한 쌍만 남깁니다.",
@@ -214,7 +248,7 @@ def weights_doc() -> str:
         table(["재산피해", "계수", "인명피해", "계수", "대규모 소실", "계수"], [[x for t in TARGETS for x in (top[t][k][0], f"{top[t][k][1]:+.2f}")] for k in range(6)]),
         "## 3. 없앤 배점",
         table(["예전 값", "판단"], [
-            ["PCY 60 : 물리 40", f"교차검증에서 PCY 비중을 0부터 100%까지 바꿔도 재산피해 AUC는 최대 {max(s['prop']['weight'].values()):.3f}. 지금 방식은 {s['prop']['now']:.3f}"],
+            ["PCY 60 : 물리 40", f"교차검증에서 PCY 비중을 0부터 100%까지 바꿔도 재산피해 AUC는 최대 {max(s['prop']['weight'].values()):.3f}. 원기록 회귀는 {s['prop']['now']:.3f}"],
             [f"로그 계수 {baselines.OLD_LOG_COEF:.0f}, 겹침 3·6점, 상한 {baselines.OLD_CAP}점", f"계수를 10~40으로 바꾸면 {min(s['prop']['coef'].values()):.3f}~{max(s['prop']['coef'].values()):.3f}. 23을 고를 까닭이 없음"],
             ["노후도 10, 밀집도 8, 업소 12점", f"화재 기록에 값이 없어 확인할 수 없음. 이 30점만으로 화재의 {pct(unverified['changes_grade'], 0)}에서 등급이 바뀔 수 있고 {pct(unverified['two_or_more'], 0)}는 두 등급 이상 바뀔 수 있음. 지도에는 참고 정보로만 표시"],
             ["구조 10점 (목조 10, 샌드위치패널 9 …)", "구조를 조건으로 넣어 자료에서 추정"],
@@ -222,7 +256,7 @@ def weights_doc() -> str:
             ["등급 경계 30·45·60·75, 인명 평균의 3배 = 100점", "백분위와 5등분으로 바꿈"],
         ]),
         "## 4. 남아 있는 약속",
-        "자료에서 정해지지 않고 사람이 정한 것은 아래뿐입니다. 바꿨을 때의 결과를 함께 적습니다.",
+        "연구팀이 정한 선택과 원기록 실험에서 확인한 민감도입니다. 용도 분류와 등급 수 역시 설계 선택입니다.",
         table(["약속", "근거", "바꾸면"], [
             ["최소 지지도 1%", "팀 보고서의 값", ", ".join(f"{float(k):.1%} → {v:.4f}" for k, v in s["prop"]["support"].items()) + " (재산피해 AUC)"],
             ["유의수준 0.05", "통계의 관례", ", ".join(f"{k}: {v:.4f}" for k, v in s["prop"]["alpha"].items())],
@@ -309,7 +343,8 @@ def performance_doc() -> str:
               [[name, r["n"], pct(r["lsh_only"],2), pct(r["automatic"],2), r["exact_searches"], r["identical"], pct(r["tie_lsh_only"],2), pct(r["tie_automatic"],2)] for name,r in (("새 질의",new["overall"]), ("기존 조건",old["overall"]))]),
         table(["기존 조건의 용도", "LSH만", "자동", "전수 사용"], [[k, pct(r["lsh_only"], 2), pct(r["automatic"], 2), r["exact_searches"]] for k, r in old["by_use"].items()]),
         "기존 조건은 현재의 용도 분류를 사용하고 주소 우선순위를 적용하지 않아 과거 수치와 직접 비교하지 않습니다. 화면에서 ‘모두 비교’를 켜면 모든 후보를 비교합니다.",
-        "## 8. 피해 예측",
+        map_results(),
+        "## 8. 피해 예측 · 원기록 비교 실험",
         *(f"**{TARGET_NAMES[t]}** (시험 기간 {T[t]['n_test_hits']:,}건, {pct(T[t]['base_rate_test'], 2)})\n\n" + table(["방법", "ROC-AUC", "배운 자료의 AUC", "PR-AUC", "상위 10%", "Brier", "RMSE", "MAE", "보정 오차"], [[r["label"], f"{r['auc']:.4f}", f"{r['train_auc']:.4f}", f"{r['pr_auc']:.4f}", pct(r["top10_rate"]), f"{r['brier']:.5f}", f"{r['rmse']:.4f}", f"{r['mae']:.4f}", f"{100 * r['calibration_error']:.2f}%p"] for r in T[t]["methods"].values()]) for t in TARGETS),
         "확률이 아닌 점수(규칙 하나, 조건 하나, 예전 배점, 공식 기준)는 학습 기간의 피해 비율로 바꾼 뒤 Brier·RMSE·MAE를 쟀습니다. 척도가 다른 값을 100점으로 바꿔 견주지 않았습니다.",
     ]
@@ -342,7 +377,8 @@ def validation_doc() -> str:
         "용도가 '기타'인 화재는 피해가 작습니다. 지도에서 용도를 모르는 건물을 이런 화재로 다루면 안 됩니다.",
         "### 시도마다 다른 기록 방식",
         table(["시도", "건축물 화재", "소실면적을 0으로 적은 비율", "㎡당 피해액 중앙값 (천 원, 10㎡ 이상 탄 화재)"], [[k, f"{r['fires']:,}", pct(r["zero_burnt_area"], 0), r["damage_per_m2_thousand_krw"]] for k, r in a["recording_by_sido"].items()]),
-        "## 2. 시간 분할 검증",
+        map_results(),
+        "## 2. 시간 분할 검증 · 원기록 대조군",
         f"2020–2023년 {REPORT['n_train']:,}건으로 피해 기준, 규칙, 가중치, 점수표를 만들고 2024–2025년 {REPORT['n_test']:,}건에 그대로 매겼습니다. 규제 세기, 비교용 트리의 깊이, 모르는 속성을 다루는 방법은 2020–2023년에서 한 해씩 빼 가며 골랐습니다. 방법별 성능은 [성능_비교.md](성능_비교.md)에 있습니다.",
         "다만 2024–2025년 화재는 여러 판을 견주느라 되풀이해 쓴 자료입니다. 처음 보는 자료라고 할 수는 없으니 2026년 자료가 나오면 다시 확인해야 합니다.",
         table(["등급", *(f"{TARGET_NAMES[t]} (95% 구간)" for t in TARGETS)], [[g, *(f"{pct(T[t]['grades'][k]['rate'])} ({pct(T[t]['grades'][k]['ci95'][0])}–{pct(T[t]['grades'][k]['ci95'][1])})" for t in TARGETS)] for k, g in enumerate("ABCDE")]),
@@ -351,10 +387,10 @@ def validation_doc() -> str:
               [[TARGET_NAMES[t], T[t]["methods"][k]["label"], f"{v['by_fire']['auc_diff']['value']:+.4f}", " ~ ".join(f"{x:+.4f}" for x in v["by_fire"]["auc_diff"]["ci95"]), " ~ ".join(f"{x:+.4f}" for x in v["by_region"]["auc_diff"]["ci95"]), f"{100 * v['by_region']['top10_diff']['value']:+.1f}%p", " ~ ".join(f"{100 * x:+.1f}" for x in v["by_region"]["top10_diff"]["ci95"])] for t in TARGETS for k, v in T[t]["difference"].items()]),
         "구간은 같은 화재에 매긴 두 점수를 짝지은 DeLong 방법입니다. 시군구 묶음은 같은 지역의 화재끼리 닮은 만큼 구간을 넓힌 것입니다.",
         "### 규칙은 미래에도 유지되나",
-        table(["피해", "검정", "규칙", "평균보다 높음", "두 해 모두 높음", "다시 유의", "평균 향상도"], [[TARGET_NAMES[t], name, r["n"], r["lift_above_1"], r["above_1_each_year"], r["significant_again"], f"{r['mean_lift_train']} → {r['mean_lift_test']}"] for t in TARGETS for k, name in (("passed", "통과"), ("rejected", "기각")) for r in (T[t]["retention"][k],)]),
+        table(["피해", "검정", "규칙", "평균보다 높음", "두 해 모두 높음", "피셔 재통과", "평균 향상도"], [[TARGET_NAMES[t], name, r["n"], r["lift_above_1"], r["above_1_each_year"], r["significant_again"], f"{r['mean_lift_train']} → {r['mean_lift_test']}"] for t in TARGETS for k, name in (("passed", "통과"), ("rejected", "기각")) for r in (T[t]["retention"][k],)]),
         "기각한 규칙도 많은 수가 방향은 유지했습니다. 기각은 틀렸다는 뜻이 아니라 우연과 구별할 만큼 확실하지 않다는 뜻입니다.",
         "### 해마다 다시 배워도 맞나",
-        "전해까지의 화재로 피해 기준, 규칙, 가중치를 새로 만들고 다음 해의 화재를 맞혔습니다. 규제 세기만 위에서 고른 값을 그대로 썼습니다.",
+        "전해까지의 화재로 피해 기준, 규칙, 가중치를 새로 만들고 다음 해의 화재를 맞혔습니다. 원기록 대조군은 규제 세기와 연면적 경계를 2023년까지의 값으로 고정해 2022·2023년 결과는 탐색용으로만 봅니다. 지도용 연도별 검증은 위 표에 있습니다.",
         table(["배운 해", "맞힌 해", *(f"{TARGET_NAMES[t]} {x}" for t in TARGETS for x in ("AUC", "상위 10%", "규칙 유지"))],
               [["–".join(map(str, y["train_years"])), y["test_year"], *(x for t in TARGETS for r in (y["targets"][t],) for x in (f"{r['map']['auc']:.3f}", pct(r["map"]["top10_rate"]), f"{r['rules']['lift_above_1']}/{r['rules']['n']}"))] for y in REPORT["yearly"]]),
         "같은 해들에서 조건 하나만 쓴 재산피해 AUC는 " + ", ".join(f"{y['targets']['prop']['single']['auc']:.3f}" for y in REPORT["yearly"]) + ", 예전 배점은 " + ", ".join(f"{y['targets']['prop']['team']['auc']:.3f}" for y in REPORT["yearly"]) + "이었습니다.",

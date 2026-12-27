@@ -3,24 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>대한민국 건물 화재 위험도 지도</title>
+  <title>화재 패턴 연구소 · 건물 피해 지도</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="static/leaflet/leaflet.css">
   <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
+  <header class="brand">
+    <svg viewBox="0 0 40 44" aria-hidden="true"><path fill="#36dfc3" d="M19 1C21 14 6 15 4 26A16 16 0 0 0 36 26Q36 17 29 12Q29 20 25 21Q28 11 19 1Z"/><path fill="#112c42" d="M19 40C6 35 19 27 18 21C26 27 29 36 19 40Z"/></svg>
+    <h1>화재 패턴 연구소</h1><span id="sources"></span>
+  </header>
   <div id="map" aria-label="건물 화재 위험도 지도"></div>
 
   <!-- 왼쪽 위: 검색 · 상태 · 조건 -->
   <section class="panel search-panel" id="search-box">
-    <div class="brand"><h1>대한민국 건물 화재 위험도 지도</h1><span id="sources"></span></div>
+    <div class="map-title"><b>건물 피해 지도</b><span>화재가 났을 때의 피해를 비교합니다</span></div>
     <div class="search-row">
       <input id="search-input" type="search" placeholder="장소, 도로명주소, 읍면동" autocomplete="off" aria-label="장소 검색">
       <button id="btn-search" class="primary" type="button">검색</button>
     </div>
     <div id="search-results" class="search-results hidden"></div>
     <p id="status-text" role="status">불러오는 중입니다.</p>
-    <p id="warning" role="alert"></p>
+    <p id="warning" role="alert"></p><button class="small hidden" id="retry-tiles">배경 지도 다시 받기</button>
     <div class="weather-row" id="weather-row">
       <span id="weather-text"></span>
       <span class="weather-actions">
@@ -68,7 +72,10 @@
   </div>
 
   <!-- 왼쪽 아래: 범례 -->
-  <section class="panel legend" id="map-legend" aria-label="범례"></section>
+  <section class="panel legend" id="legend-panel" aria-label="범례">
+    <button id="toggle-legend" type="button" aria-label="범례 접기 또는 펼치기" aria-expanded="true" aria-controls="map-legend">−</button>
+    <div id="map-legend"></div>
+  </section>
 
   <!-- 아래 가운데: 구역 단계 -->
   <div class="switch levels" id="level-switch" role="group" aria-label="보는 단계">
@@ -97,13 +104,16 @@
       <div id="ic-score-box" class="score-box"><b id="ic-score"></b><span>/ 100</span></div>
       <button class="close" type="button" data-close aria-label="닫기">✕</button>
     </header>
+    <div id="quality"><strong id="known"></strong><span id="uncertain"></span></div>
+    <p id="caution" class="hidden"></p>
     <p id="ic-summary" class="summary"></p>
+    <div class="scale-title"><b>피해 유형별 백분위</b><span>점수　 등급 · 추정 비율</span></div>
     <div id="ic-bars" class="bars"></div>
     <p id="ic-print-env" class="muted"></p>
 
     <section><h3>점수를 올리고 내린 조건</h3><div id="ic-why"></div></section>
-    <section><h3>걸린 규칙 <small>PCY로 찾고 본페로니 검정을 통과한 조건 쌍</small></h3><div id="ic-rules"></div></section>
-    <section><h3>공식 기준에 견주면 <small>안전등급이 아닙니다</small></h3><div id="ic-official"></div></section>
+    <section><h3>연관 규칙 <small>PCY로 찾고 본페로니 검정을 통과한 조건 쌍</small></h3><div id="ic-rules"></div></section>
+    <section><h3>시설 규모 기준 확인 <small>안전등급이 아닙니다</small></h3><div id="ic-official"></div></section>
     <section>
       <h3>비슷한 과거 화재</h3>
       <div class="filters">

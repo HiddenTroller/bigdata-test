@@ -93,6 +93,33 @@ class Hub(unittest.TestCase):
         ((alone, _),) = self.linked(house, {"footprint": 14.0})
         self.assertEqual(alone["use"], "단독주택")
 
+    def test_shared_day_does_not_copy_a_ledger(self):
+        """사용승인일만 같은 부속동에는 주동의 대장을 복사하지 않고 동점도 보류"""
+        record = [{"mainPurpsCdNm": "공장", "useAprDay": "20010101", "totArea": 800}]
+        factory = {"day": "20010101", "area": 800, "footprint": 800}
+        shed = {"day": "20010101", "footprint": 35}
+        for buildings in [(factory, shed), (shed, factory)]:
+            results = self.linked(record, *buildings)
+            self.assertEqual(results[buildings.index(factory)][0]["use"], "공장")
+            answer, reason = results[buildings.index(shed)]
+            self.assertIsNone(answer)
+            self.assertTrue(reason.endswith("쓰지 않음"))
+        self.assertTrue(all(row is None for row, _ in self.linked(record, factory, factory)))
+
+    def test_conflicting_and_detailed_use(self):
+        """대장끼리 용도가 다르면 보류하고 근린생활시설 세부 업종은 점수에 쓰지 않음"""
+        attrs = vworld_service.resolve_attributes({}, {"usability":"17000"}, {"use":"창고시설"})
+        self.assertEqual(attrs["static_basket"], [])
+        attrs = vworld_service.resolve_attributes({}, {"usability":"04000"}, {"use_detail":"일반음식점"})
+        self.assertEqual(attrs["static_basket"], ["건물용도:근린생활시설"])
+
+    def test_shared_gis_geometry_is_held(self):
+        """두 도로명 도형과 거리가 같은 GIS 대장은 어느 쪽에도 복사하지 않음"""
+        roads, gis, _ = demo._rows()
+        linked = vworld_service.merge_layers([roads[0], roads[0]], [gis[0]])
+        self.assertEqual(len(linked), 2)
+        self.assertTrue(all(r["gis_held"] and not r["bp"] for r in linked))
+
     def test_ledger_of_another_building_is_not_used(self):
         """사용승인일과 연면적이 모두 다르거나 도로명주소가 다른 대장은 쓰지 않는다"""
         rows = [{"useAprDay": "19800101", "totArea": 60, "newPlatPlc": "시험시 시험로 4"}]
