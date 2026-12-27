@@ -174,14 +174,33 @@ def report(browser, url, shot, errors):
     page.close()
 
 
+def check_legend(page):
+    """범례 내용과 테두리 모두 출처 위에 두고 긴 내용은 내부에서만 스크롤."""
+    rects = page.evaluate("""() => ['#legend-panel','#map-legend','.leaflet-control-attribution'].map(s => {
+        const e = document.querySelector(s), r = e.getBoundingClientRect();
+        return {top:r.top, bottom:r.bottom, scroll:e.scrollHeight, height:e.clientHeight};
+    })""")
+    panel, content, credit = rects
+    assert content["bottom"] <= panel["bottom"] < credit["top"], rects
+    assert panel["scroll"] <= panel["height"] + 1, rects
+
+
 def small_screen_and_missing_files(browser, url, shot, errors):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.on("pageerror", lambda e: errors.append(f"좁은 화면: {e}"))
     page.goto(url)
     expect(page.locator("#status-text")).to_contain_text("가상 건물")
-    assert page.evaluate("""document.querySelector('#map-legend').getBoundingClientRect().bottom <
-        document.querySelector('.leaflet-control-attribution').getBoundingClientRect().top""")
+    check_legend(page)
     shot(page, "7_범례")
+    larger = page.add_style_tag(content="""
+        .legend {width:180px; font-size:13px}
+        .legend h2,.legend .map-cut,.legend .check-note {font-size:14px}
+        .leaflet-control-attribution {max-width:190px!important}
+    """)
+    page.wait_for_function("""() => document.querySelector('.leaflet-control-attribution').offsetHeight ===
+      parseInt(document.documentElement.style.getPropertyValue('--credit-height'))""")
+    check_legend(page)
+    larger.evaluate("e => e.remove()")
     page.click("#toggle-legend")
     expect(page.locator("#map-legend")).to_be_hidden()
     page.click("#toggle-legend")
@@ -284,8 +303,7 @@ def failed_tiles(browser, url, errors):
     page.click("#retry-tiles")
     page.wait_for_timeout(400)
     expect(page.locator("#warning")).not_to_contain_text("배경 지도")
-    assert page.evaluate("""document.querySelector('#map-legend').getBoundingClientRect().bottom <
-        document.querySelector('.leaflet-control-attribution').getBoundingClientRect().top""")
+    check_legend(page)
     page.close()
 
 
