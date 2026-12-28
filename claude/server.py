@@ -189,11 +189,12 @@ class FireRiskRequestHandler(SimpleHTTPRequestHandler):
         for key, allowed in CHOICES.items():
             if given.get(key) is not None and given[key] not in allowed:
                 raise BadRequest(f"{key} 값이 목록에 없습니다.")
-        use_class, use_name, sido = p.get("use_class"), p.get("use_name") or "", p.get("sido") or ""
-        if use_class not in (None, 0, 1, 2, 3, 4) or isinstance(use_class, bool) or not isinstance(sido, str) or not isinstance(use_name, str):
-            raise BadRequest("use_class, use_name 또는 sido 값이 올바르지 않습니다.")
+        use_class = p.get("use_class")
+        texts = {k: p.get(k) or "" for k in ("use_name", "sido", "frame", "usage", "structure", "roof")}
+        if use_class not in (None, 0, 1, 2, 3, 4) or isinstance(use_class, bool) or not all(isinstance(v, str) and len(v) <= 1_000 for v in texts.values()):
+            raise BadRequest("대장의 값(use_class, use_name, sido, frame, usage, structure, roof)이 올바르지 않습니다.")
         limits = {"floors": 200, "total_area_m2": 10_000_000}
-        building = {"static_basket": _strings(p, "static_basket"), "use_class": use_class, "use_name": use_name, "sido": sido, "built_year": int(y) if (y := number(p, "built_year", 2100)) else None, **{k: number(p, k, top) for k, top in limits.items()}}
+        building = {"static_basket": _strings(p, "static_basket"), "use_class": use_class, **texts, "built_year": int(y) if (y := number(p, "built_year", 2100)) else None, **{k: number(p, k, top) for k, top in limits.items()}}
         return vworld_service.fill_attributes(building, {**{k: given.get(k) for k in CHOICES}, **{k: number(given, k, top) for k, top in limits.items()}})
 
     def _checklist(self) -> dict[str, Any]:

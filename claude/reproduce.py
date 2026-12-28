@@ -1,11 +1,11 @@
-"""data/의 모든 결과와 docs/의 문서를 원자료에서 다시 만든다 (표준 라이브러리만 사용, 2코어에서 약 40분).
+"""data/의 모든 결과와 docs/의 문서를 원자료에서 다시 만든다 (표준 라이브러리만 사용, 2코어에서 약 1시간).
 
 저장소에 없는 자료가 있어야 하는 두 가지는 다시 만들지 않고 저장된 결과를 쓴다.
 - 화재를 건축물대장에 이은 결과 (data/stock의 buildings, emd_units, fire_buildings와 data/building_links.json): scripts/link_buildings.py
 - 바깥 자료로 확인한 결과 (data/outside_check.json): scripts/outside_check.py
 
 실행: python reproduce.py                          전부
-      python reproduce.py --only 지도                지도에 쓰는 결과만 (약 17분)
+      python reproduce.py --only 지도                지도에 쓰는 결과만 (약 22분)
       python reproduce.py --main <minkipper>/final   팀 원본과의 비교까지 다시 계산
       python reproduce.py --test                     끝나고 테스트도 돌린다
 """
@@ -32,6 +32,7 @@ MAP_STEPS = (
     ("구역 통계", "scripts/build_regions.py"),
 )
 STUDY_STEPS = (
+    ("시험 기간의 화재를 뒤섞어도 고른 값이 그대로인가", "scripts/validate_scores.py", "--leak"),
     ("자료 점검", "scripts/audit_data.py"),
     ("피해 기준 확인 (물가, 시도마다의 기록 방식)", "scripts/check_limits.py"),
     ("규칙 따져 보기 (무작위 대조, 조건 맞춘 비교)", "scripts/pair_checks.py"),
@@ -92,9 +93,10 @@ def main() -> None:
     ap.add_argument("--test", action="store_true", help="끝나고 테스트도 돌린다")
     args = ap.parse_args()
     steps = (*(MAP_STEPS if args.only in (None, "지도") else ()), *(STUDY_STEPS if args.only in (None, "분석") else ()))
-    for title, script in steps:
-        extra = ("--main", str(args.main.resolve())) if args.main and script.endswith("compare_versions.py") else ()
-        run(title, script, *extra)
+    for title, script, *options in steps:
+        if args.main and script.endswith("compare_versions.py"):
+            options += ["--main", str(args.main.resolve())]
+        run(title, script, *options)
     if args.only != "지도":
         run("없앤 오류와 범위 정리", "scripts/scope.py")
         run("문서", "scripts/build_docs.py")

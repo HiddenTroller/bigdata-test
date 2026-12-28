@@ -1,7 +1,7 @@
 {
  "n_fires": 148338,
  "distinct_sets": 42110,
- "build_seconds": 10.12,
+ "build_seconds": 13.15,
  "n_queries": 330,
  "uses": [
   "근린생활시설",
@@ -17,10 +17,10 @@
   "판매시설"
  ],
  "exact": {
-  "median_ms": 2.989,
-  "mean_ms": 4.235
+  "median_ms": 2.133,
+  "mean_ms": 2.47
  },
- "exact_without_use_ms": 29.35,
+ "exact_without_use_ms": 21.42,
  "grid": [
   {
    "bands": 20,
@@ -29,9 +29,9 @@
    "threshold": 0.224,
    "recall": 1.0,
    "same_id": 1.0,
-   "candidate_share": 0.8429,
-   "median_ms": 5.279,
-   "mean_ms": 6.313
+   "candidate_share": 0.8568,
+   "median_ms": 3.439,
+   "mean_ms": 3.728
   },
   {
    "bands": 10,
@@ -39,10 +39,10 @@
    "hashes": 30,
    "threshold": 0.464,
    "recall": 0.9939,
-   "same_id": 0.9727,
-   "candidate_share": 0.3807,
-   "median_ms": 1.845,
-   "mean_ms": 2.604
+   "same_id": 0.9737,
+   "candidate_share": 0.3916,
+   "median_ms": 1.222,
+   "mean_ms": 1.478
   },
   {
    "bands": 13,
@@ -51,9 +51,9 @@
    "threshold": 0.425,
    "recall": 0.996,
    "same_id": 0.9818,
-   "candidate_share": 0.4226,
-   "median_ms": 2.318,
-   "mean_ms": 2.961
+   "candidate_share": 0.4342,
+   "median_ms": 1.491,
+   "mean_ms": 1.741
   },
   {
    "bands": 20,
@@ -62,42 +62,42 @@
    "threshold": 0.368,
    "recall": 0.999,
    "same_id": 0.997,
-   "candidate_share": 0.5415,
-   "median_ms": 2.386,
-   "mean_ms": 3.018
+   "candidate_share": 0.5581,
+   "median_ms": 1.857,
+   "mean_ms": 2.034
   },
   {
    "bands": 10,
    "rows": 4,
    "hashes": 40,
    "threshold": 0.562,
-   "recall": 0.9535,
-   "same_id": 0.898,
-   "candidate_share": 0.174,
-   "median_ms": 0.523,
-   "mean_ms": 0.881
+   "recall": 0.9556,
+   "same_id": 0.901,
+   "candidate_share": 0.1804,
+   "median_ms": 0.715,
+   "mean_ms": 0.883
   },
   {
    "bands": 15,
    "rows": 4,
    "hashes": 60,
    "threshold": 0.508,
-   "recall": 0.9848,
-   "same_id": 0.9505,
-   "candidate_share": 0.2461,
-   "median_ms": 0.645,
-   "mean_ms": 0.905
+   "recall": 0.9838,
+   "same_id": 0.9495,
+   "candidate_share": 0.2549,
+   "median_ms": 0.726,
+   "mean_ms": 0.897
   },
   {
    "bands": 20,
    "rows": 4,
    "hashes": 80,
    "threshold": 0.473,
-   "recall": 0.9949,
-   "same_id": 0.9747,
-   "candidate_share": 0.2761,
-   "median_ms": 0.952,
-   "mean_ms": 1.346
+   "recall": 0.9939,
+   "same_id": 0.9727,
+   "candidate_share": 0.285,
+   "median_ms": 1.135,
+   "mean_ms": 1.289
   },
   {
    "bands": 25,
@@ -106,9 +106,9 @@
    "threshold": 0.447,
    "recall": 0.998,
    "same_id": 0.9859,
-   "candidate_share": 0.3353,
-   "median_ms": 1.111,
-   "mean_ms": 1.325
+   "candidate_share": 0.3455,
+   "median_ms": 1.152,
+   "mean_ms": 1.348
   },
   {
    "bands": 15,
@@ -116,21 +116,21 @@
    "hashes": 75,
    "threshold": 0.582,
    "recall": 0.9495,
-   "same_id": 0.896,
-   "candidate_share": 0.1228,
-   "median_ms": 0.237,
-   "mean_ms": 0.356
+   "same_id": 0.897,
+   "candidate_share": 0.1282,
+   "median_ms": 0.297,
+   "mean_ms": 0.379
   },
   {
    "bands": 20,
    "rows": 5,
    "hashes": 100,
    "threshold": 0.549,
-   "recall": 0.9737,
-   "same_id": 0.9364,
-   "candidate_share": 0.1575,
-   "median_ms": 0.357,
-   "mean_ms": 0.488
+   "recall": 0.9727,
+   "same_id": 0.9374,
+   "candidate_share": 0.1641,
+   "median_ms": 0.422,
+   "mean_ms": 0.51
   }
  ],
  "chosen": {
@@ -138,16 +138,16 @@
   "rows": 4,
   "hashes": 60,
   "threshold": 0.508,
-  "recall": 0.9848,
-  "same_id": 0.9505,
-  "candidate_share": 0.2461,
-  "median_ms": 0.645,
-  "mean_ms": 0.905
+  "recall": 0.9838,
+  "same_id": 0.9495,
+  "candidate_share": 0.2549,
+  "median_ms": 0.726,
+  "mean_ms": 0.897
  },
  "rule": "같은 용도 안 후보 비율 25% 이하 가운데 재현율이 가장 높은 조합",
  "rule_choice": [
-  15,
-  4
+  20,
+  5
  ],
  "previous": [
   {
@@ -157,23 +157,23 @@
    "threshold": 0.224,
    "recall": 1.0,
    "same_id": 1.0,
-   "candidate_share": 0.8429,
-   "median_ms": 5.279,
-   "mean_ms": 6.313
+   "candidate_share": 0.8568,
+   "median_ms": 3.439,
+   "mean_ms": 3.728
   },
   {
    "bands": 10,
    "rows": 4,
    "hashes": 40,
    "threshold": 0.562,
-   "recall": 0.9535,
-   "same_id": 0.898,
-   "candidate_share": 0.174,
-   "median_ms": 0.523,
-   "mean_ms": 0.881
+   "recall": 0.9556,
+   "same_id": 0.901,
+   "candidate_share": 0.1804,
+   "median_ms": 0.715,
+   "mean_ms": 0.883
   }
  ],
- "break_even_sets": 527,
+ "break_even_sets": 883,
  "exact_limit": 1000,
  "environment": "Python 3.13.18 / Linux x86_64"
 }

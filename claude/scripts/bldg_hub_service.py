@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
@@ -324,13 +324,13 @@ def link_ledgers(buildings: list[dict[str, Any]], dongs: dict[DongKey, dict[str,
 
     buildings의 칸: numbers(필지 번호와 건물관리번호), road('세종로 24'), name, dong, use(용도 항목), day와 area(브이월드에 적힌 사용승인일·연면적), footprint(도형 넓이).
 
-    표제부 한 건은 건물 한 동이라서 대장 한 건은 건물 하나에만 붙인다. 근거가 확실한 것부터 차례로 붙이고, 붙인 대장은 다음 차례에서 뺀다.
+    표제부 한 건은 건물 한 동이라서 대장 한 건은 건물 하나에만 붙인다. 근거가 확실한 것부터 차례로 붙이고, 붙인 대장은 그 뒤의 모든 차례에서 뺀다.
     1. 사용승인일과 연면적이 브이월드 값과 모두 같다. 두 자료가 같은 대장을 가리킨다는 뜻이다.
     2. 동 이름이나 건물 이름이 같다.
     3. 사용승인일과 연면적 가운데 견줄 수 있는 하나가 같다.
-    4. 같은 대지에 있다. 대장이 여럿이면 크기가 맞는 것이 하나뿐일 때만 그것을 쓴다.
-    2번부터는 사용승인일, 연면적, 용도 가운데 하나라도 브이월드 값과 다른 대장을 쓰지 않고, 3번부터는 건축면적이 도형의 넓이와 APART배 넘게 다른
-    것도 쓰지 않는다.
+    4. 같은 대지에 있다. 대장이 여럿이던 대지에서 하나만 남았을 때는 크기까지 맞아야 쓴다. 건축면적이 없어 크기를 견줄 수 없으면 붙이지 않는다.
+    2번부터는 사용승인일, 연면적, 용도 가운데 하나라도 브이월드 값과 다른 대장을 쓰지 않는다. 건축면적이 도형의 넓이와 APART배 넘게 다른 것과,
+    크기를 견줄 수 없는데 이름이 다른 것도 쓰지 않는다. 동 이름까지 같을 때만 크기를 따지지 않는다. 건물 이름은 한 대지의 여러 건물이 함께 쓴다.
     근거가 똑같은 대장이 여럿이면 모두 같은 값만 쓴다.
     한 대장에 건물이 여럿 걸리면 도형의 넓이가 건축면적과 가장 가까운 건물에 붙이고, 견줄 넓이가 없으면 아무 데도 붙이지 않는다.
     창고나 차고가 안채의 대장을 가져가지 않게 하려는 것이다.
@@ -358,7 +358,10 @@ def link_ledgers(buildings: list[dict[str, Any]], dongs: dict[DongKey, dict[str,
         return bool(b["name"]) and norm(r["name"]) == norm(b["name"]) and not norm(r["dong"])
 
     def near(b: dict[str, Any], r: dict[str, Any]) -> bool:
-        return not r["arch_area"] or 1 / APART <= b["footprint"] / r["arch_area"] <= APART
+        """크기가 맞나. 건축면적이 없어 견줄 수 없으면 이름이 서로 다르지 않아야 한다."""
+        if r["arch_area"]:
+            return 1 / APART <= b["footprint"] / r["arch_area"] <= APART
+        return not (b["name"] and r["name"] and norm(b["name"]) != norm(r["name"]) or b["dong"] and r["dong"] and norm(b["dong"]) != norm(r["dong"]))
 
     def size(r: dict[str, Any]) -> float | None:
         """여러 건물이 한 대장을 두고 겹칠 때 견줄 넓이. 건축면적이 없으면 한 층의 평균 면적으로 어림한다."""
@@ -387,12 +390,12 @@ def link_ledgers(buildings: list[dict[str, Any]], dongs: dict[DongKey, dict[str,
         return {i: [r for r in site if id(r) not in taken and accept(b, r)] for i, (b, site) in enumerate(zip(buildings, sites)) if not out[i][0]}
 
     settle(left(lambda b, r: len(checks := compare(b, r)) == 2 and all(checks.values())), lambda i, r: SURE)
-    settle(left(lambda b, r: fits(b, r) and same_name(b, r)), lambda i, r: "이름이 같은 대장")
+    settle(left(lambda b, r: fits(b, r) and same_name(b, r) and (bool(b["dong"]) or near(b, r))), lambda i, r: "이름이 같은 대장")
     settle(left(lambda b, r: fits(b, r) and near(b, r) and bool(compare(b, r))), lambda i, r: f"{next(iter(compare(buildings[i], r)))}이 같은 대장")
     rest = left(lambda b, r: fits(b, r) and near(b, r))
-    for i, found in rest.items():
-        if len(found) == 1 and len(sites[i]) > 1 and not found[0]["arch_area"]:  # 크기를 견줄 수 없으면 남은 하나라는 것만으로 이 건물의 대장이라고 하지 않는다
-            alike = [r for r in sites[i] if fits(buildings[i], r)]
-            rest[i] = alike if len(alike) > 1 else []
-    settle(rest, lambda i, r: "같은 주소의 하나뿐인 대장" if len(sites[i]) == 1 else "크기가 맞는 하나뿐인 대장" if r["arch_area"] and len(rest[i]) == 1 else "같은 대지의 대장")
+    # 여럿 가운데 하나만 남았는데 크기를 견줄 수 없으면, 남았다는 것만으로 이 건물의 대장이라고 하지 않는다. 대장이 없는 창고일 수 있다
+    rest = {i: found if len(found) != 1 or len(sites[i]) == 1 or found[0]["arch_area"] else [] for i, found in rest.items()}
+    settle(rest, lambda i, r: "같은 주소의 하나뿐인 대장" if len(sites[i]) == 1 else "크기가 맞는 하나뿐인 대장" if len(rest[i]) == 1 else "같은 대지의 대장")
+    whole = Counter(id(r) for r, _ in out if r)
+    out = [(None, "") if r and whole[id(r)] > 1 else (r, why) for r, why in out]  # 마지막 확인: 대장 한 건이 두 건물에 걸려 있으면 어느 쪽에도 붙이지 않는다
     return [(None, "같은 대지의 대장이 다른 건물 것이거나 값이 달라 쓰지 않음") if site and not found else (found, why) for site, (found, why) in zip(sites, out)]

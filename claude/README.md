@@ -33,7 +33,7 @@
 | 문서 | 내용 |
 | --- | --- |
 | [docs/Team01_새_보고서.pdf](docs/Team01_새_보고서.pdf) | 새 보고서. 화면의 분석 리포트를 인쇄한 것 |
-| [docs/없앤_오류와_범위.md](docs/없앤_오류와_범위.md) | 앞의 판에 남아 있던 오류를 어떻게 없앴는지, 이 지도가 답하지 않는 것, 주제를 잡는 방향, 발표에서 바꿔 말할 문장 |
+| [docs/없앤_오류와_범위.md](docs/없앤_오류와_범위.md) | 검토에서 지적된 21가지와 앞의 판에 남아 있던 오류를 어떻게 없앴는지, 이 지도가 답하지 않는 것, 주제를 잡는 방향, 발표에서 바꿔 말할 문장 |
 | [docs/보고서.md](docs/보고서.md) | 수정 보고서: 이전 판과의 비교, 찾은 오류, 영상·PDF에서 바꿀 곳 |
 | [docs/가중치_근거.md](docs/가중치_근거.md) | 점수의 가중치를 정한 방법, 없앤 배점, 공식 기준 대응표 |
 | [docs/검증.md](docs/검증.md) | 자료 점검, 시간 분할 검증, 발생률 확인, 무작위 대조, 제출 실험 재현 |
@@ -43,13 +43,13 @@
 ## 결과 다시 만들기
 
 ```bash
-python reproduce.py                 # 모든 결과와 문서 (2코어에서 약 40분)
-python reproduce.py --only 지도      # 지도에 쓰는 결과만 (약 17분)
+python reproduce.py                 # 모든 결과와 문서 (2코어에서 약 1시간)
+python reproduce.py --only 지도      # 지도에 쓰는 결과만 (약 22분)
 python reproduce.py --test          # 끝나고 테스트까지
 python fire_pipeline.py --no-llm    # 전체 화재의 A-Priori·PCY 비교 (강의에서 쓰던 명령)
 ```
 
-원자료는 `data/소방청_화재현황_2020_2025.csv.gz`와, 2021년부터의 건축물 화재에 번진 범위가 더 적혀 있는 `data/소방청_화재_20260831.csv.gz`, 진압결과가 적혀 있는 `data/소방청_화재_정보_20260831.csv.gz`(조사서번호와 진압결과만 남김)입니다. 읽을 때마다 해시를 확인합니다. 건축물대장에서 센 건물 수와 화재를 건물에 이은 결과는 `data/stock/`에 들어 있고, 대장 전체 파일로 다시 만드는 방법은 [그 폴더의 설명](data/stock/README.md)에 있습니다. 주소와 지번은 넣지 않았습니다. 만드는 동안 쓰지 않은 바깥 자료로 확인한 결과(`data/outside_check.json`)도 저장된 것을 씁니다. 그 자료를 받는 곳은 `scripts/outside_check.py`에 적었습니다. 문서와 보고서의 숫자는 모두 `data/`의 결과 파일에서 읽습니다.
+원자료는 `data/소방청_화재현황_2020_2025.csv.gz`와, 2021년부터의 건축물 화재에 번진 범위가 더 적혀 있는 `data/소방청_화재_20260831.csv.gz`, 진압결과가 적혀 있는 `data/소방청_화재_정보_20260831.csv.gz`(조사서번호와 진압결과만 남김)입니다. 읽을 때마다 해시를 확인합니다. 건축물대장에서 센 건물 수와 화재를 건물에 이은 결과는 `data/stock/`에 들어 있고, 대장 전체 파일로 다시 만드는 방법은 [그 폴더의 설명](data/stock/README.md)에 있습니다. 주소와 지번은 넣지 않았습니다. 만드는 데 쓰지 않은 바깥 자료로 확인한 결과(`data/outside_check.json`)도 저장된 것을 씁니다. 그 자료를 받는 곳은 `scripts/outside_check.py`에 적었습니다. 문서와 보고서의 숫자는 모두 `data/`의 결과 파일에서 읽습니다.
 
 ## 테스트
 
@@ -83,12 +83,12 @@ python build_app.py                 # dist/FireRiskMap.exe를 만들고 바로 �
 | `static/score.js` | 화면의 점수 계산 (파이썬과 같은 계산) |
 | `scripts/validate_scores.py`, `metrics.py`, `baselines.py`, `decision_tree.py` | 시간 분할 검증, 전국 건물 속의 순위, 비교 방법 |
 | `scripts/pair_checks.py`, `sensitivity.py`, `compare_versions.py`, `reproduce_submission.py`, `audit_data.py`, `small_fires.py` | 규칙 따져 보기, 민감도, 이전 판과의 비교, 제출 실험 재현, 자료 점검, 소규모 화재 |
-| `scripts/more_conditions.py`, `outside_check.py` | 넣지 않은 조건을 더 넣어 보기, 만드는 동안 보지 않은 자료로 확인 |
+| `scripts/more_conditions.py`, `outside_check.py` | 넣지 않은 조건을 더 넣어 보기, 만드는 데 쓰지 않은 자료로 확인 |
 | `scripts/compare_mining.py`, `benchmark.py`, `check_lsh.py` | A-Priori·PCY와 LSH의 성능 |
 | `scripts/similar_fire_lsh.py`, `regions.py`, `build_regions.py` | 비슷한 화재 찾기, 행정구역 이름과 통계 |
 | `scripts/vworld_service.py`, `bldg_hub_service.py`, `building_codes.py`, `official_criteria.py` | 건물·대장 조회, 코드 대응표, 공식 기준 대조 |
 | `scripts/solar.py`, `config.py`, `demo.py` | 점검 문장 만들기와 AI가 고른 순서 확인, 키 읽기, 시연 자료 |
-| `scripts/scope.py`, `build_docs.py` | 없앤 오류와 지도가 답하지 않는 것 정리, 문서 만들기 |
+| `scripts/scope.py`, `build_docs.py`, `shown.py` | 없앤 오류와 지도가 답하지 않는 것 정리, 문서 만들기, 숫자를 화면과 똑같이 반올림하기 |
 | `server.py`, `index_lsh.html`, `report_lsh.html`, `static/` | 서버와 화면 |
 
 ## 자료와 출처

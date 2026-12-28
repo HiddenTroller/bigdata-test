@@ -36,7 +36,7 @@ HIDDEN = ((), ("지붕",), ("지붕", "연면적"))
 
 
 def make_queries(index: lsh.SimilarFireLSHIndex, uses: list[int], per_use: int, seed: int) -> list[dict[str, Any]]:
-    """(용도, 조건 집합, 피해 종류) 질의를 무작위로 만든다."""
+    """(용도, 조건 집합, 피해 종류) 질의를 무작위로 만든다. 찾을 용도는 지도와 같은 함수(purpose_item)로 정한다: 근린생활시설에서 뽑은 화재가 음식점이면 음식점."""
     rng = random.Random(seed)
     environment = {i for t, i in index.token_id.items() if fire_data.dimension(t) in fire_data.ENV_DIMENSIONS}
     sets_of = {u: sorted(index.by_use[u]) for u in uses}
@@ -47,7 +47,7 @@ def make_queries(index: lsh.SimilarFireLSHIndex, uses: list[int], per_use: int, 
             weather = index.sets[index.fires[rng.randrange(len(index.fires))][lsh.PID]] & environment
             hidden = HIDDEN[k % len(HIDDEN)]
             tokens = frozenset(building | weather).difference(*(index.groups[h] for h in hidden))
-            queries.append({"use": use, "tokens": tokens, "target": rng.choice(fire_data.TARGETS), "scope": "major", "hidden": hidden})
+            queries.append({"use": index.token_id[lsh.purpose_item(index.tokens[i] for i in tokens) or ""], "tokens": tokens, "target": rng.choice(fire_data.TARGETS), "scope": "major", "hidden": hidden})
     return queries
 
 

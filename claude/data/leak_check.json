@@ -1,0 +1,17 @@
+{
+ "years": [
+  2024,
+  2025
+ ],
+ "mixed_fires": 48865,
+ "mixed": [
+  "prop",
+  "real",
+  "cas",
+  "burn",
+  "reach",
+  "basket"
+ ],
+ "compared": 232,
+ "same": true
+}

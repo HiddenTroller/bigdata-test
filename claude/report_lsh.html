@@ -35,6 +35,7 @@
   <p class="soft" id="limit-note"></p>
   <p id="limit-now"></p>
   <div class="scroll" id="limit-sido"></div>
+  <p id="limit-moved"></p>
   <p id="burn-note"></p>
   <h3>무엇을 조건으로 썼나</h3>
   <p>장바구니에는 불이 나기 전에 정해져 있는 조건만 넣었다. 용도, 구조, 지붕, 층수, 연면적, 시간대, 계절, 습도, 풍속, 그리고 그 동네에 소방대가 보통 얼마나 빨리 오는지다. 발화요인이나 그 화재에서 걸린 도착 시간처럼 불이 난 뒤에 아는 값은 넣지 않았다.</p>
@@ -57,7 +58,7 @@
   <h2>3. 우연히 높아 보이는 쌍 거르기</h2>
   <p id="testing"></p>
   <div class="scroll" id="rules-future"></div>
-  <p class="soft">2020–2023년 화재로 고른 규칙을 2024–2025년 화재에서 다시 잰 값이다. ‘다시 유의’는 시험 기간의 화재만으로도 본페로니 검정을 통과한 규칙 수다.</p>
+  <p class="soft">2020–2023년 화재로 고른 규칙을 2024–2025년 화재에서 다시 잰 값이다. 처음에 두 검정을 모두 통과한 쌍만 규칙으로 썼으므로, 다시 검정할 때도 피셔 검정만 통과한 것과 층화 검정까지 통과한 것을 나눠 적었다. 유의수준은 0.05를 그 줄의 쌍 수로 나눈 값이다. 평균보다 높다는 것(향상도 1 초과)과 통계로 유의하다는 것은 다르다.</p>
   <h3>피해를 무작위로 섞어도 통과하나</h3>
   <p id="shuffled"></p>
   <h3>두 조건이 함께라서 위험한가</h3>
@@ -85,10 +86,13 @@
   <p id="on-map-note"></p>
   <div class="scroll" id="on-map-grades"></div>
   <p class="soft" id="on-map-errors"></p>
+  <p id="on-map-ways-intro"></p>
+  <div class="scroll" id="on-map-ways"></div>
+  <p class="soft" id="on-map-ways-note"></p>
   <h3>해마다 다시 배워도 맞나</h3>
   <div class="scroll" id="yearly"></div>
   <p class="soft" id="yearly-note"></p>
-  <h3>만드는 동안 보지 않은 화재에서도 맞나</h3>
+  <h3>만드는 데 쓰지 않은 화재에서도 맞나</h3>
   <p id="outside"></p>
   <div class="scroll" id="outside-table"></div>
   <h3>고치기 전과 견주면</h3>
@@ -100,8 +104,10 @@
   <p id="year-intro"></p>
   <h3>화재를 건물에 잇기</h3>
   <p id="linking"></p>
+  <div class="scroll" id="linked"></div>
   <p id="towns"></p>
   <div class="scroll" id="towns-table"></div>
+  <div class="scroll" id="towns-size"></div>
   <div class="scroll" id="registered"></div>
   <p id="registered-note"></p>
   <p id="uses-note"></p>
@@ -109,7 +115,7 @@
   <div class="three" id="occurrence"></div>
   <p class="soft" id="occurrence-note"></p>
   <p id="occurrence-check"></p>
-  <h3>지은 때와 세부 용도</h3>
+  <h3>지은 때, 세부 용도, 골조</h3>
   <p id="looks-intro"></p>
   <div class="scroll" id="eras"></div>
   <p id="looks-note"></p>
@@ -119,7 +125,9 @@
   <p id="nation-intro"></p>
   <div class="scroll" id="nation"></div>
   <p id="nation-note"></p>
-  <h3>예상한 건수와 실제 건수</h3>
+  <div class="scroll" id="nation-linked"></div>
+  <p id="nation-linked-note"></p>
+  <h3>예상한 건수와 추정한 건수</h3>
   <div class="scroll" id="year-grades"></div>
   <p class="soft" id="year-grades-note"></p>
   <h3>해마다 다시 배워도 맞나</h3>

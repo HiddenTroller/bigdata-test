@@ -23,8 +23,8 @@ from datetime import date
 from typing import Any
 
 from scripts import config
-from scripts.fire_data import ARRIVAL_ITEMS, TARGET_DEFS, TARGET_NAMES, TIME_NIGHT, VOCABULARY
-from scripts.scoring import MIN_MATCH, split_groups
+from scripts.fire_data import ARRIVAL_ITEMS, TARGET_DEFS, TARGET_NAMES, TIME_NIGHT, VOCABULARY, dimension
+from scripts.scoring import BUILDING_GROUPS, GROUPS, MIN_MATCH, split_groups
 
 API_URL = "https://api.upstage.ai/v1/chat/completions"
 DEFAULT_MODELS = ("solar-pro4", "solar-pro3", "solar-pro2", "solar-mini-4-5")
@@ -88,6 +88,7 @@ def _number(value: Any, times: float = 1, digits: int = 0) -> float | int | None
     return round(value * times, digits) if digits else round(value * times)
 
 
+GIVEN = "사용자가 직접 넣은 속성"  # 대장에서 확인한 값이 아니다. 점검 문장에도 그렇게 적는다
 FACTS = (("용도", "usage"), ("세부 용도", "usage_detail"), ("구조", "structure"), ("지붕", "roof"), ("지상 층수", "floors"), ("연면적(㎡)", "total_area_m2"), ("사용승인 연도", "built_year"), ("소방대 도착(분, 동네 평균)", "arrival_min"))
 
 
@@ -100,6 +101,8 @@ def evidence(payload: dict[str, Any]) -> dict[str, Any]:
     if not any(split_groups(_strings(building.get("static_basket"), 20))):
         raise ValueError("확인된 건물 속성이 없어 점검 목록을 만들 수 없습니다.")
     facts = {k: building.get(v) if building.get(v) not in (None, "") else "미확인" for k, v in FACTS}
+    if given := [name for name in _strings(building.get("given")) if name in BUILDING_GROUPS]:
+        facts[GIVEN] = given
     items: dict[str, Any] = {"B": facts}
     for i, r in enumerate(_dicts(payload.get("rules"), 3), 1):
         items[f"R{i}"] = {"조건": _strings(r.get("items")), "과거 화재 수": r.get("total_fires"), "그중 피해 수": r.get("count"), "피해 비율(%)": _number(r.get("rate"), 100, 1), "평균 대비 배수": _number(r.get("lift"), 1, 2), "가장 많은 발화요인": r.get("top_cause")}
@@ -184,9 +187,10 @@ def _checks(sent: dict[str, Any], basket: list[str]) -> Iterator[tuple[str, str,
             cause, fact = _cause(e, number)
             title, what = CAUSE_CHECKS.get(re.split(r"\s*\((?!폭발)", cause)[0], ("", ""))
             yield title, fact, what, number
+    given = {d for name in facts.get(GIVEN, ()) for d in GROUPS[name]}
     for item, (fact, title, what) in ITEM_CHECKS.items():
         if item in basket:
-            yield title, f"{fact}입니다.", what, "B"
+            yield title, f"{'직접 넣은 값으로는 ' if dimension(item) in given else ''}{fact}입니다.", what, "B"
     if early := sent["근거"].get("E"):
         yield "소화기의 자리와 쓰는 법", f"조건이 비슷한 화재 {early['비슷한 화재 수']:,}건 가운데 {early['소방대가 끄기 전에 꺼진 비율(%)']}%는 소방대가 불을 끄기 전에 꺼졌습니다.", "소화기가 어디에 있는지, 쓰는 법을 아는 사람이 있는지", "E"
     arrival = _number(facts["소방대 도착(분, 동네 평균)"], 1, 1)

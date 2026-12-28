@@ -3,7 +3,7 @@
 import math
 import unittest
 
-from scripts import annual, at_fire, build_regions, fire_data, logistic, regions, register, scoring, similar_fire_lsh
+from scripts import annual, at_fire, build_docs, build_regions, fire_data, logistic, regions, register, scope as scope_page, scoring, shown, similar_fire_lsh
 from scripts.fire_data import TARGETS, TEST_YEARS, TRAIN_YEARS, load_json
 
 
@@ -185,6 +185,17 @@ class Results(unittest.TestCase):
             self.assertEqual(more["targets"][t][0]["auc"], sens["targets"][t]["conditions"]["지금"])  # 두 실험의 출발점이 같다
         self.assertEqual(sum(r["fires"] for r in more["arrival"]), sum(any(i in fire_data.ARRIVAL_ITEMS for i in f["basket"]) for f in self.fires))
 
+    def test_documents_say_what_the_results_say(self):
+        """docs의 문서가 지금의 결과 파일로 만든 것과 한 글자도 다르지 않고, 숫자를 보고서 화면(toFixed)과 똑같이 반올림한다"""
+        for name, make in build_docs.DOCUMENTS:
+            self.assertEqual((build_docs.DOCS / name).read_text(encoding="utf-8"), make(), f"docs/{name}이 옛것이다. python scripts/build_docs.py")
+        self.assertEqual(load_json("scope.json")["review"], scope_page.reviewed())
+        for value, spec, screen in ((0.8125, ".3f", "0.813"), (2.5, ".0f", "3"), (1.005, ".2f", "1.00"), (0.125, ".2%", "12.50%"), (-0.0625, "+.3f", "-0.063"), (1234567.125, ",.2f", "1,234,567.13")):
+            self.assertEqual(shown.num(value, spec), screen)
+        error = shown.Shown(0.0025)
+        self.assertEqual((f"{100 * error:.1f}", f"{error * 100 - 0:.1f}", f"{sum([error, error]) * 50:.1f}"), ("0.3", "0.3", "0.3"))  # 계산한 값도 그렇다
+        self.assertEqual((shown.pct(0.0625, 1), shown.ro("0.813"), shown.ro("0.828")), ("6.3%", "0.813으로", "0.828로"))
+
     def test_places_add_up(self):
         """시도·시군구·읍면동의 건수와 건물 수가 원자료와 맞고, 건물 1만 동당 값이 바로 나눈 값과 같다"""
         stock, links = build_regions.read_stock(), register.load_links()
@@ -212,6 +223,9 @@ class Results(unittest.TestCase):
             for r in units["rows"]:
                 own, usual, now = r[t]["rate"], districts[r["sgg"]][t]["rate"], r["shown"]["now"][t]
                 n, strength = r[t]["n"], units["strength"]["now"][t]
+                if not n:  # 화재 기록이 없는 구역은 시군구의 값을 그곳의 값처럼 칠하지 않는다
+                    self.assertIsNone(now)
+                    continue
                 self.assertAlmostEqual(now, (r[t]["hits"] + strength * usual) / (n + strength), delta=1e-4)  # 적힌 건수로 다시 계산해도 같다
                 if own is not None:
                     self.assertTrue(min(own, usual) - 1e-3 <= now <= max(own, usual) + 1e-3)

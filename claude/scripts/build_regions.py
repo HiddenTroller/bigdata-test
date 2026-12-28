@@ -9,6 +9,8 @@
   화재 기록과 대장의 읍면동은 법정동이고 지도의 경계는 행정동이라, 둘로 똑같이 나뉘는 가장 작은 구역으로 묶었다.
   화재가 적은 구역은 비율이 우연히 크게 흔들려서, 칠하는 값(shown)은 화재가 적을수록 그 시군구의 값에 가깝게 당긴다.
   당기는 세기는 구역들이 시군구의 값에서 실제로 얼마나 흩어져 있는지로 정한다 (metrics.pull_strength). 적힌 건수와 비율은 그대로다.
+  화재 기록이 하나도 없는 구역은 칠하지 않고, 대장에 건물이 한 동도 없는 구역에는 1년 값을 내지 않는다. 시군구의 값을 그 구역의 값처럼 보여 주지 않는다.
+  비율의 95% 구간에는 화재를 확률만큼 나눠 센 데서 오는 흔들림도 넣는다 (metrics.shared_wilson). 배분을 되풀이해 다시 뽑은 구간과 맞는지 확인한다 (redraw).
 - 행정구역 이름은 regions.py로 맞춘다. 2023년에 대구로 옮긴 군위군은 대구에 넣는다.
 
 경계 파일(static/geo/regions.topo.json)은 통계청 2018년 센서스 경계를 단순화한 것이다. 만드는 방법은 static/geo/README.md.
@@ -20,8 +22,10 @@ from __future__ import annotations
 import csv
 import json
 import math
+import random
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -41,14 +45,14 @@ Fire = dict[str, Any]
 def summarize(fires: list[Fire], limits: dict[str, Any], models: dict[str, scoring.Model], weights: list[float] | None = None) -> dict[str, Any]:
     """화재 수와, 피해마다 컸던 비율. weights를 주면 화재 한 건을 그 무게로 센다."""
     pairs = list(zip(fires, weights or [1] * len(fires)))
-    out: dict[str, Any] = {"fires": round(sum(w for _, w in pairs), 1) if weights else len(fires)}
+    out: dict[str, Any] = {"fires": round(sum(w for _, w in pairs), 2) if weights else len(fires)}
     for t in TARGETS:
         known = [(f, w) for f, w in pairs if t != "burn" or f["reach"]]
         flags = fire_data.labels([f for f, _ in known], t, limits)
         n, hits = sum(w for _, w in known), sum(w for (_, w), y in zip(known, flags) if y)
-        low, high = metrics.wilson(hits, n) if n else (0.0, 1.0)
+        low, high = metrics.shared_wilson(flags, [w for _, w in known]) if n else (0.0, 1.0)
         expected = math.fsum(w * models[t].probability(f["basket"]) for f, w in known) / n if n else None
-        out[t] = {"n": round(n, 1) if weights else n, "hits": round(hits, 1) if weights else hits, "rate": round(hits / n, 4) if n else None, "ci95": [round(low, 4), round(high, 4)], "expected": None if expected is None else round(expected, 4)}
+        out[t] = {"n": round(n, 2) if weights else n, "hits": round(hits, 2) if weights else hits, "rate": round(hits / n, 4) if n else None, "ci95": [round(low, 4), round(high, 4)], "expected": None if expected is None else round(expected, 4)}
     return out
 
 
@@ -113,8 +117,10 @@ def describe_region(row: dict[str, Any], fires: list[Fire], stock: dict[str, flo
     }
 
 
-def fifths(values: list[float]) -> list[float]:
-    return [sorted(values)[len(values) * k // 5] for k in range(1, 5)]  # 지역을 다섯 묶음으로 나누는 경계
+def fifths(values: list[float | None]) -> list[float]:
+    """지역을 다섯 묶음으로 나누는 경계. 값이 없는 지역은 뺀다."""
+    known = sorted(v for v in values if v is not None)
+    return [known[len(known) * k // 5] for k in range(1, 5)]
 
 
 # ───────────── 읍면동 ─────────────
@@ -152,6 +158,35 @@ def pull(pairs: list[tuple[float, float]], strength: float, base: list[float]) -
     return [(hits + strength * b) / (n + strength) for (hits, n), b in zip(pairs, base)]
 
 
+REDRAWS, REDRAWN = 2_000, 200  # 배분을 다시 뽑는 횟수, 확인할 구역의 수
+
+
+def redraw(members: list[tuple[list[bool], list[float]]]) -> dict[str, Any]:
+    """화재를 확률로 나눠 센 탓에 95% 구간이 몇 배로 넓어지나. 배분을 되풀이해 다시 뽑은 것(drawn)과 계산식(formula, metrics.shared_wilson)을 견준다.
+
+    되풀이마다 화재가 이 구역의 것인지 확률대로 새로 정하고, 이 구역의 것이 된 화재로 비율의 사후분포(베타)에서 하나를 뽑는다. 넓어진 정도는 화재를 나눠 센 건수
+    그대로 두고 뽑은 구간과 견준 것이다. members는 (화재마다 피해가 컸나, 이 구역일 확률)이다.
+    """
+    rng, drawn, formula = random.Random(77), [], []
+
+    def spread(sample: Callable[[], tuple[float, float]]) -> float:
+        rates = sorted(rng.betavariate(k + 0.5, n - k + 0.5) for n, k in (sample() for _ in range(REDRAWS)))
+        return rates[int(0.975 * REDRAWS)] - rates[int(0.025 * REDRAWS)]
+
+    for flags, weights in members:
+        shared, sure = [(y, w) for y, w in zip(flags, weights) if w < 1], [y for y, w in zip(flags, weights) if w >= 1]
+        fixed = math.fsum(weights), math.fsum(w for y, w in zip(flags, weights) if y)
+
+        def again() -> tuple[float, float]:
+            mine = [y for y, w in shared if rng.random() < w]  # noqa: B023
+            return len(sure) + len(mine), sum(sure) + sum(mine)  # noqa: B023
+
+        drawn.append(spread(again) / spread(lambda: fixed))  # noqa: B023
+        (a, b), (c, d) = metrics.shared_wilson(flags, weights), metrics.wilson(fixed[1], fixed[0])
+        formula.append((b - a) / (d - c))
+    return {"units": len(members), "draws": REDRAWS, "drawn": round(math.fsum(drawn) / len(drawn), 3), "formula": round(math.fsum(formula) / len(formula), 3)}
+
+
 def build_units(fires: list[Fire], shapes: list[dict[str, str]], sgg_rows: dict[str, dict[str, Any]], limits: dict[str, Any], models: dict[str, scoring.Model], share: dict[str, float]) -> dict[str, Any]:
     unit_of: list[int] = json.loads((register.STOCK_DIR / "emd_shapes.json").read_text(encoding="utf-8"))
     homes: dict[int, float] = defaultdict(float)
@@ -170,7 +205,7 @@ def build_units(fires: list[Fire], shapes: list[dict[str, str]], sgg_rows: dict[
             members[unit][0].append(f)
             members[unit][1].append(n / whole)
     names, years = unit_names(shapes, unit_of, read_towns(), homes), YEARS_OF
-    rows = []
+    rows, drawn = [], []
     for unit in range(max(unit_of) + 1):
         (part, weights), info = members[unit], names[unit]
         row = {**info, **summarize(part, limits, models, weights), "homes": round(homes[unit]), "old_share": round(old[unit][0] / old[unit][1], 4) if old[unit][1] else None, "arrive": arrive.get(unit)}
@@ -178,27 +213,34 @@ def build_units(fires: list[Fire], shapes: list[dict[str, str]], sgg_rows: dict[
         row["count"] = {k: sum(share[f["id"]] * w for f, w, hit in zip(part, weights, hits) if hit) for k, hits in flags.items()}
         row["year"] = {k: round(1e4 * v / years[k] / homes[unit], 3) if homes[unit] else None for k, v in row["count"].items()}
         rows.append(row)
+        if row["fires"] >= 10:
+            drawn.append((flags["prop"], weights))
     strengths: dict[str, dict[str, float]] = {"now": {}, "year": {}}
-    shown: list[dict[str, dict[str, float]]] = [{"now": {}, "year": {}} for _ in rows]
+    shown: list[dict[str, dict[str, float | None]]] = [{"now": {}, "year": {}} for _ in rows]
     for t in TARGETS:
         now = [(r[t]["hits"], r[t]["n"]) for r in rows]
         base = [sgg_rows[r["sgg"]][t]["rate"] for r in rows]
         strengths["now"][t] = k = metrics.pull_strength(now, base)
-        for s, v in zip(shown, pull(now, k, base)):
-            s["now"][t] = round(v, 4)
+        for s, r, v in zip(shown, rows, pull(now, k, base)):
+            s["now"][t] = round(v, 4) if r[t]["n"] else None  # 화재 기록이 없으면 시군구의 값만 남으므로 칠하지 않는다
         each = [(r["count"][t], homes[u] * years[t] / 1e4) for u, r in enumerate(rows)]
         usual = [sgg_rows[r["sgg"]]["year"][t] for r in rows]
         strengths["year"][t] = k = metrics.pull_strength(each, usual, rate=True)
-        for s, v in zip(shown, pull(each, k, usual)):
-            s["year"][t] = round(v, 3)
+        for s, r, v in zip(shown, rows, pull(each, k, usual)):
+            s["year"][t] = round(v, 3) if r["homes"] and r["fires"] else None
     for r, s in zip(rows, shown):
         del r["count"]
         r["shown"] = s
     inside = round(sum(sum(weights) for _, weights in members.values()))
+    blank = {"no_fires": sum(not r["fires"] for r in rows), "no_homes": sum(not r["homes"] for r in rows)}
+    interval = redraw(random.Random(5).sample(drawn, REDRAWN))
+    print(f"읍면동에서 칠하지 않는 곳: 화재 기록이 없는 구역 {blank['no_fires']}곳, 대장에 건물이 없는 구역 {blank['no_homes']}곳. 화재를 확률로 나눠 센 탓에 95% 구간이 넓어지는 정도: 배분을 {REDRAWS:,}번 다시 뽑으면 {interval['drawn']:.3f}배, 계산식으로 {interval['formula']:.3f}배")
     print(f"읍면동: {len(rows):,}구역 (경계 {len(shapes):,}곳), 화재 {inside:,}건, 화재가 30건보다 적은 구역 {sum(r['fires'] < 30 for r in rows):,}곳. 당기는 세기 " + ", ".join(f"{t} {strengths['now'][t]:g}건 / {strengths['year'][t]:g}만 동·년" for t in TARGETS))
     return {
         "n_fires": inside,
         "strength": strengths,
+        "blank": blank,
+        "interval": interval,
         "cuts": {t: fifths([s["now"][t] for s in shown]) for t in TARGETS},
         "year_cuts": {t: fifths([s["year"][t] for s in shown]) for t in TARGETS},
         "of": unit_of,

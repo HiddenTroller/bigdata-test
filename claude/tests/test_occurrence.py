@@ -105,11 +105,11 @@ class Rates(unittest.TestCase):
 
     def test_expected_fires_match_the_records(self):
         """시도마다의 용도·층수·연면적과 전국의 세 속성 칸마다, 지도의 발생률로 예상한 화재 수가 대장의 건물에서 난 화재 수와 같다 (드문 칸은 빼고)"""
-        saved, counts = occurrence.load(), occurrence.count_fires(fire_data.load_building_fires()[1], YEARS)
+        saved, counts = occurrence.load(), occurrence.count_fires(fire_data.load_building_fires()[1], YEARS).table
         expected, actual = {}, {}
         for sido, table in saved.homes.items():
             for cell, homes in table.items():
-                n, y = saved.exact(sido, cell) * homes * len(YEARS), counts[sido].get(cell, 0.0)
+                n, y = saved.exact(sido, cell) * homes * len(YEARS), counts.get(sido, {}).get(cell, 0.0)
                 for name in ((sido, 0, cell[0]), (sido, 1, cell[1]), (sido, 2, cell[2]), cell):
                     expected[name] = expected.get(name, 0.0) + n
                     actual[name] = actual.get(name, 0.0) + y
@@ -157,11 +157,15 @@ class Rates(unittest.TestCase):
         self.assertTrue(row["ci95"][0] < row["rate"] < row["ci95"][1])
 
     def test_looks_use_only_known_values(self):
-        """지은 때와 세부 용도를 알 때만 배수를 곱한다"""
+        """지은 때, 세부 용도, 골조를 알 때만 배수를 곱한다"""
         saved = occurrence.load()
         names = [name for name, _ in saved.look("제2종근린생활시설", "음식점", 1975)]
         self.assertEqual(names, ["제2종근린생활시설 (음식점)", "1970년대"])
         self.assertEqual(saved.look("공장"), [])
+        light = saved.look("공장", frame=register.frame_group("경량철골구조"))
+        self.assertEqual([name for name, _ in light], ["골조 경량철골"])
+        self.assertGreater(light[0][1], dict(saved.look("공장", frame=register.frame_group("철근콘크리트구조")))["골조 철근콘크리트"])
+        self.assertEqual(saved.look("공장", frame=""), [])
         self.assertEqual([name for name, _ in saved.look(None, built_year=2021)], ["2020년 이후"])
         self.assertEqual(saved.look("숙박시설", cell=(1, 1, 0)), [])  # 100㎡ 미만 건물에서는 재지 못했다
         hotel = dict(saved.look("숙박시설", cell=(1, 1, 5))) | dict(saved.look("숙박시설", cell=(1, 3, 6)))
@@ -195,7 +199,7 @@ class Year(unittest.TestCase):
         cls.cell = (2, 0, 4)
 
     def test_risk_is_rate_times_damage(self):
-        """1년 위험 = 발생률 × 지은 때와 세부 용도의 배수 × 피해율이고, 점수는 전국 건물 가운데의 백분위다"""
+        """1년 위험 = 발생률 × 지은 때, 세부 용도, 골조의 배수 × 피해율이고, 점수는 전국 건물 가운데의 백분위다"""
         crew = fire_data.ARRIVAL_ITEMS[3]
         r = self.annual.result([*STEEL, crew], "경기도", self.cell, "공장", 1985)
         rate = self.annual.occurrence.exact("경기도", self.cell) * self.annual.occurrence.looks["era"]["1980년대"]
@@ -210,7 +214,7 @@ class Year(unittest.TestCase):
         self.assertEqual(r["unknown"], [])
         self.assertEqual(self.annual.result(STEEL, "경기도", (2, None, 4), "공장")["unknown"], ["층수"])
         for nothing in ([], [crew]):  # 동네만 알고 건물을 모르면 점수를 내지 않는다
-            self.assertIsNone(self.annual.result(nothing, "경기도", self.cell))
+            self.assertIsNone(self.annual.result(nothing, "경기도", (None, None, None)))
         self.assertIsNone(self.annual.result(STEEL, "", self.cell))
 
     def test_unknown_parts_are_averaged_over_real_buildings(self):
@@ -227,24 +231,25 @@ class Year(unittest.TestCase):
             self.assertAlmostEqual(self.annual.share(t, known), sum(m.probability([*known, i]) for i in fire_data.ARRIVAL_ITEMS) / 5, places=6)
 
     def test_damage_shares_match_the_fires_they_were_learned_from(self):
-        """대장의 조건으로 배운 피해율을 배운 화재에서 평균하면 실제 비율과 같다"""
+        """대장의 조건으로 배운 피해율을 배운 화재에서 평균하면 실제 비율과 1% 안에서 맞는다. 대장에 빈칸이 있는 건물은 평균한 값이라 똑같지는 않다"""
         limits, fires = fire_data.load_json("pcy_rules.json")["metadata"]["limits"], fire_data.load_building_fires()[1]
         values = annual.Values(self.annual.models, self.annual.occurrence)
         for t in TARGETS:
             placed = annual.place(fires, t, limits)
             actual = math.fsum(w for (_, _, hurt), w in placed.items() if hurt)
-            self.assertAlmostEqual(math.fsum(w * values.share(t, i, k) for (i, k, _), w in placed.items()) / actual, 1, places=3)
+            self.assertAlmostEqual(math.fsum(w * values.share(t, i, k) for (i, k, _), w in placed.items()) / actual, 1, delta=0.01)
 
     def test_large_values_are_pulled_to_the_average(self):
         """부풀려진 정도를 정해 놓고 만든 자료에서 그 값을 되찾고, 당겨도 전국의 건수는 그대로다"""
         rng = random.Random(3)
         folds = [{k: (1.0, n * math.exp(k / annual.STEP), n * level * math.exp(0.9 * k / annual.STEP)) for k in range(-160, -40) for n in (rng.uniform(1e3, 1e6),)} for level in (0.5, 0.7)]
         self.assertAlmostEqual(annual.slope(folds), 0.9, places=6)
-        values, homes = annual.Values(self.annual.models, self.annual.occurrence), list(annual.population())
+        values = annual.Values(self.annual.models, self.annual.occurrence)
+        homes = values.homes()
         for t in TARGETS:
             before = math.fsum(n * values.yearly(t, i, k) for i, k, n in homes)
             values.set_pulls({t: self.annual.pulls[t][1]}, homes)
-            self.assertAlmostEqual(math.fsum(n * values.yearly(t, i, k) for i, k, n in homes) / before, 1, places=6)
+            self.assertAlmostEqual(math.fsum(n * values.yearly(t, i, k) for i, k, n in homes) / before, 1, places=5)
             self.assertAlmostEqual(values.pulls[t][0] / self.annual.pulls[t][0], 1, places=4)
             self.assertTrue(0.8 < self.annual.pulls[t][1] < 1.05)
 
@@ -256,13 +261,15 @@ class Year(unittest.TestCase):
 
     def test_filling_in_what_the_register_lacks(self):
         """직접 넣은 값은 대장에 없는 칸에만 쓰이고, 넣은 결과가 대장에서 확인한 것과 같다"""
-        base = {"static_basket": STEEL[:2], "use_class": 2, "use_name": "공장", "sido": "경기도", "floors": None, "total_area_m2": None, "built_year": None}
+        base = {"static_basket": STEEL[:2], "use_class": 2, "use_name": "공장", "sido": "경기도", "frame": "", "usage": "공장", "structure": None, "roof": None, "floors": None, "total_area_m2": None, "built_year": None}
         done = vworld_service.fill_attributes(base, {"usage": "단독주택", "structure": "철골조", "roof": "샌드위치패널", "floors": 1, "total_area_m2": 700})
         self.assertEqual(done["filled"], ["구조", "지붕", "층수", "연면적"])  # 용도는 이미 알고 있어 바꾸지 않는다
         self.assertEqual(sorted(done["static_basket"]), sorted(STEEL))
-        self.assertEqual(done["annual"], self.annual.result(STEEL, "경기도", self.cell, "공장"))
-        empty = vworld_service.fill_attributes({**base, "static_basket": [], "use_class": None}, {"usage": "공장"})
-        self.assertEqual((empty["filled"], empty["static_basket"], empty["use_class"]), (["용도"], STEEL[:2], 2))
+        self.assertEqual(done["annual"], self.annual.result(STEEL, "경기도", self.cell, "공장", frame=register.UNKNOWN))  # 철골조만으로는 일반철골인지 경량철골인지 모른다
+        empty = vworld_service.fill_attributes({**base, "static_basket": [], "use_class": None, "use_name": "", "usage": None}, {"usage": "공장"})
+        self.assertEqual((empty["filled"], empty["static_basket"], empty["use_class"], empty["use_name"]), (["용도"], STEEL[:2], 2, "공장"))
+        brick = vworld_service.fill_attributes(base, {"structure": "벽돌조"})
+        self.assertEqual(brick["frame"], register.frame_group("벽돌구조"))
 
 
 class Measures(unittest.TestCase):

@@ -208,11 +208,27 @@ def spearman(a: Sequence[float], b: Sequence[float]) -> float:
     return num / math.sqrt(math.fsum((x - m) ** 2 for x in ra) * math.fsum((y - m) ** 2 for y in rb))
 
 
-def wilson(hits: int, n: int, z: float = 1.96) -> tuple[float, float]:
+def wilson(hits: float, n: float, z: float = 1.96) -> tuple[float, float]:
     """비율의 95% 구간."""
     p, d = hits / n, 1 + z * z / n
     mid, half = (p + z * z / (2 * n)) / d, z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
     return mid - half, mid + half
+
+
+def shared_wilson(flags: Sequence[bool], weights: Sequence[float]) -> tuple[float, float]:
+    """화재를 구역마다의 확률(weights)만큼 나눠 센 비율의 95% 구간.
+
+    화재 수가 적어 생기는 흔들림에, 어느 화재가 정말 이 구역의 것인지 모르는 데서 오는 흔들림을 더한다. 화재 i가 이 구역의 것일 확률이 w이면
+    비율의 분산이 w(1 - w)(y - 비율)² / n² 만큼 늘어난다. 분산이 늘어난 만큼 화재 수를 줄여서 윌슨 구간을 구한다. 모두 확실하면 보통의 윌슨 구간이다.
+    분산을 견줄 때의 비율에는 반 건을 더한다. 그러지 않으면 피해가 한 건도 안 되는 구역에서 앞의 흔들림을 너무 작게 보아 구간이 지나치게 넓어진다.
+    """
+    n = math.fsum(weights)
+    hits = math.fsum(w for y, w in zip(flags, weights) if y)
+    p = (hits + 0.5) / (n + 1)
+    own = p * (1 - p) / n
+    shared = math.fsum(w * (1 - w) * (y - p) ** 2 for y, w in zip(flags, weights)) / (n * n)
+    size = n * own / (own + shared)
+    return wilson(hits / n * size, size)
 
 
 def _placements(scores: Sequence[float], labels: Sequence[bool]) -> tuple[float, list[float]]:

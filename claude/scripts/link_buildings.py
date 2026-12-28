@@ -22,22 +22,24 @@
    거의 확실한 짝에서 '대장에 이렇게 적힌 건물의 불이 화재 기록에는 어떤 장소와 구조로 적히나'를 센다 (Likeness).
    값이 같은 건물이 여럿이면 기록된 장소·구조와 맞는 건물에 그만큼 무게를 더 둔다. 얼마나 자주 불이 나는 건물인지는 쓰지 않는다.
    그 무게로 장소·층수·연면적마다 대장의 용도 비율을 구한다 (building_use). 엉뚱한 동네에서 찾은 만큼은 여기서도 뺀다.
+   이렇게 이은 것이 맞는지는 2022-2023년 화재로 잰다 (check_places). 읍면동을 알지만 모르는 셈 치고 2024-2025년과 똑같이 이어서,
+   진짜 읍면동의 건물에 무게가 얼마나 놓이는지를 후보가 하나인 화재와 여럿인 화재로 나눠 본다.
 7. 동네마다 소방대가 얼마나 빨리 오나
    구역마다 2020-2023년 화재의 접수부터 도착까지 걸린 시간을 평균해, 화재 수가 같은 다섯 구간으로 나눈다. 불이 나기 전에 아는 값이다.
 8. 사용승인 연대·세부 용도·구조·지붕에 따라 불이 더 자주 나는지
    같은 동네에서 층수·연면적·건축면적이 겹치지 않아 불이 나면 반드시 하나로 가려지는 건물만 놓고 견준다.
-   어느 것을 발생률에 넣을지는 2020-2023년에서 한 해씩 빼 보고 정하고, 2024-2025년 화재로 다시 확인한다.
+   어느 것을 발생률에 넣을지는 2020-2023년에서 한 해씩 빼 보고 정한다. 2024-2025년의 값은 정한 다음에 재어 적기만 하고, 고르는 데 쓰지 않는다.
    세부 용도의 배수는 층수와 연면적에 따라 조금씩 다르게 두고, 화재가 적은 것의 배수는 1 쪽으로 당긴다 (register.balance).
 
 입력 (저장소에 넣지 않았다. 크고, 공공데이터포털에서 다시 받을 수 있다. 받는 법은 data/stock/README.md)
   --register 건물요약.csv.gz   scripts/get_register.py가 표제부 전체 파일에서 필요한 칸만 뽑은 것 (주소·지번·이름 없음)
   --emd 폴더                   scripts/get_emd_fires.py가 받은 읍면동_시도_연도.json
 결과
-  data/stock/buildings.csv.gz       조건이 같은 건물이 몇 동인지 (사용승인 연도별)
+  data/stock/buildings.csv.gz       조건이 같은 건물이 몇 동인지 (사용승인 시기별)
   data/stock/emd_units.csv          지도의 읍면동 구역마다의 건물 수와 소방대 도착 시간
-  data/stock/fire_buildings.csv.gz  화재마다의 구역 번호(모르면 구역마다의 확률)와, 값이 같은 건물의 조건 (buildings.csv.gz의 줄 번호)
+  data/stock/fire_buildings.csv.gz  화재마다의 구역 번호(모르면 구역마다의 확률), 값이 같은 건물의 수와 조건 (buildings.csv.gz의 줄 번호)
   data/building_links.json          이은 비율과 확인한 값
-실행: python scripts/link_buildings.py --register 건물요약.csv.gz --emd 폴더   (약 8분, 메모리 2GB)
+실행: python scripts/link_buildings.py --register 건물요약.csv.gz --emd 폴더   (약 10분, 메모리 2GB)
 """
 
 from __future__ import annotations
@@ -53,7 +55,7 @@ import sys
 from array import array
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from itertools import accumulate
 from pathlib import Path
@@ -75,7 +77,7 @@ PRIOR = 10.0  # 어떤 연면적 구간의 짝이 이만큼 모이기 전에는 
 DRAWS = 20  # 값이 같은 건물이 여럿인 화재의 무게를 이 수로 나눠 적는다
 TRIES = 60  # 엉뚱한 동네를 고를 때 견줘 보는 읍면동의 수
 LOOK_PRIORS = (10.0, 3.0, 30.0)  # 연대·용도 배수를 1 쪽으로 당기는 세기의 후보. 앞의 것으로 무엇을 넣을지 고른 뒤 셋을 견준다
-MIN_GAIN = 2.0  # 로그 가능도의 차이가 이보다 작으면 우연과 구별하지 않는다
+MIN_GAIN = 2.0  # 하나를 더 넣어도 한 해씩 뺀 검증의 로그 가능도가 이만큼 좋아지지 않으면 넣지 않는다
 MIN_SIZE = 100  # 연면적이 건물 하나의 것인 비율을 따로 구할 최소 화재 수
 SURE_AREA = 100  # 이보다 작은 건물은 같은 값이 너무 흔해서 '확실한 짝'에 넣지 않는다
 KNOWN_AREA = (200, 1000)  # 대장에 있는 몫을 정할 때 견줄 건물의 연면적
@@ -399,7 +401,7 @@ Cell = tuple[str, int | None, int, int]  # (시도, 다섯 용도, 층수 구간
 Look = tuple[str, str, str, str]  # (사용승인 연대, 세부 용도, 구조, 지붕)
 LOOKS = ("era", "use", "frame", "roof")
 LOOK_NAMES = {"era": "사용승인 연대", "use": "세부 용도", "frame": "구조", "roof": "지붕"}
-CHOICES = ((), ("era",), ("use",), ("frame",), ("roof",), ("era", "use"), ("era", "use", "frame"), ("era", "use", "roof"))
+CHOICES = ((), ("era",), ("use",), ("frame",), ("roof",), ("era", "use"), ("era", "use", "frame"), ("era", "use", "roof"), ("era", "use", "frame", "roof"))
 
 
 class Lone:
@@ -410,6 +412,7 @@ class Lone:
 
     def __init__(self) -> None:
         self.buildings: Counter[int] = Counter()  # 해마다의 건물 수 (줄이지 않은 것)
+        self.times: Counter[tuple[str, int]] = Counter()  # 건물마다 불이 난 횟수
         self.homes: dict[int, Counter[tuple[Cell, Look]]] = defaultdict(Counter)
         self.fires: dict[int, Counter[tuple[Cell, Look]]] = defaultdict(Counter)
 
@@ -457,6 +460,7 @@ def find_lone(groups: Iterable[tuple[list[str], list[Case]]], homes: dict[str, H
                 size = homes[code].size[i]
                 if len(index[(case.floors, (size >> 30) // 10, (size & FOOT) // 10)]) == 1:
                     out.fires[case.fire["year"]][look(code, i)] += 1
+                    out.times[(code, i)] += 1
     return out
 
 
@@ -494,7 +498,7 @@ def names_of(cell: Cell, look: Look, extra: tuple[str, ...]) -> list[tuple]:
     out: list[tuple] = [(sido, use), (sido, f), (sido, a), (use, a), (use, f), (f, a), (use, f, a)]
     for name in extra:
         value: str | None = look[LOOKS.index(name)]
-        value = None if value in ("모름", "") or value in register.ONLY_USES else value
+        value = None if value in (register.UNKNOWN, "") or value in register.ONLY_USES else value
         out.append((use if name == "use" else "", value))
         if name == "use":
             out += [(value, f if value else None), (value, a if value else None)]
@@ -528,10 +532,16 @@ def likelihood(homes: Table, fires: Table, factors: list[dict[Any, float]]) -> f
     return math.fsum(y * math.log(rate[key] / whole) for key, y in fires.items() if key in rate)
 
 
+def pick(rows: Sequence[dict[str, Any]]) -> tuple[str, ...]:
+    """넣을 것. 2020-2023년에서 한 해씩 빼고 잰 로그 가능도(chosen_on)만 본다. 하나를 더 넣어도 MIN_GAIN만큼 나아지지 않는 것은 후보에서 뺀다."""
+    held = [r for r in rows if all(r["chosen_on"] > q["chosen_on"] + MIN_GAIN for q in rows if set(q["looks"]) < set(r["looks"]))]
+    return tuple(max(held, key=lambda r: r["chosen_on"])["looks"])
+
+
 def choose_looks(near_lone: Lone, far_lone: Lone) -> dict[str, Any]:
     """연대·세부 용도·구조·지붕 가운데 무엇을 발생률에 넣을지, 배수를 1 쪽으로 얼마나 당길지.
 
-    2020-2023년에서 한 해씩 빼고 잰 값이 가장 큰 것을 고르되, 하나를 더 넣어도 2024-2025년의 로그 가능도가 MIN_GAIN만큼 나아지지 않는 것은 후보에서 뺀다.
+    둘 다 2020-2023년의 값(chosen_on)만 보고 고른다. 2024-2025년의 값(confirmed_on)은 고른 다음에 어떻게 되었는지 보여 주려고 적는다.
     """
 
     def together(tables: dict[int, Table], years: Iterable[int]) -> Table:
@@ -550,8 +560,7 @@ def choose_looks(near_lone: Lone, far_lone: Lone) -> dict[str, Any]:
     _, first, second = results[CHOICES[0], LOOK_PRIORS[0]]
     gain = lambda key: {"chosen_on": round(results[key][1] - first, 1), "confirmed_on": round(results[key][2] - second, 1)}  # noqa: E731
     rows = [{"looks": list(extra), **gain((extra, LOOK_PRIORS[0]))} for extra in CHOICES]
-    held = [r for r in rows if all(r["confirmed_on"] > q["confirmed_on"] + MIN_GAIN for q in rows if set(q["looks"]) < set(r["looks"]))]
-    best = tuple(max(held, key=lambda r: r["chosen_on"])["looks"])
+    best = pick(rows)
     for prior in LOOK_PRIORS[1:]:
         results[best, prior] = test(best, prior)
     priors = [{"prior": prior, **gain((best, prior))} for prior in sorted(LOOK_PRIORS)]
@@ -674,9 +683,15 @@ def main() -> None:
         use_pairs[use][fire["place"][1]] += 1
         wall_pairs[frame][register.wall_of(fire) or "기타·미상"] += 1
         roof_pairs[roof or "모름"][register.roof_of(fire) or "기타·미상"] += 1
-    tried = sum(cases[k].area >= SURE_AREA and group_of[k] != "가설" for k in wrong)
-    left = (tried - len(pairs)) / (tried - len(chance))  # 정말 같은 건물이 하나로 가려지지 않은 화재의 비율
-    like = Likeness(kinds, ((cases[k].fire, kind_of(h)) for k, h in pairs.items()), ((cases[k].fire, kind_of(h)) for k, h in chance.items()), left)
+
+    def likeness(years: Iterable[int]) -> Likeness:
+        """그 해들의 화재에서 배운, 대장과 화재 기록이 맞는 정도."""
+        seen = [k for k in wrong if cases[k].fire["year"] in years]
+        tried = sum(cases[k].area >= SURE_AREA and group_of[k] != "가설" for k in seen)
+        mine, others = ([(cases[k].fire, kind_of(found[k])) for k in seen if k in found] for found in (pairs, chance))
+        return Likeness(kinds, mine, others, (tried - len(mine)) / (tried - len(others)))  # 정말 같은 건물이 하나로 가려지지 않은 화재의 비율만큼 우연을 뺀다
+
+    like = likeness(EMD_YEARS)
 
     # 대장에 있는 건물에서 난 몫. 크기가 같고 기록된 장소·구조와도 맞는 건물이 있는지를 본다
     fits = {k: tuple(any(like.weight(cases[k].fire, kind_of(home)) >= 1 for home in lists.get(k, ())) for lists in (here, there)) for k in wrong}
@@ -816,46 +831,72 @@ def main() -> None:
             alike = [(code, i) for size in (case.area - 1, case.area) for code, i in nearby.get((case.floors, size), ()) if near(case.area, homes[code].size[i] >> 30) and homes[code].year[i] <= case.fire["year"]]
             found_at[k] = alike, [(code, i) for code, i in alike if case.foot and near(case.foot, homes[code].size[i] & FOOT)]
     case_of = {case.fire["id"]: k for k, case in enumerate(cases)}
-    certain = {k: max(0.0, v["beyond_chance"]) for k, v in by(lambda k: register.area_class(cases[k].area)).items()}
 
-    def clue_of(fire: dict[str, Any], atlas: find_unit.Atlas) -> find_unit.Clue | None:
-        k = case_of.get(fire["id"])
-        counted: list[dict[int, float]] = [defaultdict(float), defaultdict(float)]
-        for found, table in zip(found_at.get(k, ((), ())) if k is not None else ((), ()), counted):
-            for home in found:
-                table[codes.unit[home[0]]] += like.weight(fire, kind_at(home))
-        return atlas.clue(calls[fire["id"]][0], *counted, certain.get(register.area_class(fire["area"]), 0.0))
+    class Finder:
+        """years의 화재로 배워, 읍면동을 모르는 화재의 구역과 건물을 찾는다."""
 
-    def atlas_of(years: Iterable[int]) -> find_unit.Atlas:
-        return find_unit.Atlas(((calls[f["id"]][0], unit_of[f["id"]]) for f in fires if f["year"] in years and f["id"] in unit_of), unit_homes)
+        def __init__(self, years: Sequence[int]) -> None:
+            self.like = like if tuple(years) == EMD_YEARS else likeness(years)
+            self.atlas = find_unit.Atlas(((calls[f["id"]][0], unit_of[f["id"]]) for f in fires if f["year"] in years and f["id"] in unit_of), unit_homes)
+            seen = shares((register.area_class(cases[k].area), a[0] > 0, b[0] > 0) for k, a, b in checked if cases[k].fire["year"] in years)
+            self.certain = {size: max(0.0, v["beyond_chance"]) for size, v in seen.items()}
 
-    atlas = atlas_of(LEARN_YEARS)
-    tried = [(clue, unit_of[f["id"]], f) for f in fires if f["year"] in TRY_YEARS and f["id"] in unit_of for clue in (clue_of(f, atlas),) if clue]
-    known_clues = [(clue, unit) for clue, unit, _ in tried]
-    trust = find_unit.choose(known_clues)
+        def clue(self, fire: dict[str, Any]) -> find_unit.Clue | None:
+            k = case_of.get(fire["id"])
+            counted: list[dict[int, float]] = [defaultdict(float), defaultdict(float)]
+            for found, table in zip(found_at.get(k, ((), ())) if k is not None else ((), ()), counted):
+                for home in found:
+                    table[codes.unit[home[0]]] += self.like.weight(fire, kind_at(home))
+            return self.atlas.clue(calls[fire["id"]][0], *counted, self.certain.get(register.area_class(fire["area"]), 0.0))
+
+        def weights(self, fire: dict[str, Any], found: Sequence[tuple[str, int]], where: dict[int, float] | None) -> list[float]:
+            """값이 같은 건물마다의 무게: 기록된 장소·구조와 맞는 정도 × 그 구역일 확률 (where가 없으면 앞의 것만)."""
+            return [self.like.weight(fire, kind_at(home)) * (where.get(codes.unit[home[0]], 0.0) / unit_homes[codes.unit[home[0]]] if where is not None else 1.0) for home in found]
+
+    # 앞의 두 해로 배우고, 믿는 정도(Trust)는 나머지 한 해로 골라 다른 한 해를 채점한다. 고르는 데 쓴 화재로 채점하지 않는다
+    first = Finder(LEARN_YEARS)
+    tried = [(clue, unit_of[f["id"]], f) for f in fires if f["year"] in TRY_YEARS and f["id"] in unit_of for clue in (first.clue(f),) if clue]
+    picked = {y: find_unit.choose([(clue, unit) for clue, unit, f in tried if f["year"] != y]) for y in TRY_YEARS}
+    trust = find_unit.choose([(clue, unit) for clue, unit, _ in tried])  # 지도에 쓰는 값은 두 해를 모두 써서 고른다
+    guesses = [(find_unit.chances(clue, picked[f["year"]]), unit) for clue, unit, f in tried]
+    without = lambda **less: find_unit.check([(find_unit.chances(clue._replace(size=None, exact=None, **{k: (1.0,) * len(clue.units) for k in less}), picked[f["year"]]), unit) for clue, unit, f in tried])["right"]  # noqa: E731
     inferred: dict[str, Any] = {
-        "learned_on": list(LEARN_YEARS), "tried_on": list(TRY_YEARS), "trust": trust._asdict(), "n": len(tried),
-        **find_unit.check(known_clues, trust),
-        "center_only": find_unit.check([(clue._replace(size=None, exact=None, near=(1.0,) * len(clue.units), station=(1.0,) * len(clue.units)), unit) for clue, unit in known_clues], trust)["right"],
-        "no_homes": find_unit.check([(clue._replace(size=None, exact=None), unit) for clue, unit in known_clues], trust)["right"],
-        "arrival_right": round(sum(top_class(find_unit.chances(clue, trust), arrival_class) == arrival_class[unit] for clue, unit in known_clues) / len(tried), 4),
-        "by_confidence": find_unit.by_confidence(known_clues, trust), "counts": find_unit.count_error(known_clues, trust),
+        "learned_on": list(LEARN_YEARS), "tried_on": list(TRY_YEARS), "trust": trust._asdict(), "picked": {str(y): t._asdict() for y, t in picked.items()}, "n": len(tried),
+        **find_unit.check(guesses), "center_only": without(near=True, station=True), "no_homes": without(),
+        "arrival_right": round(sum(top_class(p, arrival_class) == arrival_class[unit] for p, unit in guesses) / len(tried), 4),
+        "by_confidence": find_unit.by_confidence(guesses), "counts": find_unit.count_error(guesses),
     }
-    print(f"      읍면동을 모르는 화재의 구역 찾기: {LEARN_YEARS[0]}-{LEARN_YEARS[-1]}년으로 배워 {TRY_YEARS[0]}-{TRY_YEARS[-1]}년 {len(tried):,}건을 맞힌 비율 {inferred['right']:.1%} (센터만 {inferred['center_only']:.1%}, 거리까지 {inferred['no_homes']:.1%}). 준 확률의 평균 {inferred['sure']:.1%}. 구역마다의 건수 상관 {inferred['counts']['correlation']:.3f}, 어긋난 비율의 중앙값 {inferred['counts']['median_off']:.1%}")
+    print(f"      읍면동을 모르는 화재의 구역 찾기: {LEARN_YEARS[0]}-{LEARN_YEARS[-1]}년으로 배워 {TRY_YEARS[0]}-{TRY_YEARS[-1]}년 {len(tried):,}건을 맞힌 비율 {inferred['right']:.2%} (센터만 {inferred['center_only']:.1%}, 거리까지 {inferred['no_homes']:.1%}). 준 확률의 평균 {inferred['sure']:.1%}. 구역마다의 건수 상관 {inferred['counts']['correlation']:.3f}, 어긋난 정도의 중앙값 " + ", ".join(f"{r['label']} {r['off']}건" for r in inferred["counts"]["by_size"]))
+
+    # 그 화재들을 2024-2025년과 똑같이 시군구에서 찾아 이었을 때, 진짜 읍면동의 건물에 놓이는 무게
+    linked_well: dict[str, list[float]] = {name: [0.0, 0.0, 0.0, 0.0] for name in ("one", "several")}  # 화재 수, 진짜 읍면동에 놓인 무게, 진짜 건물을 아는 화재 수, 거기에 놓인 무게
+    unlinked = 0
+    for clue, unit, f in tried:
+        k = case_of.get(f["id"])
+        found = found_at[k][1] if k in found_at else []
+        weights = first.weights(f, found, find_unit.chances(clue, picked[f["year"]], homes=False))
+        whole_weight = math.fsum(weights)
+        if not whole_weight:
+            unlinked += 1
+            continue
+        row = linked_well["one" if sum(w > 0 for w in weights) == 1 else "several"]
+        row[0] += 1
+        row[1] += math.fsum(w for home, w in zip(found, weights) if codes.unit[home[0]] == unit) / whole_weight
+        if k in pairs:
+            row[2] += 1
+            row[3] += math.fsum(w for home, w in zip(found, weights) if home == pairs[k]) / whole_weight
+    check_places = {"n": len(tried), "none": unlinked, **{name: {"n": round(n), "right_unit": round(a / n, 4), "known": round(m), "right_home": round(b / m, 4)} for name, (n, a, m, b) in linked_well.items()}}
+    print(f"      그 화재를 시군구에서 찾아 잇기: 후보 하나 {check_places['one']['n']:,}건은 무게의 {check_places['one']['right_unit']:.1%}, 여럿 {check_places['several']['n']:,}건은 {check_places['several']['right_unit']:.1%}가 진짜 읍면동의 건물에 놓임. 못 이음 {unlinked:,}건")
 
     # 층수·연면적·건축면적이 모두 같은 건물이 여럿일 때 진짜 건물에 놓이는 무게: 고르게, 장소와 구조를 보고, 구역의 확률까지 보고
     placed, n_placed = [0.0, 0.0, 0.0], 0
     same_kind = [Counter() for _ in range(3)]
-
-    def weights_of(fire: dict[str, Any], found: list[tuple[str, int]], where: dict[int, float] | None) -> list[float]:
-        return [like.weight(fire, kind_at(home)) * (where.get(codes.unit[home[0]], 0.0) / unit_homes[codes.unit[home[0]]] if where is not None else 1.0) for home in found]
-
     for clue, _, f in tried:
         k = case_of.get(f["id"])
         if k in pairs and k in found_at and len(found_at[k][1]) > 1 and pairs[k] in found_at[k][1]:
             found, truth = found_at[k][1], kinds[kind_at(pairs[k])]
             n_placed += 1
-            for way, weights in enumerate(([1.0] * len(found), weights_of(f, found, None), weights_of(f, found, find_unit.chances(clue, trust, homes=False)))):
+            for way, weights in enumerate(([1.0] * len(found), first.weights(f, found, None), first.weights(f, found, find_unit.chances(clue, picked[f["year"]], homes=False)))):
                 whole_weight = math.fsum(weights) or 1.0
                 for home, weight in zip(found, weights):
                     kind = kinds[kind_at(home)]
@@ -868,12 +909,13 @@ def main() -> None:
     # 건물 수: 시도 × 조건 × 소방대 도착 시간의 구간마다, 사용승인 연도별로
     unit_rows: dict[tuple[int, str], Counter] = defaultdict(Counter)
     lines: dict[tuple, Counter] = defaultdict(Counter)
+    frame_of = lambda frame: register.frame_group(frame) if frame else ""  # 대장에 없으면 빈칸  # noqa: E731
     for code, h in homes.items():
         sido, unit = codes.sgg[code].split()[0], codes.unit[code]
         counted, group = unit_rows[(unit, codes.sgg[code])], arrival_class[unit]
         for (kind, built), n in Counter(zip(h.kind, h.year)).items():
-            use, detail, wall, roof, _, f, a = kinds[kind]
-            lines[(sido, use, detail, wall, roof, f, a, group)][register.column(built)] += n
+            use, detail, wall, roof, frame, f, a = kinds[kind]
+            lines[(sido, use, detail, frame_of(frame), wall, roof, f, a, group)][register.column(built)] += n
             counted[register.five_use(use, detail)] += n
             counted["건물"] += n
             counted["연도"] += n * (built > 0)
@@ -881,22 +923,22 @@ def main() -> None:
     order = {key: i for i, key in enumerate(sorted(lines))}
     with fire_data.open_gzip(STOCK_DIR / register.BUILDINGS_NAME) as f:
         w = csv.writer(f, lineterminator="\n")
-        w.writerow(["시도", "용도", "세부", "벽", "지붕", "층수", "연면적", "도착", *register.COLUMNS])
+        w.writerow(["시도", "용도", "세부", "골조", "벽", "지붕", "층수", "연면적", "도착", *register.COLUMNS])
         for key in order:
-            sido, use, detail, wall, roof, fl, ar, group = key
-            w.writerow([sido, use, detail, wall, roof, FLOOR_FROM[fl] if fl >= 0 else "", AREA_FROM[ar] if ar >= 0 else "", group, *(lines[key][c] or "" for c in range(len(register.COLUMNS)))])
+            sido, use, detail, frame, wall, roof, fl, ar, group = key
+            w.writerow([sido, use, detail, frame, wall, roof, FLOOR_FROM[fl] if fl >= 0 else "", AREA_FROM[ar] if ar >= 0 else "", group, *(lines[key][c] or "" for c in range(len(register.COLUMNS)))])
 
     # 화재마다 구역과 건물. 읍면동을 알면 거기서 찾은 건물, 모르면 시군구에서 찾은 건물에 구역의 확률을 곱해 놓는다
-    atlas = atlas_of(EMD_YEARS)
-    n_linked: Counter[bool] = Counter()
+    every = Finder(EMD_YEARS)
+    n_linked: Counter[tuple[bool, str]] = Counter()  # (2024년부터인가, 후보의 수) → 화재 수
     with fire_data.open_gzip(STOCK_DIR / register.FIRES_NAME) as f:
         w = csv.writer(f, lineterminator="\n")
-        w.writerow(["조사서번호", "구역", "건물"])
+        w.writerow(["조사서번호", "구역", "후보", "건물"])
         for fire in fires:
             k, unsure = case_of.get(fire["id"]), fire["id"] not in unit_of
             where: dict[int, float] | None = None
             if unsure:
-                clue = clue_of(fire, atlas)
+                clue = every.clue(fire)
                 units = draw(find_unit.chances(clue, trust)) if clue else Counter()
                 where = find_unit.chances(clue, trust, homes=False) if clue else None
                 found = found_at.get(k, ((), []))[1] if k is not None else []
@@ -904,15 +946,18 @@ def main() -> None:
                 units = Counter([unit_of[fire["id"]]])
                 found = here.get(k, []) if k is not None else []
             tally: dict[tuple[int, int], float] = defaultdict(float)
-            for (code, i), weight in zip(found, weights_of(fire, found, where)):
-                use, detail, wall, roof, _, fl, ar = kinds[homes[code].kind[i]]
+            n_homes = 0
+            for (code, i), weight in zip(found, every.weights(fire, found, where)):
+                use, detail, wall, roof, frame, fl, ar = kinds[homes[code].kind[i]]
                 if weight:
-                    tally[(order[(codes.sgg[code].split()[0], use, detail, wall, roof, fl, ar, arrival_class[codes.unit[code]])], register.column(homes[code].year[i]))] += weight
+                    n_homes += 1
+                    tally[(order[(codes.sgg[code].split()[0], use, detail, frame_of(frame), wall, roof, fl, ar, arrival_class[codes.unit[code]])], register.column(homes[code].year[i]))] += weight
+            n_linked[fire["year"] not in EMD_YEARS, "none" if not n_homes else "one" if n_homes == 1 else "alike" if len(tally) == 1 else "several"] += 1
             if units or tally:
-                n_linked[fire["year"] not in EMD_YEARS] += bool(tally)
-                w.writerow([fire["id"], " ".join(f"{u}:{n}" if len(units) > 1 else str(u) for u, n in sorted(units.items())), " ".join(f"{i}:{col}:{n}" for (i, col), n in sorted(draw(tally).items())) if tally else ""])
-    recent = sum(case.fire["year"] not in EMD_YEARS for case in cases)
-    print(f"[6/6] 건물까지 이은 화재: 2020-2023년 {n_linked[False]:,}건, 2024-2025년 {n_linked[True]:,}건 (층수와 연면적이 적힌 {recent:,}건 가운데)")
+                w.writerow([fire["id"], " ".join(f"{u}:{n}" if len(units) > 1 else str(u) for u, n in sorted(units.items())), n_homes or "", " ".join(f"{i}:{col}:{n}" for (i, col), n in sorted(draw(tally).items())) if tally else ""])
+    # one: 값이 같은 건물이 하나, alike: 여럿이지만 조건(용도, 구조, 지은 때 등)이 모두 같음, several: 조건이 다른 건물로 나뉨, none: 없음
+    linked = {name: {way: n_linked[late, way] for way in ("one", "alike", "several", "none")} for name, late in (("known", False), ("recent", True))}
+    print("[6/6] 화재를 건물에 이은 결과: " + "; ".join(f"{years} 건물 하나 {r['one']:,}건, 조건이 같은 여러 건물 {r['alike']:,}건, 조건이 다른 여러 건물 {r['several']:,}건, 못 이음 {r['none']:,}건" for years, r in zip(("2020-2023년", "2024-2025년"), linked.values())))
 
     with open(STOCK_DIR / register.UNITS_NAME, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
@@ -938,7 +983,9 @@ def main() -> None:
             "effects": effects,
             "looks": looks,
             "several": several,
-            "linked": {"known": n_linked[False], "recent": n_linked[True], "recent_cases": recent},
+            "linked": linked,
+            "check_places": check_places,
+            "repeats": {str(n): count for n, count in sorted(Counter(near_lone.times.values()).items())},  # 2020-2023년에 하나로 가려지는 건물에서 불이 난 횟수 → 동수
             "inferred": inferred,
             "arrival": {"edges": edges, "longest": LONGEST, "prior": ARRIVAL_PRIOR, "mean": round(math.fsum(arrival[u] * n for u, n in fires_in.items()) / fires_in.total(), 2)},
             "main_buildings": {

@@ -164,12 +164,21 @@ def main() -> None:
     _, all_fires = mining.encode_baskets(b - common for b in everything)
     _, fires = mining.encode_baskets(f["basket"] for f in fire_data.load_building_fires()[1])  # 규칙을 만들 때와 같은 장바구니
     min_count = math.ceil(len(fires) * MIN_SUPPORT)
+    measured: dict[tuple[str, float, int], dict[str, Any]] = {}
+
+    def summary(name: str, data: Sequence[Itemset], support: float, buckets: int, repeats: int = 3) -> dict[str, Any]:
+        """같은 자료를 같은 조건으로 두 번 재지 않는다. 다시 재면 똑같은 것이 표마다 다른 시간으로 적힌다."""
+        key = (name, support, buckets)
+        if key not in measured:
+            measured[key] = pair_summary(data, support, buckets, repeats)
+        return dict(measured[key])
+
     out: dict[str, Any] = {"environment": f"Python {platform.python_version()} / {platform.system()} {platform.machine()}", "min_support": MIN_SUPPORT, "scans": {"apriori": 2, "pcy": 2}}
 
     print("[1] 기본 비교 (A-Priori / PCY)")
     out["basic"] = {}
     for key, label, data, buckets in (("all", "전체 화재, 모든 항목", all_fires, 32_771), ("building", "건축물 화재, 지도 항목", fires, N_BUCKETS)):
-        r = pair_summary(data, MIN_SUPPORT, buckets, REPEATS)
+        r = summary(key, data, MIN_SUPPORT, buckets, REPEATS)
         low = math.ceil(len(data) * MIN_SUPPORT)
         r |= {"label": label, "distinct_baskets": len(set(data)), "python_peak_bytes": {"apriori": python_peak(lambda: mining.apriori(data, low)), "pcy": python_peak(lambda: mining.pcy(data, low, n_buckets=buckets))}}
         out["basic"][key] = r
@@ -227,7 +236,7 @@ def main() -> None:
     print("[5] 최소 지지도 (건축물 화재)")
     out["supports"] = []
     for s in SUPPORTS:
-        r = pair_summary(fires, s, best_buckets(fires, s, BUCKETS))
+        r = summary("building", fires, s, best_buckets(fires, s, BUCKETS))
         out["supports"].append({"support": s, **r})
         show(f"지지도 {s:.1%}", r)
 
@@ -236,7 +245,7 @@ def main() -> None:
     out["sizes"] = []
     for share in SIZES:
         part = all_fires if share == 1 else rng.sample(all_fires, int(len(all_fires) * share))
-        r = pair_summary(part, MIN_SUPPORT, 32_771)
+        r = summary("all" if share == 1 else f"all × {share}", part, MIN_SUPPORT, 32_771)
         out["sizes"].append({"share": share, **r})
         show(f"{len(part):,}건", r)
 
@@ -248,7 +257,7 @@ def main() -> None:
         if columns:
             _, data = mining.encode_baskets({f"{c}:{v}" for c in columns if (v := fire_data.known(r, c))} for r in building)
         for s in (0.01, 0.001):
-            r = pair_summary(data, s, best_buckets(data, s, wide), 2)
+            r = summary(label if columns else "building", data, s, best_buckets(data, s, wide))
             out["details"].append({"label": label, "support": s, **r})
             show(f"{label} {s:.1%}", r)
     fire_data.save_json(MINING_NAME, out)

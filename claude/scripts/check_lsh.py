@@ -2,6 +2,7 @@
 
 1. 새 질의: 기록이 있는 모든 용도에서 같은 수씩, 다른 시드로 뽑은 무작위 조건. 사례 범위(모든 규모·소규모·조기 진압)도 섞는다.
    '자동'은 지도에서 실제로 쓰는 방식(적은 용도는 전수, 모자라면 처음부터 전수)이고, 'LSH만'은 그 장치를 끈 것이다.
+   전수 비교로 끝난 질의는 언제나 다 맞으므로, 자동 방식이 실제로 LSH를 쓴 질의만의 성적(through_lsh)도 따로 적는다.
 2. 이전 질의: ChatGPT가 쓴 120개 조건을 그대로 옮겨 고치기 전과 비교한다.
 
 실행: python scripts/check_lsh.py   →  data/lsh_check.json
@@ -63,8 +64,10 @@ def judge(index: lsh.SimilarFireLSHIndex, queries: list[dict[str, Any]]) -> list
 
 
 def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    used = [r for r in rows if r["method"] == "LSH"]
     return {
         "n": len(rows),
+        "through_lsh": {"n": len(used), **({"automatic": round(statistics.mean(r["auto"] for r in used), 4), "automatic_same_id": round(statistics.mean(r["auto_id"] for r in used), 4)} if used else {})},
         "lsh_only": round(statistics.mean(r["raw"] for r in rows), 4),
         "automatic": round(statistics.mean(r["auto"] for r in rows), 4),
         "lsh_only_same_id": round(statistics.mean(r["raw_id"] for r in rows), 4),

@@ -18,6 +18,7 @@ import time
 import urllib.parse
 import urllib.request
 from collections import Counter, OrderedDict
+from collections.abc import Collection
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any
@@ -158,43 +159,32 @@ def to_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return math.hypot((lon2 - lon1) * m_per_lon, (lat2 - lat1) * M_PER_DEG_LAT)
 
 
-def _ring_centroid_and_area(ring: list[list[float]]) -> tuple[float, float, float]:
-    if len(ring) < 3:
-        return ring[0][1], ring[0][0], 25.0
-    lon0, lat0 = ring[0][0], ring[0][1]
-    m_per_lon = 111320.0 * math.cos(math.radians(lat0))
+def _moments(ring: list[list[float]], lon0: float, lat0: float, m_per_lon: float) -> tuple[float, float, float]:
+    """고리 하나의 (넓이 ㎡, 넓이 × 중심의 x, 넓이 × 중심의 y). 도는 방향과 상관없이 넓이는 0 이상이다."""
     pts = [((c[0] - lon0) * m_per_lon, (c[1] - lat0) * M_PER_DEG_LAT) for c in ring]
-
-    twice_area = 0.0
-    cx = 0.0
-    cy = 0.0
-    for i in range(len(pts) - 1):
-        x0, y0 = pts[i]
-        x1, y1 = pts[i + 1]
+    twice = mx = my = 0.0
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         cross = x0 * y1 - x1 * y0
-        twice_area += cross
-        cx += (x0 + x1) * cross
-        cy += (y0 + y1) * cross
+        twice += cross
+        mx += (x0 + x1) * cross
+        my += (y0 + y1) * cross
+    sign = -1.0 if twice < 0 else 1.0
+    return sign * twice / 2, sign * mx / 6, sign * my / 6
 
-    area = abs(twice_area) * 0.5
-    if area < 1.0 or abs(twice_area) < 1e-6:
-        n = max(1, len(ring) - 1)
-        return (
-            sum(c[1] for c in ring[:-1]) / n,
-            sum(c[0] for c in ring[:-1]) / n,
-            max(area, 20.0),
-        )
-    c_lon = lon0 + (cx / (3.0 * twice_area)) / m_per_lon
-    c_lat = lat0 + (cy / (3.0 * twice_area)) / M_PER_DEG_LAT
-    return c_lat, c_lon, area
+
+def polygons_of(geom: dict[str, Any]) -> list[list[list[list[float]]]]:
+    """덩어리마다의 고리들. 첫째가 바깥 테두리이고 나머지는 안뜰 같은 구멍이다."""
+    return [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
 
 
 def round_geometry_and_metrics(geom: dict[str, Any]) -> tuple[dict[str, Any] | None, float, float, float]:
-    """Polygon/MultiPolygon 좌표를 소수점 7자리로 정리하고 중심점(lat, lon)과 바닥면적(m2)을 반환한다."""
-    gtype = geom.get("type")
-    coords = geom.get("coordinates")
-    if not coords:
-        return None, 0.0, 0.0, 0.0
+    """Polygon/MultiPolygon 좌표를 소수점 7자리로 정리하고 (도형, 위도, 경도, 바닥면적 ㎡)를 준다.
+
+    바닥면적에서 안뜰(안쪽 고리)은 뺀다. 위치는 무게중심이고, 그것이 안뜰이나 건물 밖에 떨어지면 건물 안의 한 점이다.
+    """
+    nothing = None, 0.0, 0.0, 0.0
+    if geom.get("type") not in ("Polygon", "MultiPolygon") or not geom.get("coordinates"):
+        return nothing
 
     def round_ring(ring: list[list[float]]) -> list[list[float]]:
         pts = [[round(float(p[0]), 7), round(float(p[1]), 7)] for p in ring if len(p) >= 2]
@@ -202,34 +192,26 @@ def round_geometry_and_metrics(geom: dict[str, Any]) -> tuple[dict[str, Any] | N
             pts.append(pts[0])
         return pts
 
-    if gtype == "Polygon":
-        rings = [round_ring(r) for r in coords if len(r) >= 3]
-        if not rings or len(rings[0]) < 4:
-            return None, 0.0, 0.0, 0.0
-        c_lat, c_lon, area = _ring_centroid_and_area(rings[0])
-        return {"type": "Polygon", "coordinates": rings}, c_lat, c_lon, area
-
-    if gtype == "MultiPolygon":
-        polys = []
-        total_area = 0.0
-        w_lat = 0.0
-        w_lon = 0.0
-        for poly in coords:
-            rings = [round_ring(r) for r in poly if len(r) >= 3]
-            if not rings or len(rings[0]) < 4:
-                continue
-            polys.append(rings)
-            rlat, rlon, rarea = _ring_centroid_and_area(rings[0])
-            total_area += rarea
-            w_lat += rlat * rarea
-            w_lon += rlon * rarea
-        if not polys or total_area <= 0.0:
-            return None, 0.0, 0.0, 0.0
-        if len(polys) == 1:
-            return {"type": "Polygon", "coordinates": polys[0]}, w_lat / total_area, w_lon / total_area, total_area
-        return {"type": "MultiPolygon", "coordinates": polys}, w_lat / total_area, w_lon / total_area, total_area
-
-    return None, 0.0, 0.0, 0.0
+    polys = []
+    for poly in polygons_of(geom):
+        outer, *holes = [round_ring(r) for r in poly] or [[]]
+        if len(outer) >= 4:
+            polys.append([outer, *(h for h in holes if len(h) >= 4)])
+    if not polys:
+        return nothing
+    lon0, lat0 = polys[0][0][0]
+    m_per_lon = 111320.0 * math.cos(math.radians(lat0))
+    area = mx = my = 0.0
+    for rings in polys:
+        for k, ring in enumerate(rings):
+            a, x, y = _moments(ring, lon0, lat0, m_per_lon)
+            sign = -1 if k else 1
+            area, mx, my = area + sign * a, mx + sign * x, my + sign * y
+    if area < 1.0:  # 선이나 점에 가까운 도형
+        return nothing
+    clean = {"type": "Polygon", "coordinates": polys[0]} if len(polys) == 1 else {"type": "MultiPolygon", "coordinates": polys}
+    lon, lat = _inner_point(clean, lon0 + mx / area / m_per_lon, lat0 + my / area / M_PER_DEG_LAT)
+    return clean, lat, lon, area
 
 
 def point_in_polygon(lon: float, lat: float, poly: list[list[float]]) -> bool:
@@ -249,8 +231,12 @@ def point_in_polygon(lon: float, lat: float, poly: list[list[float]]) -> bool:
 
 def outer_rings(geom: dict[str, Any]) -> list[list[tuple[float, float]]]:
     """바깥 테두리들 (경도, 위도). 여러 덩어리 건물은 덩어리마다 따로 둔다."""
-    polygons = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
-    return [[(float(x), float(y)) for x, y in p[0]] for p in polygons]
+    return [[(float(x), float(y)) for x, y in p[0]] for p in polygons_of(geom)]
+
+
+def all_rings(geom: dict[str, Any]) -> list[list[tuple[float, float]]]:
+    """바깥 테두리와 안뜰의 테두리 (경도, 위도)."""
+    return [[(float(x), float(y)) for x, y in ring] for p in polygons_of(geom) for ring in p]
 
 
 def _point_to_seg_dist_sq(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
@@ -283,7 +269,7 @@ def measure_neighbors(records: list[dict[str, Any]], radius_m: float = 20.0) -> 
     cells: dict[tuple[int, int], list[int]] = {}
     size = max(40.0, 2 * radius_m)
     for i, rec in enumerate(records):
-        rings = [[(x * m_per_lon, y * M_PER_DEG_LAT) for x, y in ring] for ring in outer_rings(rec["geom"])]
+        rings = [[(x * m_per_lon, y * M_PER_DEG_LAT) for x, y in ring] for ring in all_rings(rec["geom"])]  # 안뜰에 선 건물은 안쪽 벽이 더 가깝다
         xs, ys = [p[0] for r in rings for p in r], [p[1] for r in rings for p in r]
         box = (min(xs), min(ys), max(xs), max(ys))
         shapes.append(rings)
@@ -497,31 +483,46 @@ def _positive(value: Any) -> float | None:
     return v if v > 0 else None
 
 
-def assess(basket: list[str], sido: str, use_class: int | None, use_name: str, floors: float | None, area: float | None, built_year: int | None) -> dict[str, Any]:
+def assess(basket: list[str], sido: str, use_class: int | None, use_name: str, frame: str, floors: float | None, area: float | None, built_year: int | None) -> dict[str, Any]:
     """확인된 속성으로 계산하는 것들: 공식 기준 대조와 '1년 동안'의 위험. 시간·날씨에 따라 달라지는 '불이 났을 때' 점수는 화면이 계산한다."""
-    cell = (use_class, register.floor_class(floors), register.area_class(area))
-    result = annual.load().result(basket, sido, cell, use_name, built_year)
-    return {"static_basket": basket, "use_class": use_class, "use_name": use_name, "official": official_criteria.check(basket, floors, area, built_year), "annual": result}
+    cell, year = (use_class, register.floor_class(floors), register.area_class(area)), annual.load()
+    result = year.result(basket, sido, cell, use_name, built_year, frame)
+    return {"static_basket": basket, "use_class": use_class, "use_name": use_name, "frame": frame, "official": official_criteria.check(basket, floors, area, built_year), "annual": result, "annual_missing": "" if result else year.why_not(sido, cell)}
+
+
+FILL = {"용도": "usage", "구조": "structure", "지붕": "roof", "층수": "floors", "연면적": "total_area_m2"}  # 화면의 속성 이름 → 값의 이름
+VAGUE = frozenset({"기타구조", "기타지붕"})  # 적혀 있지만 무엇인지 말해 주지 않는 값
+
+
+def fillable(basket: Collection[str], written: dict[str, Any]) -> list[str]:
+    """사용자가 값을 넣을 수 있는 칸: 대장에 값이 없는 칸. written은 대장에 적힌 값이다.
+
+    대장에 값은 있지만 화재 통계에 같은 분류가 없는 것(위험물저장및처리시설, 강파이프구조 등)은 넣지 않는다. 그 자리에 다른 값을 받으면
+    같은 건물의 발생률은 대장의 값으로, 피해율은 넣은 값으로 계산하게 된다.
+    """
+    parts = dict(zip(scoring.BUILDING_GROUPS, scoring.split_groups(basket)))
+    return [name for name, key in FILL.items() if not parts[name] and (not written.get(key) or written[key] in VAGUE)]
 
 
 def fill_attributes(building: dict[str, Any], given: dict[str, Any]) -> dict[str, Any]:
-    """대장에서 확인하지 못한 칸에 사용자가 적은 값을 넣어 다시 계산한다. 확인된 칸은 바꾸지 않는다."""
+    """대장에서 확인하지 못한 칸에 사용자가 적은 값을 넣어 다시 계산한다. 모든 계산이 같은 값을 쓴다. 확인된 칸은 바꾸지 않는다.
+
+    values는 실제로 계산에 쓴, 사용자가 넣은 값이다. 화면의 카드, 표(CSV), 점검 목록이 모두 이것을 읽는다.
+    """
     basket = list(building["static_basket"])
-    missing = [name for name, parts in zip(scoring.BUILDING_GROUPS, scoring.split_groups(basket)) if not parts]
-    use = given.get("usage") if "용도" in missing else None
-    floors, area = building["floors"] or given.get("floors"), building["total_area_m2"] or given.get("total_area_m2")
+    values = {FILL[name]: given[FILL[name]] for name in fillable(basket, building) if given.get(FILL[name])}
+    floors, area = (building.get(key) or values.get(key) for key in ("floors", "total_area_m2"))
     added = {
-        "용도": building_codes.use_items(use),
-        "구조": (building_codes.wall_item(given.get("structure")),),
-        "지붕": (building_codes.roof_item(given.get("roof")),),
-        "층수": (scale_item(floors),),
-        "연면적": (area_item(area),),
+        "usage": building_codes.use_items(values.get("usage")),
+        "structure": (building_codes.wall_item(values.get("structure")),),
+        "roof": (building_codes.roof_item(values.get("roof")),),
+        "floors": (scale_item(values.get("floors")),),
+        "total_area_m2": (area_item(values.get("total_area_m2")),),
     }
-    filled = [name for name in missing if any(added[name])]
-    basket += [i for name in filled for i in added[name] if i]
-    known = building["use_class"] is not None
-    use_class, use_name = (building["use_class"], building.get("use_name") or "") if known else (register.use_of_building(use), use or "")
-    return {"filled": filled, **assess(basket, building["sido"], use_class, use_name, floors, area, building["built_year"])}
+    basket += [i for key in values for i in added[key] if i]
+    use_class, use_name = (register.use_of_building(values["usage"]), values["usage"]) if "usage" in values else (building.get("use_class"), building.get("use_name") or "")
+    frame = register.FRAME_OF_WALL.get(values["structure"], register.UNKNOWN) if "structure" in values else building.get("frame") or ""
+    return {"filled": [name for name, key in FILL.items() if key in values], "values": values, **assess(basket, building["sido"], use_class, use_name, frame, floors, area, building["built_year"])}
 
 
 def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, Any] | None, sido: str = "", crew: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -541,30 +542,26 @@ def resolve_attributes(sp: dict[str, Any], bp: dict[str, Any], hub: dict[str, An
     wall = building_codes.wall_item(structure, hub.get("structure_detail"))
     roof = building_codes.roof_item(hub.get("roof"), hub.get("roof_detail"))
     basket = [i for i in (*building_codes.use_items(use, hub.get("use_detail")), wall, roof, scale_item(floors), area_item(area), crew and crew["item"]) if i]
+    written = {"usage": use, "structure": structure, "roof": hub.get("roof_detail") or hub.get("roof"), "floors": floors, "total_area_m2": area}
     return {
-        "usage": use,
+        **written,
         "usage_detail": hub.get("use_detail"),
         "usage_conflict": conflict,
-        "structure": structure,
-        "roof": hub.get("roof_detail") or hub.get("roof"),
         "built_year": built_year,
-        "floors": floors,
-        "total_area_m2": area,
         "sido": sido,
         "arrival_min": crew and crew["minutes"],
-        **assess(basket, sido, register.use_of_building(use, code), register.use_name(use or "", register.detail_of(use, code, hub.get("use_detail"))), floors, area, built_year),
+        "fillable": fillable(basket, written),
+        **assess(basket, sido, register.use_of_building(use, code), register.use_name(use or "", register.detail_of(use, code, hub.get("use_detail"))), register.frame_group(structure), floors, area, built_year),
     }
 
 
 def _contains(geom: dict[str, Any], lon: float, lat: float) -> bool:
-    polygons = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
-    return any(point_in_polygon(lon, lat, p[0]) and not any(point_in_polygon(lon, lat, hole) for hole in p[1:]) for p in polygons)
+    return any(point_in_polygon(lon, lat, p[0]) and not any(point_in_polygon(lon, lat, hole) for hole in p[1:]) for p in polygons_of(geom))
 
 
 def _spans(geom: dict[str, Any], lat: float) -> list[tuple[float, float]]:
     """같은 위도에서 도형 안에 드는 경도의 구간들. 도형의 구멍은 뺀다."""
-    polygons = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
-    cuts = sorted(x1 + (lat - y1) * (x2 - x1) / (y2 - y1) for polygon in polygons for ring in polygon for (x1, y1), (x2, y2) in zip(ring, ring[1:]) if (y1 > lat) != (y2 > lat))
+    cuts = sorted(x1 + (lat - y1) * (x2 - x1) / (y2 - y1) for polygon in polygons_of(geom) for ring in polygon for (x1, y1), (x2, y2) in zip(ring, ring[1:]) if (y1 > lat) != (y2 > lat))
     return list(zip(cuts[::2], cuts[1::2]))
 
 
@@ -587,6 +584,14 @@ def _parse_features(raw: list[dict[str, Any]], min_area: float) -> list[dict[str
     return out
 
 
+Box = tuple[float, float, float, float]  # 서쪽 경도, 남쪽 위도, 동쪽 경도, 북쪽 위도
+
+
+def _box(geom: dict[str, Any]) -> Box:
+    xs, ys = zip(*(p for ring in outer_rings(geom) for p in ring))
+    return min(xs), min(ys), max(xs), max(ys)
+
+
 class _Grid:
     """약 60m 칸으로 나눈 색인. 가까운 것만 비교하려고 쓴다."""
 
@@ -594,41 +599,48 @@ class _Grid:
 
     def __init__(self, items: list[dict[str, Any]]) -> None:
         self.cells: dict[tuple[int, int], set[int]] = {}
-        for i, it in enumerate(items):
-            pts = [p for ring in outer_rings(it["geom"]) for p in ring]
-            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-            for gx in range(int(min(xs) / self.LON), int(max(xs) / self.LON) + 1):
-                for gy in range(int(min(ys) / self.LAT), int(max(ys) / self.LAT) + 1):
-                    self.cells.setdefault((gx, gy), set()).add(i)
+        self.boxes = [_box(it["geom"]) for it in items]
+        for i, box in enumerate(self.boxes):
+            for cell in self._cells(box):
+                self.cells.setdefault(cell, set()).add(i)
+
+    def _cells(self, box: Box) -> list[tuple[int, int]]:
+        return [(gx, gy) for gx in range(int(box[0] / self.LON), int(box[2] / self.LON) + 1) for gy in range(int(box[1] / self.LAT), int(box[3] / self.LAT) + 1)]
 
     def at(self, lon: float, lat: float) -> set[int]:
         return self.cells.get((int(lon / self.LON), int(lat / self.LAT)), set())
+
+    def touching(self, box: Box) -> list[tuple[int, float]]:
+        """감싸는 네모가 겹치는 것과, 겹친 네모의 넓이 (좌표의 단위)."""
+        near = {i for cell in self._cells(box) for i in self.cells.get(cell, ())}
+        shared = ((i, min(b[2], box[2]) - max(b[0], box[0]), min(b[3], box[3]) - max(b[1], box[1])) for i in sorted(near) for b in (self.boxes[i],))
+        return [(i, w * h) for i, w, h in shared if w > 0 and h > 0]
+
+
+def _same_shape(a: dict[str, Any], b: dict[str, Any], box_shared: float) -> bool:
+    """두 도형이 같은 건물을 그린 것인가. 한쪽 안의 점이 다른 쪽 안에 있거나, 작은 쪽의 절반 넘게 겹친다."""
+    if _contains(b["geom"], a["lon"], a["lat"]) or _contains(a["geom"], b["lon"], b["lat"]):
+        return True
+    unit = 111320.0 * math.cos(math.radians(a["lat"])) * M_PER_DEG_LAT  # 좌표의 넓이 → ㎡
+    half = min(a["area"], b["area"]) / 2 / unit
+    return box_shared > half and _shared_area(a["geom"], b["geom"]) > half
 
 
 def merge_layers(spbd_raw: list[dict[str, Any]], bldg_raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """도로명건물 도형에 GIS건물통합정보(대장)를 붙인다.
 
-    두 도형이 실제로 겹칠 때(한쪽 중심이 다른 쪽 안에 있을 때)만 같은 건물로 본다. 중심끼리 가깝다는 이유로 옆 건물의 대장을 붙이지 않는다.
+    두 도형이 실제로 겹칠 때만 같은 건물로 본다 (_same_shape). 중심끼리 가깝다는 이유로 옆 건물의 대장을 붙이지 않는다.
     대장 하나에 도로명건물이 여럿 걸리면 가장 넓게 겹친 건물에만 붙인다. 안채와 창고가 한 도형으로 그려진 곳에서 창고까지 안채의 연면적과
     용도를 갖게 하지 않으려는 것이다. 거꾸로 건물 하나에 대장이 여럿이면 가장 넓게 겹친 것을 쓴다.
     """
     roads = _parse_features(spbd_raw, 10.0)
     ledgers = _parse_features(bldg_raw, 8.0)
-    road_grid, ledger_grid = _Grid(roads), _Grid(ledgers)
-    links: dict[int, set[int]] = {}
+    grid = _Grid(ledgers)
+    claims: dict[int, list[int]] = {}  # 대장 → 겹치는 도로명건물
     for r, road in enumerate(roads):
-        for i in ledger_grid.at(road["lon"], road["lat"]):
-            if _contains(ledgers[i]["geom"], road["lon"], road["lat"]):
-                links.setdefault(r, set()).add(i)
-    for i, led in enumerate(ledgers):
-        for r in road_grid.at(led["lon"], led["lat"]):
-            if _contains(roads[r]["geom"], led["lon"], led["lat"]):
-                links.setdefault(r, set()).add(i)
-
-    claims: dict[int, list[int]] = {}
-    for r, found in links.items():
-        for i in found:
-            claims.setdefault(i, []).append(r)
+        for i, shared in grid.touching(_box(road["geom"])):
+            if _same_shape(road, ledgers[i], shared):
+                claims.setdefault(i, []).append(r)
 
     def widest(pairs: list[tuple[int, int]]) -> tuple[int, int]:
         """(도로명건물, 대장) 가운데 가장 넓게 겹친 것."""
@@ -648,11 +660,15 @@ def merge_layers(spbd_raw: list[dict[str, Any]], bldg_raw: list[dict[str, Any]])
 
 
 def _inner_point(geom: dict[str, Any], lon: float, lat: float) -> tuple[float, float]:
-    """도형 안의 한 점. ㄷ자 건물처럼 중심이 밖에 있으면 같은 위도에서 가장 넓은 부분의 가운데를 쓴다."""
+    """도형 안의 한 점 (경도, 위도). 중심이 안뜰이나 ㄷ자 건물의 바깥에 있으면 같은 위도에서 가장 넓은 부분의 가운데를 쓴다."""
     if _contains(geom, lon, lat):
         return lon, lat
     spans = [(right - left, (left + right) / 2) for left, right in _spans(geom, lat)]
-    return (max(spans)[1], lat) if spans else (lon, lat)
+    if not spans:  # 떨어진 덩어리들의 사이. 가장 긴 덩어리의 가운데 높이에서 다시 찾는다
+        ys = max(([y for _, y in ring] for ring in outer_rings(geom)), key=lambda v: max(v) - min(v))
+        lat = min(ys) + 0.4999 * (max(ys) - min(ys))
+        spans = [(right - left, (left + right) / 2) for left, right in _spans(geom, lat)]
+    return max(spans)[1], lat
 
 
 def attach_parcels(records: list[dict[str, Any]], raw: list[dict[str, Any]]) -> None:
@@ -660,7 +676,7 @@ def attach_parcels(records: list[dict[str, Any]], raw: list[dict[str, Any]]) -> 
     parcels = _parse_features(raw, 0.0)
     grid = _Grid(parcels)
     for rec in records:
-        lon, lat = _inner_point(rec["geom"], rec["lon"], rec["lat"])
+        lon, lat = rec["lon"], rec["lat"]
         found = [parcels[i]["props"] for i in grid.at(lon, lat) if _contains(parcels[i]["geom"], lon, lat)]
         if len(found) == 1:
             rec["parcel"] = found[0]

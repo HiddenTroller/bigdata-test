@@ -5,7 +5,8 @@
 2. 센터와 소방서에서 현장까지의 거리: 그 구역의 화재에 적혀 있던 거리와 비슷한가
 3. 건물의 층수·연면적·건축면적: 값이 똑같은 건물이 그 구역에 있나 (찾는 일은 link_buildings.py가 한다)
 
-거리와 건물을 얼마나 믿을지(Trust)는 2020-2021년으로 배워 2022-2023년을 맞혀 보고 고른다. 같은 시험으로 맞은 비율도 잰다.
+거리와 건물을 얼마나 믿을지(Trust)는 2020-2021년으로 배워 2022-2023년을 맞혀 보고 고른다. 고르는 데 쓴 화재로 맞은 비율을 재면
+실제보다 좋게 나오므로, 2022년은 2023년으로 고른 값으로, 2023년은 2022년으로 고른 값으로 채점한다 (link_buildings.py).
 """
 
 from __future__ import annotations
@@ -123,48 +124,58 @@ def chances(clue: Clue, trust: Trust, homes: bool = True) -> dict[int, float]:
     return {u: p / total for u, p in zip(clue.units, out)}
 
 
-def check(clues: Sequence[tuple[Clue, int]], trust: Trust) -> dict[str, float]:
+Guess = tuple[dict[int, float], int]  # (구역마다의 확률, 진짜 구역)
+
+
+def check(guesses: Sequence[Guess]) -> dict[str, float]:
     """진짜 구역을 아는 화재로 잰다. log는 진짜 구역에 준 확률의 로그 평균, right는 가장 높은 구역이 맞은 비율, sure는 거기에 준 확률의 평균."""
     log = right = sure = 0.0
-    for clue, unit in clues:
-        p = chances(clue, trust)
+    for p, unit in guesses:
         best = max(p, key=p.__getitem__)
         log += math.log(max(p.get(unit, 0.0), 1e-4))
         right += best == unit
         sure += p[best]
-    n = len(clues)
+    n = len(guesses)
     return {"log": round(log / n, 4), "right": round(right / n, 4), "sure": round(sure / n, 4)}
 
 
-def choose(clues: Sequence[tuple[Clue, int]], sample: int = 8) -> Trust:
+def choose(clues: Sequence[tuple[Clue, int]], sample: int = 4) -> Trust:
     """로그 확률이 가장 큰 Trust. 빨리 끝내려고 sample건마다 하나씩만 쓴다."""
     part = clues[::sample]
-    return max(CHOICES, key=lambda t: check(part, t)["log"])
+    return max(CHOICES, key=lambda t: check([(chances(clue, t), unit) for clue, unit in part])["log"])
 
 
-def by_confidence(clues: Sequence[tuple[Clue, int]], trust: Trust, edges: Sequence[float] = (0.5, 0.7, 0.9)) -> list[dict[str, Any]]:
+def by_confidence(guesses: Sequence[Guess], edges: Sequence[float] = (0.5, 0.7, 0.9)) -> list[dict[str, Any]]:
     """가장 높은 구역에 준 확률마다, 실제로 맞은 비율."""
     rows: list[list[tuple[float, bool]]] = [[] for _ in range(len(edges) + 1)]
-    for clue, unit in clues:
-        p = chances(clue, trust)
+    for p, unit in guesses:
         best = max(p, key=p.__getitem__)
         rows[sum(p[best] >= e for e in edges)].append((p[best], best == unit))
     names = [f"{lo:.0%}–{hi:.0%}" for lo, hi in zip((0, *edges), (*edges, 1))]
     return [{"label": name, "n": len(r), "sure": round(math.fsum(p for p, _ in r) / len(r), 4), "right": round(sum(ok for _, ok in r) / len(r), 4)} for name, r in zip(names, rows) if r]
 
 
-def count_error(clues: Sequence[tuple[Clue, int]], trust: Trust, least: int = 20) -> dict[str, float]:
-    """구역마다 확률을 더한 건수가 실제 건수와 얼마나 맞나. 상관과, least건 이상인 구역에서 어긋난 비율의 중앙값."""
+SIZES = ((0, "0건"), (1, "1–4건"), (5, "5–9건"), (10, "10–19건"), (20, "20건 이상"))  # 구역에서 실제로 난 화재 수의 구간
+
+
+def count_error(guesses: Sequence[Guess]) -> dict[str, Any]:
+    """구역마다 확률을 더한 건수가 실제 건수와 얼마나 맞나: 상관과, 실제 건수의 구간마다 보통 몇 건, 몇 % 어긋나는지(중앙값)."""
     guess: dict[int, float] = defaultdict(float)
     real: Counter[int] = Counter()
-    for clue, unit in clues:
+    for chance, unit in guesses:
         real[unit] += 1
-        for u, p in chances(clue, trust).items():
+        for u, p in chance.items():
             guess[u] += p
     units = sorted({*guess, *real})
     x, y = [guess[u] for u in units], [float(real[u]) for u in units]
     mx, my = math.fsum(x) / len(x), math.fsum(y) / len(y)
     top = math.fsum((a - mx) * (b - my) for a, b in zip(x, y))
     r = top / math.sqrt(math.fsum((a - mx) ** 2 for a in x) * math.fsum((b - my) ** 2 for b in y))
-    off = sorted(abs(guess[u] - real[u]) / real[u] for u in units if real[u] >= least)
-    return {"correlation": round(r, 4), "units": len(off), "median_off": round(off[len(off) // 2], 4) if off else 0.0}
+    middle = lambda values: sorted(values)[len(values) // 2]  # noqa: E731
+    rows = []
+    for (low, label), (high, _) in zip(SIZES, (*SIZES[1:], (10**9, ""))):
+        inside = [u for u in units if low <= real[u] < high]
+        if inside:
+            gaps = [abs(guess[u] - real[u]) for u in inside]
+            rows.append({"label": label, "units": len(inside), "fires": sum(real[u] for u in inside), "off": round(middle(gaps), 2), "off_share": round(middle([g / real[u] for g, u in zip(gaps, inside)]), 4) if low else None})
+    return {"correlation": round(r, 4), "units": len(units), "by_size": rows}

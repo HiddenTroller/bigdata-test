@@ -7,7 +7,11 @@
 항목과 규칙은 PCY와 본페로니로 고른 것 그대로이고(scoring.py), 규제 세기 C만 따로 고른다.
 
 - 점수: 대장의 건물에서 난 과거 화재 가운데 예측 피해율이 이보다 낮은 화재의 비율(%)
-- 모르는 속성: 그 화재들이 난 건물에서 나머지 조건이 같은 것의 비율대로 평균한다. 대장에도 빈칸인 건물이 그 비율에 든다
+- 모르는 속성: 그 화재들이 난 건물에서 나머지 조건이 같은 것의 비율대로 평균한다. 대장에도 빈칸인 건물이 그 비율에 든다.
+  점수의 경계를 정할 때와 채점할 때도 지도와 똑같이 평균한다 (set_cuts, check)
+
+무게: 이어지지 않은 화재의 몫은 조건이 비슷한 이어진 화재가 대신한다 (register.stand_in). 피해가 큰 화재는 덜 이어져서, 피해가 큰 것과 그렇지 않은 것을
+따로 채운다. 그러지 않으면 전체의 피해율부터 실제보다 낮아진다. 채우는 방법에 따라 등급마다의 비율이 달라지므로 다른 방법으로 잰 값도 함께 적는다 (WAYS).
 """
 
 from __future__ import annotations
@@ -40,16 +44,36 @@ def buildings() -> list[frozenset[str]]:
     return [shared.setdefault(b, b) for b in (r.basket() for r in register.load_rows())]
 
 
-def place(fires: Sequence[dict[str, Any]], target: str, limits: dict[str, Any]) -> list[Case]:
-    """그 피해를 아는 화재를 대장의 건물에 놓는다. 피해가 큰 화재는 덜 이어져서, 둘을 따로 놓아 이어지지 않은 몫을 저마다 채운다."""
+# 이어지지 않은 화재의 몫을 채우는 방법. 지도에는 첫째 것을 쓴다
+WAYS = {
+    "apart": "피해가 큰 화재와 그렇지 않은 화재를 따로 채움 (지도)",
+    "together": "피해를 구별하지 않고 채움",
+    "linked": "채우지 않고 이어진 화재만 하나씩 셈",
+    "one": "그 가운데 어느 건물인지 하나로 가려진 화재만 셈",
+}
+
+
+def place(fires: Sequence[dict[str, Any]], target: str, limits: dict[str, Any], way: str = "apart") -> list[Case]:
+    """그 피해를 아는 화재를 대장의 건물에 놓는다."""
     known = fire_data.labelled(list(fires), target)
-    flags, homes, shared = fire_data.labels(known, target, limits), buildings(), {}
+    hurt, homes, shared = dict(zip((f["id"] for f in known), fire_data.labels(known, target, limits))), buildings(), {}
+    if way == "apart":
+        parts = [[f for f in known if hurt[f["id"]] == y] for y in (False, True)]
+    else:
+        parts = [[f for f in known if f["id"] in register.one_home()] if way == "one" else known]
     out = []
-    for hurt in (False, True):
-        for f, i, _, weight in register.spots([f for f, y in zip(known, flags) if y == hurt]):
+    for part in parts:
+        for f, i, _, weight in register.spots(part, alike=way in ("apart", "together")):
             env = frozenset(filter(scoring.is_env, f["basket"]))
-            out.append(Case(f["id"], homes[i], shared.setdefault(env, env), hurt, weight))
+            out.append(Case(f["id"], homes[i], shared.setdefault(env, env), hurt[f["id"]], weight))
     return out
+
+
+def registered_rate(fires: Sequence[dict[str, Any]], target: str, limits: dict[str, Any]) -> float:
+    """대장의 건물에서 난 화재의 피해율. 어느 건물인지 몰라도 셀 수 있는 값이라, 채우는 방법(WAYS)이 맞는지 견주는 기준이 된다."""
+    known, links = fire_data.labelled(list(fires), target), register.load_links()
+    share = [links.registered_share(f) for f in known]
+    return math.fsum(s for s, y in zip(share, fire_data.labels(known, target, limits)) if y) / math.fsum(share)
 
 
 def fold(cases: Iterable[Case]) -> dict[tuple[frozenset[str], frozenset[str], bool], float]:
@@ -60,11 +84,18 @@ def fold(cases: Iterable[Case]) -> dict[tuple[frozenset[str], frozenset[str], bo
 
 
 def learn(cases: Iterable[Case], frequent_items: Collection[str], rules: Sequence[dict[str, Any]], c: float, start: list[float] | None = None) -> tuple[Model, list[float]]:
-    """(모형, 계수). 점수의 경계는 배운 화재들의 예측값에서 정한다."""
+    """(모형, 계수). 점수의 경계는 set_cuts로 따로 정한다."""
     lines = fold(cases)
-    model, weights = scoring.fit_baskets([b | e for b, e, _ in lines], [hurt for _, _, hurt in lines], frequent_items, rules, c, start, list(lines.values()))
-    model.cuts = model.spec["cuts"] = weighted_cuts((model.linear(b | e), w) for (b, e, _), w in lines.items())
-    return model, weights
+    return scoring.fit_baskets([b | e for b, e, _ in lines], [hurt for _, _, hurt in lines], frequent_items, rules, c, start, list(lines.values()))
+
+
+def set_cuts(model: Model, cases: Iterable[Case], table: Combos) -> Model:
+    """점수의 경계를 배운 화재들의 예측값에서 정한다. 대장에 빈칸인 속성은 지도와 똑같이 비율대로 평균한다."""
+    total: dict[tuple[frozenset[str], frozenset[str]], float] = defaultdict(float)
+    for c in cases:
+        total[(c.building, c.env)] += c.weight
+    model.cuts = model.spec["cuts"] = weighted_cuts((scoring.middle(sorted(model.cases(b | e, table)))[0], w) for (b, e), w in total.items() if any(scoring.split_groups(b)))
+    return model
 
 
 def log_loss(model: Model, cases: Iterable[Case], table: Combos | None = None) -> float:
@@ -98,6 +129,7 @@ def as_recorded(cases: Iterable[Case], fires: Sequence[dict[str, Any]]) -> list[
 def check(model: Model, table: Combos | None, cases: Sequence[Case]) -> dict[str, Any]:
     """지도와 똑같이 매겨서(scoring.evaluate) 순위와 등급마다의 실제 비율을 잰다. table이 None이면 빈칸을 채우지 않는다 (화재 기록의 조건).
 
+    등급의 n은 무게의 합(대신하는 화재까지 친 추정 건수), fires는 실제로 이어진 화재 수다. 여러 등급에 걸친 화재는 무게만큼 나눠 센다.
     error는 비율의 표준오차다. 한 화재의 줄들을 하나로 묶어 구한다 (이어지지 않은 몫을 대신하는 화재는 무게가 크다).
     """
     def score(building: frozenset[str], env: frozenset[str]) -> dict[str, Any] | None:
@@ -108,7 +140,9 @@ def check(model: Model, table: Combos | None, cases: Sequence[Case]) -> dict[str
     known = [(c, r) for c in cases if (r := memo[(c.building, c.env)])]
     probs, flags, weights = [r["probability"] for _, r in known], [c.hurt for c, _ in known], [c.weight for c, _ in known]
     ranked = metrics.groups([round(p, 9) for p in probs], flags, weights)
-    whole, grades = math.fsum(weights), []
+    whole, grades, of_fire = math.fsum(weights), [], defaultdict(float)
+    for c, _ in known:
+        of_fire[c.fire] += c.weight
     for g in scoring.GRADES:
         mine = [(c, r) for c, r in known if r["grade"] == g]
         total = math.fsum(c.weight for c, _ in mine)
@@ -116,12 +150,12 @@ def check(model: Model, table: Combos | None, cases: Sequence[Case]) -> dict[str
         off: dict[str, float] = defaultdict(float)
         for c, _ in mine:
             off[c.fire] += c.weight * (c.hurt - rate)
-        grades.append({"grade": g, "share": round(total / whole, 4), "n": round(total), "rate": round(rate, 4), "error": round(math.sqrt(math.fsum(v * v for v in off.values())) / total, 4), "predicted": round(math.fsum(c.weight * r["probability"] for c, r in mine) / total, 4)})
-    return {"n": len({c.fire for c in cases}), "weight": round(whole), "auc": round(metrics.roc_auc(ranked), 4), "top10_rate": round(metrics.top_rate(ranked), 4), **metrics.weighted_summary(probs, flags, weights), "grades": grades}
+        grades.append({"grade": g, "share": round(total / whole, 4), "n": round(total), "fires": round(math.fsum(c.weight / of_fire[c.fire] for c, _ in mine)), "rate": round(rate, 4), "error": round(math.sqrt(math.fsum(v * v for v in off.values())) / total, 4), "predicted": round(math.fsum(c.weight * r["probability"] for c, r in mine) / total, 4)})
+    return {"n": len(of_fire), "weight": round(whole), "auc": round(metrics.roc_auc(ranked), 4), "top10_rate": round(metrics.top_rate(ranked), 4), **metrics.weighted_summary(probs, flags, weights), "grades": grades}
 
 
 def hide(model: Model, table: Combos, cases: Sequence[Case], groups: Sequence[str]) -> dict[str, dict[str, float]]:
-    """속성을 일부러 가리고 두 방법으로 매긴다. empty: 빈칸으로 둔다. average: 조건이 같은 건물의 비율대로 평균한다 (지도가 쓰는 방법)."""
+    """속성을 일부러 가리고 두 방법으로 매긴다. empty: 빈칸으로 둔다. average: 조건이 같은 건물에서 난 화재의 비율대로 평균한다 (지도가 쓰는 방법)."""
     dimensions = {d for g in groups for d in scoring.GROUPS[g]}
     seen = {b: frozenset(i for i in b if fire_data.dimension(i) not in dimensions) for b in {c.building for c in cases}}
     flags, weights, out = [c.hurt for c in cases], [c.weight for c in cases], {}

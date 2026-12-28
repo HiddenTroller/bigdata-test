@@ -1,6 +1,6 @@
 """건축물대장에서 한 동씩 센 건물 수와, 화재 기록을 대장에 이은 결과를 읽는다. 파일은 link_buildings.py가 만든다.
 
-- 건물 수: data/stock/buildings.csv.gz. 시도·용도·벽·지붕·층수·연면적이 같은 건물이 몇 동인지, 사용승인 연도별로 적혀 있다.
+- 건물 수: data/stock/buildings.csv.gz. 시도·용도·골조·벽·지붕·층수·연면적이 같은 건물이 몇 동인지, 사용승인 연도별로 적혀 있다.
 - 대장은 2026년 11월의 것이라 그사이 헐린 건물이 없다. 해마다의 건물 수는 '그해까지 승인된 건물'을 센 뒤
   국토교통부의 연말 통계(시도 × 다섯 용도)에 맞춰 늘린다.
 - 화재 가운데 대장의 건물에서 난 몫(registered_share)은 이은 결과로 정한다. 컨테이너와 비닐하우스는 대장에 없고, 작은 창고와 점포도 일부는 없다.
@@ -134,10 +134,14 @@ FRAME_GROUPS = {
     "강파이프": ("강파이프구조", "철파이프조"),
 }
 _FRAME = {name: group for group, names in FRAME_GROUPS.items() for name in names}
+UNKNOWN = "모름"
+# 사용자가 직접 고른 벽(화재 통계의 이름) → 골조. 철골조는 일반철골인지 경량철골인지 알 수 없어 넣지 않는다
+FRAME_OF_WALL = {"철근콘크리트조": "철근콘크리트", "벽돌조": "벽돌·조적", "블록조": "블록", "목조": "목구조"}
 
 
-def frame_group(frame: str) -> str:
-    return _FRAME.get(frame, "기타")
+def frame_group(frame: str | None) -> str:
+    """대장의 구조 이름 → 발생률에서 따로 보는 골조. 대장에 적혀 있지 않으면 '모름'."""
+    return _FRAME.get(frame, "기타") if frame else UNKNOWN
 
 
 def use_name(use: str, detail: str) -> str:
@@ -251,6 +255,7 @@ class Links:
         self.use_floors: dict[str, list[float]] = looks.get("use_floors", {})
         self.use_area: dict[str, list[float]] = looks.get("use_area", {})
         self.era: dict[str, float] = looks.get("era", {})
+        self.frame: dict[str, float] = looks.get("frame", {})
         self.by_column = tuple(self.era.get(era_of(k), 1.0) for k in range(len(COLUMNS)))
 
     def of_use(self, name: str, floors: int, area: int) -> float:
@@ -317,22 +322,22 @@ def load_links() -> Links:
 class Row:
     """조건이 같은 건물들. n[k]는 COLUMNS의 k번째 시기에 승인된 동수다."""
 
-    __slots__ = ("sido", "use", "detail", "wall", "roof", "floors", "area", "arrival", "n", "cell")
+    __slots__ = ("sido", "use", "detail", "frame", "wall", "roof", "floors", "area", "arrival", "n", "cell")
 
     def __init__(self, line: list[str]) -> None:
-        self.sido, self.use, self.detail, self.wall, self.roof = line[:5]
-        self.floors = bisect_right(FLOOR_FROM, int(line[5])) - 1 if line[5] else None
-        self.area = bisect_right(AREA_FROM, int(line[6])) - 1 if line[6] else None
-        self.arrival = int(line[7])  # 동네의 소방대 도착 시간의 구간 (fire_data.ARRIVAL_ITEMS)
-        self.n = tuple(int(v or 0) for v in line[8:])
+        self.sido, self.use, self.detail, self.frame, self.wall, self.roof = line[:6]
+        self.floors = bisect_right(FLOOR_FROM, int(line[6])) - 1 if line[6] else None
+        self.area = bisect_right(AREA_FROM, int(line[7])) - 1 if line[7] else None
+        self.arrival = int(line[8])  # 동네의 소방대 도착 시간의 구간 (fire_data.ARRIVAL_ITEMS)
+        self.n = tuple(int(v or 0) for v in line[9:])
         self.cell: tuple[int | None, ...] = (five_use(self.use, self.detail), None if self.floors is None else OFFICIAL_FLOOR[self.floors], self.area)
 
-    def basket(self) -> frozenset[str]:
-        """지도에서 이 건물을 눌렀을 때와 같은 항목."""
-        items = {*building_codes.use_items(self.use, self.detail if self.detail == "음식점" else None), fire_data.ARRIVAL_ITEMS[self.arrival]}
+    def basket(self, ledger: bool = True) -> frozenset[str]:
+        """지도에서 이 건물을 눌렀을 때와 같은 항목. ledger가 거짓이면 대장이 붙지 않은 건물처럼 지붕과 음식점인지를 모르는 것으로 둔다."""
+        items = {*building_codes.use_items(self.use, self.detail if ledger and self.detail == "음식점" else None), fire_data.ARRIVAL_ITEMS[self.arrival]}
         if self.wall:
             items.add(f"구조(기둥벽):{self.wall}")
-        if self.roof:
+        if ledger and self.roof:
             items.add(f"구조(지붕):{self.roof}")
         if self.floors is not None:
             items.add(fire_data.scale_item(FLOOR_FROM[self.floors]))
@@ -340,9 +345,12 @@ class Row:
             items.add(AREA_ITEMS[self.area])
         return frozenset(i for i in items if i)
 
-    def full_basket(self) -> frozenset[str]:
-        """대장으로 배운 피해율 모형(scoring.Annual)이 쓰는 항목. 대장에서 빈칸인 속성은 빈 채로 둔다."""
-        return self.basket() | register_items(use_name(self.use, self.detail), self.cell[0])
+    def full_basket(self, ledger: bool = True) -> frozenset[str]:
+        """대장으로 배운 피해율 모형(annual.py)이 쓰는 항목. 대장에서 빈칸인 속성은 빈 채로 둔다."""
+        return self.basket(ledger) | register_items(use_name(self.use, self.known_detail(ledger)), self.cell[0])
+
+    def known_detail(self, ledger: bool = True) -> str:
+        return self.detail if ledger or self.detail != "음식점" else ""
 
 
 @lru_cache(maxsize=1)
@@ -420,7 +428,7 @@ def use_table() -> dict[str, list[list[float]]]:
 
 @lru_cache(maxsize=16)
 def cells(years: tuple[int, ...]) -> dict[str, dict[Cell, tuple[float, float]]]:
-    """시도 → (용도, 층수, 연면적) → (건물·년, 세부 용도와 연대의 배수를 곱한 건물·년).
+    """시도 → (용도, 층수, 연면적) → (건물·년, 세부 용도·연대·골조의 배수를 곱한 건물·년). 그 기간에 건물이 있던 칸만 넣는다.
 
     셋 가운데 하나라도 대장에 없는 건물(2%)은 셋을 다 아는 건물의 비율대로 나눠 넣는다.
     """
@@ -434,14 +442,14 @@ def cells(years: tuple[int, ...]) -> dict[str, dict[Cell, tuple[float, float]]]:
         if None not in row.cell:
             part, table = known[row.sido][row.cell], uses.get(use_name(row.use, row.detail))  # type: ignore[index]
             part[0] += n
-            part[1] += (table[row.cell[1]][row.cell[2]] if table else 1.0) * sum(v * w * m for v, w, m in zip(row.n, weights, looks.by_column))  # type: ignore[index]
+            part[1] += (table[row.cell[1]][row.cell[2]] if table else 1.0) * looks.frame.get(row.frame, 1.0) * sum(v * w * m for v, w, m in zip(row.n, weights, looks.by_column))  # type: ignore[index]
     out: dict[str, dict[Cell, tuple[float, float]]] = {}
     for sido, table in known.items():
         have: dict[int, float] = defaultdict(float)
         for cell, (n, _) in table.items():
             have[cell[0]] += n
         blank = 1 + total[(sido, None)] / sum(total[(sido, u)] for u in range(len(USES)))
-        out[sido] = {cell: (n * k, m * k) for cell, (n, m) in table.items() for k in (total[(sido, cell[0])] / have[cell[0]] * blank,)}
+        out[sido] = {cell: (n * k, m * k) for cell, (n, m) in table.items() if n for k in (total[(sido, cell[0])] / have[cell[0]] * blank,)}
     return out
 
 
@@ -452,6 +460,12 @@ Spot = tuple[int, int, int]  # (건물 조건의 줄 번호, 사용승인 시기
 def load_fire_links() -> dict[str, tuple[Spot, ...]]:
     """조사서번호 → 불이 난 건물의 조건. 값이 같은 건물이 여럿이면 여러 줄이다."""
     return {r["조사서번호"]: tuple(tuple(map(int, x.split(":"))) for x in r["건물"].split()) for r in fire_data.read_stock(FIRES_NAME)}  # type: ignore[misc]
+
+
+@lru_cache(maxsize=1)
+def one_home() -> frozenset[str]:
+    """값이 같은 건물이 하나뿐이라, 난 건물이 어느 것인지 가려진 화재의 조사서번호. 나머지 이어진 화재는 '이 가운데 하나'까지만 안다."""
+    return frozenset(r["조사서번호"] for r in fire_data.read_stock(FIRES_NAME) if r["후보"] == "1")
 
 
 MIN_LINKED = 10  # 이어진 화재가 이보다 적은 묶음은 조건 하나를 빼고 다시 묶는다

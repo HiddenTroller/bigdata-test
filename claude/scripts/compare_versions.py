@@ -163,7 +163,7 @@ def main() -> None:
         "prop_before": ("prop", f"재산피해 상위 5%, 기록된 금액 ({before:,.0f}천원 이상, 4차 판의 기준)", [f["prop"] >= before for f in test]),
         "prop_old": ("prop", f"재산피해 전체 화재의 상위 5%, 기록된 금액 ({oldest:,.0f}천원 이상, 처음 두 판의 기준)", [f["prop"] >= oldest for f in test]),
         "cas": ("cas", "사상자 1명 이상", fire_data.labels(test, "cas", limits)),
-        "burn": ("burn", "건물 전체·여러 층·옆 건물까지 번짐 (지금 기준)", fire_data.labels(test, "burn", limits)),
+        "burn": ("burn", "여러 층·건물 전체·옆 건물로 번짐 (지금 기준)", fire_data.labels(test, "burn", limits)),
         "burn_before": ("burn", f"소실면적 {area:,.0f}㎡ 이상 (상위 5%, 4차 판까지의 기준)", [f["burn"] >= area for f in test]),
     }
     out: dict[str, Any] = {"train_years": list(TRAIN_YEARS), "test_years": list(TEST_YEARS), "n_test": len(test), "versions": {**kept.get("versions", {}), **versions}, "questions": {}}

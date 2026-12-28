@@ -19,7 +19,7 @@ from playwright.sync_api import Error, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import server  # noqa: E402
-from scripts import config, demo as demo_data  # noqa: E402
+from scripts import config, demo as demo_data, register, scoring, vworld_service  # noqa: E402
 from tests import fake_upstream as fake  # noqa: E402
 
 WAIT = 60_000
@@ -57,6 +57,27 @@ def number(text):
     return float("".join(c for c in text.replace(",", "") if c.isdigit() or c == "."))
 
 
+def saved_table(page):
+    """'표로 저장'을 눌러 받은 표."""
+    with page.expect_download() as got:
+        page.click("#btn-csv")
+    return list(csv.DictReader(Path(got.value.path()).read_text(encoding="utf-8-sig").splitlines()))
+
+
+def recompute(row):
+    """표에 적힌 조건만으로 점수를 다시 낸다. 표에 적힌 점수와 같아야 한다."""
+    items = lambda name: [i for i in row[name].split(" | ") if i]  # noqa: E731
+    for t, name in (("prop", "재산피해"), ("cas", "인명피해"), ("burn", "확산")):
+        r = scoring.evaluate(MODELS[t], COMBOS, items("계산에 쓴 조건"), items("시간과 날씨"))
+        assert row[f"{name} 점수"] == (f"{r['score']:.1f}" if r else ""), f"{name} 점수를 표의 조건으로 다시 낼 수 없음: {row}"
+    use, size = row["용도"], [float(row[k]) if row[k] else None for k in ("지상층수", "연면적(㎡)")]
+    annual = vworld_service.assess(items("계산에 쓴 조건"), row["시도"], register.use_of_building(use), register.use_name(use, register.detail_of(use, None, row["세부 용도"])), row["골조"], *size, int(row["사용승인"]) if row["사용승인"] else None)["annual"]
+    assert row["1년: 1만 동당 예상 화재"] == ("" if annual is None else f"{annual['fires']:g}"), f"1년 값을 표의 조건으로 다시 낼 수 없음: {row}"
+
+
+MODELS, COMBOS = scoring.load_models()
+
+
 def demo(browser, url, shot, errors):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.on("pageerror", lambda e: errors.append(f"시연: {e}"))
@@ -80,6 +101,9 @@ def demo(browser, url, shot, errors):
     assert abs(product / rows[-3] - 1) < 0.1, f"발생률의 계산이 맞지 않음: {rows}"
     last = number(page.locator("#ic-year .sum .last td").inner_text().split("에")[1])
     assert abs(rows[-3] * rows[-2] / 100 / last - 1) < 0.1, f"발생률 × 피해율이 맞지 않음: {rows}"
+    expect(page.locator("#ic-year .sum th").first).to_contain_text("기준값")
+    expect(page.locator("#ic-year")).to_contain_text("확률과는 다릅니다")  # 예상되는 건수를 확률처럼 적지 않는다
+    assert "가능성이 0" not in page.inner_text("#ic-year"), "예상 건수를 확률로 적음"
     expect(page.locator("#ic-list")).to_contain_text("이 동네 평균")
     expect(page.locator("#ic-list")).to_contain_text("가장 가까운 것까지")
     shot(page, "1_건물")
@@ -157,18 +181,19 @@ def demo(browser, url, shot, errors):
     expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값")
     assert score(page) > before, "샌드위치패널 지붕을 넣었는데 재산피해 점수가 오르지 않음"
     ready(page)
-    with page.expect_download() as got:
-        page.click("#btn-csv")
-    table = Path(got.value.path()).read_text(encoding="utf-8-sig").splitlines()
-    assert len(table) == 36 and "재산피해 점수" in table[0] and "1년: 1만 동당 화재" in table[0] and "소방대 도착(분)" in table[0], table[0]
-    rows = list(csv.DictReader(table))
-    assert [r["이름"] for r in rows if r["직접 넣은 속성"]] == ["시연 단독주택 4동"]
+    rows = saved_table(page)
+    assert len(rows) == 35 and {"재산피해 점수", "1년: 1만 동당 예상 화재", "소방대 도착(분)"} <= set(rows[0]), rows[0]
+    mine = [r for r in rows if r["직접 넣은 속성"]]
+    assert [(r["이름"], r["지붕"], r["지붕 출처"], r["용도 출처"]) for r in mine] == [("시연 단독주택 4동", "샌드위치패널", "직접 입력", "건축물대장")], mine
     for row in rows:
+        recompute(row)
         for name in ("재산피해", "인명피해", "확산"):
             if row[f"{name} 점수"]:
                 assert row[f"{name} 등급"] == "EDCBA"[min(4, int(float(row[f"{name} 점수"]) // 20))], f"점수와 등급이 어긋남: {row}"
     page.click("#btn-undo")
     assert score(page) == before, "되돌렸는데 점수가 처음과 다름"
+    again = next(r for r in saved_table(page) if r["이름"] == "시연 단독주택 4동")
+    assert (again["지붕"], again["지붕 출처"], again["직접 넣은 속성"]) == ("", "모름", ""), "되돌렸는데 표에는 넣은 값이 남음"
     page.keyboard.press("Escape")
     click_building(page, 23)  # 대장이 없는 건물
     expect(page.locator("#ic-score")).to_have_text("자료 부족")
@@ -177,17 +202,43 @@ def demo(browser, url, shot, errors):
     page.select_option("#ic-fill select[data-fill=usage]", "공장")
     page.fill("#ic-fill input[data-fill=total_area_m2]", "1500")
     page.click("#btn-fill")
-    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도, 연면적")
+    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도 공장, 연면적 1500")
     assert score(page) > 0
     expect(page.locator("#ic-year")).to_contain_text("층수 자료가 없어")
     expect(page.locator("#ic-year .sum th").first).not_to_contain_text("층")
     page.click("#ic-fill summary")  # 나머지를 이어서 넣어도 먼저 넣은 값이 남는다
     page.fill("#ic-fill input[data-fill=floors]", "2")
     page.click("#btn-fill")
-    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도, 층수, 연면적")
+    expect(page.locator("#ic-fill")).to_contain_text("직접 넣은 값: 용도 공장, 층수 2, 연면적 1500")
     expect(page.locator("#ic-year .sum th").first).to_contain_text("공업용, 2-4층, 1000-3000㎡")
     expect(page.locator("#ic-year")).not_to_contain_text("자료가 없어")
+    expect(page.locator("#ic-list")).to_contain_text("공장, 직접 입력")
+    row = next(r for r in saved_table(page) if r["직접 넣은 속성"])  # 카드, 표, 점검 목록이 같은 값을 쓴다
+    assert [row[k] for k in ("용도", "용도 출처", "지상층수", "연면적(㎡)", "직접 넣은 속성")] == ["공장", "직접 입력", "2", "1500", "용도·층수·연면적"], row
+    recompute(row)
+    ready(page)
+    page.evaluate("document.querySelectorAll('details.part').forEach(d => {d.open = true;})")
+    with page.expect_request("**/api/ai/checklist") as asked:
+        page.click("#btn-ai")
+    sent = asked.value.post_data_json["building"]
+    assert [sent[k] for k in ("usage", "floors", "total_area_m2", "given")] == ["공장", 2, 1500, ["용도", "층수", "연면적"]], sent
+    expect(page.locator("#ic-ai")).to_contain_text("직접 넣은 값으로는 공장입니다")
+    page.click("#btn-undo")
+    expect(page.locator("#ic-score")).to_have_text("자료 부족")
+    expect(page.locator("#ic-year")).to_contain_text("용도, 층수, 연면적을 하나도 확인하지 못했습니다")
+    assert not any(r["직접 넣은 속성"] or r["용도"] == "공장" and not r["사용승인"] for r in saved_table(page)), "되돌렸는데 표에는 넣은 값이 남음"
     page.keyboard.press("Escape")
+
+    # 가상 구역을 벗어나면 이 화면에 없는 건물을 세거나 저장하지 않는다
+    for _ in range(4):
+        page.mouse.move(1_250, 300)
+        page.mouse.down()
+        page.mouse.move(650, 300, steps=4)
+        page.mouse.up()
+        page.wait_for_timeout(300)
+    expect(page.locator("#status-text")).to_contain_text("이 화면에는 건물이 없습니다")
+    expect(page.locator("#btn-csv")).to_be_disabled()
+    assert all("이 화면 0동" in v for v in page.locator("#map-legend [data-only] small").all_inner_texts()), "보이지 않는 건물을 셈"
 
     page.click("[data-basis=year]")
     for level, name in (("emd", "6_읍면동"), ("sgg", "7_시군구"), ("sido", "8_시도")):
@@ -213,6 +264,16 @@ def demo(browser, url, shot, errors):
     expect(page.locator("#rg-year")).to_contain_text("시군구")
     expect(page.locator("#rg-year")).to_contain_text("소방대 도착")
     shot(page, "8_읍면동 카드")
+    find = lambda name: (page.fill("#search-input", name), page.press("#search-input", "Enter"), page.locator(".sr-item").first.click(), expect(page.locator("#rg-name")).to_contain_text(name))  # noqa: E731
+    find("임남면")  # 대장에 건물이 한 동도 없는 구역에는 1년 값을 내지 않는다
+    page.click("[data-basis=year]")
+    expect(page.locator("#rg-main .big")).to_have_text("—")
+    expect(page.locator("#rg-main")).to_contain_text("대장에 건물이 없습니다. 참고로 강원특별자치도 철원군 전체는")
+    find("겸백면")  # 확률로 나눠 센 화재는 소수로 적는다
+    page.click("[data-mode=burn]")
+    expect(page.locator("#rg-table")).to_contain_text("여러 층·건물 전체·옆 건물로 번짐추정 0.")
+    page.click("[data-mode=prop]")
+    page.click("[data-basis=now]")
     page.fill("#search-input", "공장")
     page.click("#btn-search")
     page.locator(".sr-item", has_text="시연 공장").first.click()

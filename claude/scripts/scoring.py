@@ -213,14 +213,19 @@ class Model:
         return out
 
 
+def middle(cases: Sequence[tuple[float, float]]) -> tuple[float, float]:
+    """모르는 속성에 가능한 값마다의 (로그 오즈, 비율) → (평균 피해율의 로그 오즈, 평균 피해율). 점수를 매길 때와 경계를 정할 때 함께 쓴다."""
+    p = math.fsum(share * sigmoid(z) for z, share in cases)
+    return cases[0][0] if len(cases) == 1 else round(math.log(p / (1 - p)), 6), p
+
+
 def evaluate(model: Model, combos: Combos, static_basket: Collection[str], env_items: Collection[str]) -> dict[str, Any] | None:
     """지도의 건물 하나를 '불이 났을 때'로 본 결과. static/score.js의 evaluate와 같은 계산이다."""
     if not any(split_groups(static_basket)):
         return None  # 확인된 건물 속성이 하나도 없으면 낮은 점수가 아니라 '판정 불가'
     known = frozenset(static_basket) | frozenset(env_items)
     cases = sorted(model.cases(known, combos))
-    p = math.fsum(share * sigmoid(z) for z, share in cases)
-    z = cases[0][0] if len(cases) == 1 else round(math.log(p / (1 - p)), 6)
+    z, p = middle(cases)
     ends = []
     for at in RANGE:
         reached, value = 0.0, cases[-1][0]

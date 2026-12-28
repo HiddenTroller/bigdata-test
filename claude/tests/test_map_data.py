@@ -2,6 +2,7 @@
 
 import io
 import json
+import math
 import random
 import re
 import unittest
@@ -81,10 +82,14 @@ class Hub(unittest.TestCase):
     def test_ambiguous_lot_keeps_only_shared_values(self):
         """한 대지에 여러 동이 있으면 모두 같은 값만 쓴다"""
         rows = [{"mainPurpsCdNm": "공동주택", "dongNm": "101동", "grndFlrCnt": 15}, {"mainPurpsCdNm": "공동주택", "dongNm": "102동", "grndFlrCnt": 20}]
-        (either, why), (second, _) = self.linked(rows, {}, {"dong": "102동"})
-        self.assertEqual((either["use"], either["floors"]), ("공동주택", None))
-        self.assertIn("2건에서 같은 값만", why)
-        self.assertEqual(second["floors"], 20)
+        for either, why in self.linked(rows, {}, {}):
+            self.assertEqual((either["use"], either["floors"]), ("공동주택", None))
+            self.assertIn("2건에서 같은 값만", why)
+        (other, why), (second, _) = self.linked(rows, {}, {"dong": "102동"})
+        self.assertEqual((other, second["floors"]), (None, 20))  # 남은 것이 101동의 대장뿐이라는 까닭만으로 이름 없는 건물에 붙이지 않는다
+        self.assertIn("쓰지 않음", why)
+        (other, why), _ = self.linked([{**r, "archArea": 110} for r in rows], {}, {"dong": "102동"})
+        self.assertEqual((other["floors"], why), (15, "크기가 맞는 하나뿐인 대장"))
 
     def test_same_class_under_different_names_is_shared(self):
         """이름이 달라도 화재 통계에서 같은 분류면 같은 값으로 본다"""
@@ -253,9 +258,9 @@ class Viewport(unittest.TestCase):
         p = self.b["2"]
         self.assertEqual((p["sido"], p["use_class"]), ("세종특별자치시", 1))  # 운수시설은 공식 통계에서 상업용이다
         self.assertEqual([label for label, _ in p["annual"]["parts"]], ["상업용 · 2-4층 · 1000-3000㎡", "세종특별자치시"])
-        self.assertEqual([label for label, _ in p["annual"]["looks"]], ["운수시설", "1990년대"])
+        self.assertEqual([label for label, _ in p["annual"]["looks"]], ["운수시설", "1990년대", "골조 일반철골"])
         self.assertLess(p["annual"]["looks"][0][1], 1)  # 같은 크기의 점포보다 불이 드물다
-        rate = p["annual"]["parts"][0][1] * p["annual"]["parts"][1][1] * p["annual"]["looks"][0][1] * p["annual"]["looks"][1][1]
+        rate = math.prod(v for _, v in (*p["annual"]["parts"], *p["annual"]["looks"]))
         self.assertAlmostEqual(p["annual"]["fires"] / rate, 1, delta=0.02)
         self.assertIsNone(self.b["28"]["annual"])
 

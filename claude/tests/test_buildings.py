@@ -44,9 +44,9 @@ class Stock(unittest.TestCase):
 
     def test_no_address_is_kept(self):
         """저장소의 건물 자료에 주소·지번·건물 이름이 없다"""
-        self.assertEqual(read_csv(register.BUILDINGS_NAME)[0], ["시도", "용도", "세부", "벽", "지붕", "층수", "연면적", "도착", *register.COLUMNS])
-        self.assertEqual(read_csv(register.FIRES_NAME)[0], ["조사서번호", "구역", "건물"])
-        self.assertEqual({len(r) for r in read_csv(register.FIRES_NAME)}, {3})
+        self.assertEqual(read_csv(register.BUILDINGS_NAME)[0], ["시도", "용도", "세부", "골조", "벽", "지붕", "층수", "연면적", "도착", *register.COLUMNS])
+        self.assertEqual(read_csv(register.FIRES_NAME)[0], ["조사서번호", "구역", "후보", "건물"])
+        self.assertEqual({len(r) for r in read_csv(register.FIRES_NAME)}, {4})
         self.assertFalse(set(get_register.HEADER) & {"주소", "지번", "건물명", "도로명"})
 
     def test_linked_buildings_have_the_recorded_size(self):

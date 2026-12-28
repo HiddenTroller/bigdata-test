@@ -66,7 +66,8 @@ class Placing(unittest.TestCase):
         rates = {(HOME, DAY): 0.05, (HOME, NIGHT): 0.10, (PLANT, DAY): 0.30, (PLANT, NIGHT): 0.60}
         cases = [Case(f"{k}-{y}", b, e, y, 1000 * (p if y else 1 - p)) for k, ((b, e), p) in enumerate(rates.items()) for y in (False, True)]
         rule = {"items": ["시간대:심야(00-06)", "장소중:공장시설"]}
-        model, _ = at_fire.learn(cases, ["장소중:공장시설", "시간대:심야(00-06)"], [rule], 1000.0)
+        table = scoring.Combos({scoring.split_groups(HOME): 60.0, scoring.split_groups(PLANT): 40.0}, blank=True)
+        model = at_fire.set_cuts(at_fire.learn(cases, ["장소중:공장시설", "시간대:심야(00-06)"], [rule], 1000.0)[0], cases, table)
         for (b, e), p in rates.items():
             self.assertAlmostEqual(model.probability(b | e), p, places=3)
         self.assertEqual([model.grade(PLANT | NIGHT), model.grade(HOME | DAY)], ["A", "D"])  # 네 묶음이 25%씩이라 가장 낮은 묶음은 25번째 백분위에 닿는다

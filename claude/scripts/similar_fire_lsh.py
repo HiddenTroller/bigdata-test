@@ -260,13 +260,12 @@ class SimilarFireLSHIndex:
                 break
         return found
 
-    def causes_of_alike(self, tokens: frozenset[int], use: int | None, target: str, scope: str, least: float, top: int = 4) -> dict[str, Any]:
+    def causes_of_alike(self, by_score: dict[float, list[int]], target: str, scope: str, least: float, top: int = 4) -> dict[str, Any]:
         """비슷한 화재 전체의 발화요인. 보여 주는 사례 몇 건은 발화요인을 대표하지 못해 따로 센다.
 
         유사도가 least(마지막 사례의 유사도) 이상인 화재를 모두 세고, 비율을 내기에 모자라면(MIN_MATCH건 미만) 그다음으로 비슷한 화재까지 넣는다.
-        LSH 후보만 세면 건수가 모자라므로 용도가 같은 집합을 모두 본다 (3ms 안팎).
+        LSH 후보만 세면 건수가 모자라므로 by_score에는 용도가 같은 집합이 모두 들어 있어야 한다.
         """
-        by_score = self._by_similarity(tokens, self.by_use[use] if use is not None else range(len(self.sets)))
         alike: list[int] = []
         for score in sorted(by_score, reverse=True):
             if score < least and len(alike) >= MIN_MATCH:
@@ -277,9 +276,8 @@ class SimilarFireLSHIndex:
         counts = Counter(self.fires[f][CAUSE] or "미상·기타" for f in alike)
         return {"n": len(alike), "least": round(least, 3), "causes": [{"cause": c, "count": n, "share": round(n / len(alike), 3)} for c, n in counts.most_common(top)]}
 
-    def ended_early(self, tokens: frozenset[int], use: int | None) -> dict[str, Any]:
+    def ended_early(self, by_score: dict[float, list[int]]) -> dict[str, Any]:
         """가장 비슷한 화재부터 ENOUGH건을 모아, 소방대가 끄기 전에 꺼진 비율을 구한다. 피해가 컸는지는 가리지 않는다."""
-        by_score = self._by_similarity(tokens, self.by_use[use] if use is not None else range(len(self.sets)))
         known: list[bool] = []
         for score in sorted(by_score, reverse=True):
             known += [v for pid in by_score[score] for f in self.members[pid] if (v := self.fires[f][SELF]) is not None]
@@ -314,6 +312,10 @@ class SimilarFireLSHIndex:
         t1 = time.perf_counter()
         found, how = self.search(tokens, use, target, scope, top_k, exact=exact, skip={f for f, _ in local}, home=set(keys))
         t2 = time.perf_counter()
+
+        # 3) 발화요인과 일찍 꺼진 비율: 용도가 같은 집합의 유사도를 한 번만 구해 두 곳에 쓴다
+        same_use = self.by_use[use] if use is not None else range(len(self.sets))
+        by_score = self._by_similarity(tokens, same_use)
         answer = {
             "purpose_label": purpose.split(":", 1)[1] if purpose else None,
             "target": target,
@@ -326,12 +328,13 @@ class SimilarFireLSHIndex:
                 "cases": [self._describe(f, s, tokens, True) for f, s in local],
             },
             "similar_cases": [self._describe(f, s, tokens, self.fires[f][REGION] in keys) for f, s in found],
-            "peers": {**(self.causes_of_alike(tokens, use, target, scope, found[-1][1]) if found else {"n": 0, "least": 0.0, "causes": []}), "self_out": self.ended_early(tokens, use)},
+            "peers": {**(self.causes_of_alike(by_score, target, scope, found[-1][1]) if found else {"n": 0, "least": 0.0, "causes": []}), "self_out": self.ended_early(by_score)},
             "stats": {
                 **how,
                 "indexed_fires": len(self.fires),
                 "distinct_sets": len(self.sets),
-                "skipped_pct": round(100 * (1 - how["compared_fires"] / len(self.fires)), 2),
+                "skipped_pct": round(100 * (1 - how["compared_fires"] / len(self.fires)), 2),  # 사례를 찾을 때 견주지 않은 화재
+                "counted_sets": len(same_use),  # 발화요인과 일찍 꺼진 비율을 세려고 견준 집합
                 "search_ms": round(1000 * (t2 - t1), 2),
             },
         }
